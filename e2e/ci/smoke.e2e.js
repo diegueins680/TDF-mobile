@@ -112,11 +112,27 @@ describe('Isolated native UI smoke', () => {
     await guest.tap();
     await waitFor(element(by.label('Buscar en el directorio musical'))).toBeVisible().withTimeout(30000);
     await device.takeScreenshot('guest-directory');
-    // On Android, tap the title rather than the image at the container's center.
     const event = element(device.getPlatform() === 'android'
       ? by.text('Concierto de prueba') : by.label('Concierto de prueba, Quito'));
-    await waitFor(event).toBeVisible(100)
-      .whileElement(by.id('directoryResults')).scroll(200, 'down');
+    if (device.getPlatform() === 'android') {
+      // The only fixture card is last. Finish scrolling before tapping its actions.
+      await element(by.id('directoryResults')).scrollTo('bottom');
+      const share = element(by.text('Compartir'));
+      await waitFor(share).toBeVisible(100).withTimeout(10000);
+      await share.tap();
+      // The chooser belongs to Android, outside Detox's application hierarchy.
+      const adb = (...args) => execFileSync('adb', ['-s', device.id, ...args], { timeout: 15000 });
+      const dump = '/data/local/tmp/tdf-directory-share.xml';
+      adb('shell', 'uiautomator', 'dump', dump);
+      const xml = adb('exec-out', 'cat', dump).toString();
+      writeFileSync(path.join(process.env.TDF_UI_EVIDENCE, 'directory-share.xml'), xml);
+      assert(xml).toContain('https://www.tdfrecords.net/eventos/42');
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+      await waitFor(event).toBeVisible(100).withTimeout(10000);
+    } else {
+      await waitFor(event).toBeVisible(100)
+        .whileElement(by.id('directoryResults')).scroll(200, 'down');
+    }
     await event.tap();
     await waitFor(element(by.text('Ver evento y entradas'))).toBeVisible().withTimeout(15000);
     await expect(element(by.text('Concierto de prueba'))).toBeVisible();

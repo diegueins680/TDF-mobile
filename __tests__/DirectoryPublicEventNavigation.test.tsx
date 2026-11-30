@@ -1,11 +1,11 @@
 import React from 'react';
+import { Platform, Share } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { DirectoryPublicDetailScreen } from '../src/components/DirectoryPublicDetailScreen';
 import { evaluateFeatureAccess, getFeaturesByMobilePath } from '../src/features/featureRegistry';
 
 const mockPush = jest.fn();
-jest.mock('expo-linking', () => ({ createURL: (path: string) => `tdf://${path.replace(/^\//, '')}` }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(({ queryKey }: { queryKey: unknown[] }) => ({
@@ -29,4 +29,20 @@ it('opens full event information on a registered route that permits a guest', ()
   const features = getFeaturesByMobilePath(path);
   expect(features.length).toBeGreaterThan(0);
   expect(features.some(feature => evaluateFeatureAccess(feature, { authenticated: false }, feature.routeAction).state === 'allowed')).toBe(true);
+});
+
+it('shares the public event URL from the iOS detail screen', () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'ios');
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  try {
+    render(<DirectoryPublicDetailScreen kind="event" identifier="42" />);
+    fireEvent.press(screen.getByText('Compartir'));
+    expect(share).toHaveBeenCalledWith({
+      message: 'Concierto público — TDF',
+      url: 'https://www.tdfrecords.net/eventos/42',
+    });
+  } finally {
+    share.mockRestore();
+    os.restore();
+  }
 });

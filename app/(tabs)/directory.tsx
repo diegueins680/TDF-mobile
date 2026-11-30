@@ -10,7 +10,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -24,6 +23,7 @@ import {
   type DirectorySearchItem,
 } from '../../src/api/directory';
 import { useAnalytics } from '../../src/analytics/AnalyticsProvider';
+import { shareDirectoryEntry } from '../../src/lib/directorySharing';
 import { useDebouncedValue } from '../../src/hooks/useDebouncedValue';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
@@ -56,11 +56,11 @@ const MODE_OPTIONS: ReadonlyArray<{ id: ViewMode; label: string }> = [
   { id: 'map', label: 'Mapa' },
 ];
 
-const detailHref = (item: DirectorySearchItem): Href => {
+const directoryTarget = (item: DirectorySearchItem) => {
   // Listings derived from an artist profile open that canonical profile.
-  if (item.sourceProfile) return `/directory/profile/${encodeURIComponent(item.sourceProfile.slug)}` as Href;
-  const resource = item.type === 'profile' || item.type === 'classified' ? item.slug : item.id;
-  return `/directory/${item.type}/${encodeURIComponent(resource)}` as Href;
+  if (item.sourceProfile) return { kind: 'profile' as const, identifier: item.sourceProfile.slug };
+  const identifier = item.type === 'profile' || item.type === 'classified' ? item.slug : item.id;
+  return { kind: item.type, identifier, canonicalPath: item.canonicalPath };
 };
 
 export default function DirectoryScreen() {
@@ -183,7 +183,8 @@ export default function DirectoryScreen() {
     analytics.capture('directory_result_opened', {
       platform: 'mobile', entity_type: item.type, entity_id: item.id, sponsored: item.sponsored,
     });
-    router.push(detailHref(item));
+    const { kind, identifier } = directoryTarget(item);
+    router.push(`/directory/${kind}/${encodeURIComponent(identifier)}` as Href);
   }, [analytics, router]);
 
   const renderResult = useCallback(({ item }: { item: DirectorySearchItem }) => (
@@ -344,6 +345,7 @@ const formatEventDate = (value: string | null | undefined) => {
 
 function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchItem; compact?: boolean; onOpen: () => void }) {
   const { colors } = useAppTheme();
+  const target = directoryTarget(item);
   const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt) : null;
   return (
     <View style={[styles.card, compact && styles.cardCompact, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
@@ -367,7 +369,7 @@ function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchIt
       <View style={styles.actionsRow}>
         {item.modality?.remote ? <Text style={[styles.badge, { color: colors.success }]}>Remoto</Text> : null}
         {item.modality?.travel ? <Text style={[styles.badge, { color: colors.success }]}>Viaja</Text> : null}
-        <Pressable accessibilityRole="button" style={styles.cardAction} onPress={() => void Share.share({ message: `${item.title} — TDF`, url: String(detailHref(item)) })}>
+        <Pressable accessibilityRole="button" style={styles.cardAction} onPress={() => void shareDirectoryEntry(item.title, target.kind, target.identifier, target.canonicalPath)}>
           <Text style={{ color: colors.actionPrimary }}>Compartir</Text>
         </Pressable>
       </View>

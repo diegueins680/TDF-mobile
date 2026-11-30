@@ -29,6 +29,7 @@ import { useAuth } from '../../src/providers/AuthProvider';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 import { DirectoryPreviewImage } from '../../src/components/DirectoryPreviewImage';
+import { HomeEventBanner } from '../../src/features/eventTournament/HomeEventBanner';
 import { TaxonomyFilterBar } from '../../src/features/taxonomyFilters/TaxonomyFilterBar';
 import {
   resolveTaxonomyLanguage,
@@ -192,6 +193,7 @@ export default function DirectoryScreen() {
 
   const header = (
     <View style={styles.headerContent}>
+      <HomeEventBanner />
       <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Encuentra tu próxima conexión musical</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Músicos, equipos, venues, eventos y oportunidades cerca de ti.</Text>
       <TextInput

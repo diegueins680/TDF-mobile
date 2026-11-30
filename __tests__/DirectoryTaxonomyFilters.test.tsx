@@ -36,6 +36,7 @@ jest.mock('../src/api/directory', () => ({
 }));
 
 jest.mock('../src/api/taxonomy', () => ({ Taxonomy: { filterOptions: jest.fn() } }));
+jest.mock('../src/features/eventTournament/HomeEventBanner', () => ({ HomeEventBanner: () => null }));
 
 jest.mock('../src/analytics/AnalyticsProvider', () => ({ useAnalytics: () => ({ capture: jest.fn() }) }));
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ token: null }) }));

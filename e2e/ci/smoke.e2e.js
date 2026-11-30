@@ -117,23 +117,37 @@ describe('Isolated native UI smoke', () => {
     if (device.getPlatform() === 'android') {
       // The only fixture card is last. Finish scrolling before tapping its actions.
       await element(by.id('directoryResults')).scrollTo('bottom');
-      const share = element(by.text('Compartir'));
-      await waitFor(share).toBeVisible(100).withTimeout(10000);
-      await share.tap();
+      await waitFor(element(by.text('Compartir'))).toBeVisible(100).withTimeout(10000);
       // The chooser belongs to Android, outside Detox's application hierarchy.
       const adb = (...args) => execFileSync('adb', ['-s', device.id, ...args], { timeout: 15000 });
       const dump = '/data/local/tmp/tdf-directory-share.xml';
-      adb('shell', 'uiautomator', 'dump', dump);
-      const xml = adb('exec-out', 'cat', dump).toString();
-      writeFileSync(path.join(process.env.TDF_UI_EVIDENCE, 'directory-share.xml'), xml);
-      assert(xml).toContain('https://www.tdfrecords.net/eventos/42');
+      const readWindow = () => {
+        adb('shell', 'uiautomator', 'dump', dump);
+        return adb('exec-out', 'cat', dump).toString();
+      };
+      const tapAction = (label) => {
+        // Tap the clickable accessibility node using Android's input dispatcher.
+        // The nested React TextView is visible but is not the touch target.
+        const nodes = (readWindow().match(/<node\b[^>]*>/g) || []).filter(node =>
+          node.includes(`content-desc="${label}"`) && node.includes('clickable="true"'));
+        assert(nodes).toHaveLength(1);
+        const bounds = nodes[0].match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        assert(bounds).not.toBeNull();
+        const [left, top, right, bottom] = bounds.slice(1).map(Number);
+        adb('shell', 'input', 'tap', String(Math.floor((left + right) / 2)), String(Math.floor((top + bottom) / 2)));
+      };
+      tapAction('Compartir');
+      const chooser = readWindow();
+      writeFileSync(path.join(process.env.TDF_UI_EVIDENCE, 'directory-share.xml'), chooser);
+      assert(chooser).toContain('https://www.tdfrecords.net/eventos/42');
       adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
       await waitFor(event).toBeVisible(100).withTimeout(10000);
+      tapAction('Concierto de prueba, Quito');
     } else {
       await waitFor(event).toBeVisible(100)
         .whileElement(by.id('directoryResults')).scroll(200, 'down');
+      await event.tap();
     }
-    await event.tap();
     await waitFor(element(by.text('Ver evento y entradas'))).toBeVisible().withTimeout(15000);
     await expect(element(by.text('Concierto de prueba'))).toBeVisible();
     await expect(element(by.id('usernameInput'))).not.toExist();

@@ -138,10 +138,13 @@ describe('scan outcomes', () => {
     );
   });
 
-  it('says clearly that nobody was admitted without a connection', () => {
+  it('says clearly that the admission is not confirmed without a connection', () => {
     const offline = rejectedOutcome(CODE, networkError());
     expect(offline.title).toBe(OFFLINE_TITLE);
+    expect(OFFLINE_TITLE).toBe('Sin conexión: ingreso no confirmado');
     expect(offline.detail).toContain('necesita internet');
+    expect(offline.detail).toContain('No dejes pasar todavía');
+    expect(offline.detail).toContain('Esta entrada ya fue usada');
     expect(isConnectionFailure(networkError())).toBe(true);
     expect(isConnectionFailure(apiError(409, 'x'))).toBe(false);
     expect(isConnectionFailure(new Error('plain'))).toBe(false);
@@ -150,8 +153,15 @@ describe('scan outcomes', () => {
   it('warns that a timed-out request may already have admitted the ticket', () => {
     const timeout = Object.assign(new Error('La solicitud tardó demasiado.'), { isAxiosError: true, code: 'ECONNABORTED' });
     const outcome = rejectedOutcome(CODE, timeout);
-    expect(outcome.title).toBe('Sin respuesta del servidor');
+    expect(outcome.title).toBe('Sin respuesta del servidor: ingreso no confirmado');
     expect(outcome.detail).toContain('Esta entrada ya fue usada');
+  });
+
+  it('explains an already used reply that follows an unconfirmed attempt', () => {
+    const used = rejectedOutcome(CODE, apiError(409, 'Ticket was already checked in'), true);
+    expect(used.title).toBe('Esta entrada ya fue usada');
+    expect(used.detail).toContain('intento anterior');
+    expect(rejectedOutcome(CODE, apiError(409, 'Ticket was already checked in'), false).detail).toBe(CODE);
   });
 
   it('falls back to a retry hint for other failures', () => {

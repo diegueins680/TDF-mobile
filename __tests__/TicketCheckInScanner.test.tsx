@@ -164,7 +164,7 @@ describe('TicketCheckInScanner', () => {
     render(<TicketCheckInScanner eventId="42" onClose={jest.fn()} />);
 
     scan(CODE_A);
-    expect(await screen.findByText('Sin conexión: no se registró el ingreso')).toBeTruthy();
+    expect(await screen.findByText('Sin conexión: ingreso no confirmado')).toBeTruthy();
     expect(screen.queryByText(/Ingresos registrados/)).toBeNull();
     // Held in view afterwards: nothing is retried or queued in the background.
     for (let i = 0; i < 10; i += 1) {
@@ -175,6 +175,21 @@ describe('TicketCheckInScanner', () => {
       await Promise.resolve();
     });
     expect(checkIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('reconciles an unconfirmed attempt when the retry says the ticket was used', async () => {
+    checkIn
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { isAxiosError: true, code: 'ERR_NETWORK', response: undefined }))
+      .mockRejectedValueOnce(apiError(409, 'Ticket was already checked in'));
+    render(<TicketCheckInScanner eventId="42" onClose={jest.fn()} />);
+
+    scan(CODE_A);
+    expect(await screen.findByText('Sin conexión: ingreso no confirmado')).toBeTruthy();
+    now += 10_000;
+    scan(CODE_A);
+    expect(await screen.findByText('Esta entrada ya fue usada')).toBeTruthy();
+    expect(screen.getByText(/Quedó registrada en el intento anterior/)).toBeTruthy();
+    expect(checkIn).toHaveBeenCalledTimes(2);
   });
 
   it('shows the permission message on a 403', async () => {

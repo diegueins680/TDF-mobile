@@ -1,0 +1,53 @@
+name: Verify iOS referrals on PR 245
+on:
+  push:
+    branches: [verify/ios-referrals-245]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  referrals:
+    runs-on: macos-15
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: diegueins680/tdf-app
+          ref: 124effc4df3c7f73ecdc0b94689051de626f7e95
+          path: backend
+          persist-credentials: false
+      - name: Retrieve simulator build from PR 245
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46577406208 -n interaction-simulator-a7718f1336421741c61ca68fb77051c137b1faf6 -D "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          test "$(cat tdf-interaction-source.txt)" = a7718f1336421741c61ca68fb77051c137b1faf6
+          tar -xzf tdf-interaction-simulator.tgz
+      - name: Prepare local tools
+        run: |
+          brew install postgresql@16 haskell-stack xcodegen
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+      - name: Compile the backend API
+        working-directory: backend/tdf-hq
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix postgresql@16)/lib/pkgconfig"
+          stack --no-terminal --extra-include-dirs="$(brew --prefix postgresql@16)/include" --extra-lib-dirs="$(brew --prefix postgresql@16)/lib" build --fast tdf-hq:lib
+          bindir="$RUNNER_TEMP/bin"
+          mkdir -p "$bindir"
+          stack exec -- ghc -package tdf-hq "$GITHUB_WORKSPACE/e2e/referral-ios/Serve.hs" -o "$bindir/referral-api"
+      - name: Run two password sessions on separate fresh iPhones
+        run: bash e2e/referral-ios/run.sh
+      - name: Retain test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ios-referral-results
+          path: |
+            ${{ runner.temp }}/referral-*.xcresult
+            ${{ runner.temp }}/referral-result.txt
+          retention-days: 3
+          if-no-files-found: ignore

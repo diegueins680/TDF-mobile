@@ -1,0 +1,17 @@
+name: ReferralCheck
+targets:
+  ReferralTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Tests]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: net.tdfrecords.referralcheck
+schemes:
+  ReferralCheck:
+    build:
+      targets:
+        ReferralTests: [test]
+    test:
+      targets: [ReferralTests]

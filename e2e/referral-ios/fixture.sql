@@ -1,0 +1,12 @@
+CREATE TABLE party(id bigint PRIMARY KEY);
+INSERT INTO party VALUES (1),(2);
+CREATE TABLE user_onboarding_progress(party_id bigint, signup_completed_at timestamptz, completed_at timestamptz, first_value text, first_value_completed_at timestamptz);
+INSERT INTO user_onboarding_progress(party_id,signup_completed_at) VALUES (2,now());
+CREATE TABLE api_token(id bigserial PRIMARY KEY, token text UNIQUE, party_id bigint, label text, active boolean, issued_at_epoch bigint, expires_at_epoch bigint);
+INSERT INTO api_token(token,party_id,active) SELECT gen_random_uuid()::text,id,true FROM party;
+CREATE TABLE party_security_role(id uuid,party_id bigint,role_id uuid,granted_by bigint,approved_by bigint,approval_mode text,emergency_reason text,source_revision_id uuid,source_policy_id uuid,active boolean,created_at timestamptz,revoked_at timestamptz,version int);
+CREATE TABLE security_role(id uuid,active boolean);
+CREATE TABLE role_permission(role_id uuid,permission_id uuid,active boolean);
+CREATE TABLE security_permission(id uuid,action_id uuid,module_id uuid,active boolean,resource_scope text);
+CREATE TABLE security_action(id uuid,active boolean,code text);
+CREATE TABLE security_module(id uuid,active boolean,code text);

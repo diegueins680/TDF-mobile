@@ -16,6 +16,8 @@ function createPublicDirectoryFixture() {
     } else if (pathname === '/directory/taxonomies') {
       body = { locale: 'es', cities: [], professions: [], classifiedCategories: [],
         compensationTypes: [], serviceOfferings: [], currencies: [], instruments: [], genres: [], languages: [] };
+    } else if (pathname === '/taxonomy/filter-options') {
+      body = { countries: [], regions: [], cities: [], genres: [] };
     } else if (pathname === '/directory/search') {
       body = { items: [{ id: '42', type: 'event', slug: 'concierto-de-prueba',
         title: 'Concierto de prueba', location, score: 1, scoreBreakdown: {}, sponsored: false,

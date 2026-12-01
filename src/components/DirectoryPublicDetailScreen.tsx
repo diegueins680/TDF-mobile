@@ -1,9 +1,9 @@
 import { InteractionBar } from '../features/interactions/InteractionBar';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Linking from 'expo-linking';
+import { shareDirectoryEntry } from '../lib/directorySharing';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Directory, type DirectoryEntityType } from '../api/directory';
@@ -83,10 +83,6 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const sourceProfileSlug = textValue(sourceProfile?.slug);
   const location = data.location && typeof data.location === 'object' ? data.location as DetailValue : undefined;
   const locations = useMemo(() => arrayValue(data.locations), [data.locations]);
-  const shareUrl = useMemo(
-    () => Linking.createURL(`/directory/${kind}/${encodeURIComponent(identifier)}`),
-    [identifier, kind],
-  );
   const selectedProfile = profiles.data?.find((profile) => profile.id === selectedProfileId);
   const profileChoiceRequired = Boolean(token?.trim()) && Boolean(profiles.data?.length) && !selectedProfile;
   const eligibleClassifieds = (classifieds.data ?? []).filter((classified) => classified.authorProfileId === selectedProfileId && classified.status === 'published');
@@ -242,7 +238,9 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
         <Pressable
           accessibilityRole="button"
           style={[styles.secondaryButton, { borderColor: colors.border }]}
-          onPress={() => void Share.share({ message: `${title} — TDF\n${shareUrl}`, url: shareUrl })}
+          onPress={() => void shareDirectoryEntry(
+            title, sourceProfileSlug ? 'profile' : kind, sourceProfileSlug ?? identifier, textValue(data.canonicalUrl),
+          )}
         >
           <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Compartir</Text>
         </Pressable>

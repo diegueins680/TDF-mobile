@@ -34,6 +34,7 @@ import { resolveSocialMode, socialModeQueryKey, socialV2QueryRoot } from '../src
 import { EventLiveBroadcastCard } from '../src/components/EventLiveBroadcastCard';
 import { EventMomentCard } from '../src/components/EventMomentCard';
 import { TicketPurchaseCard } from '../src/components/tickets/TicketPurchaseCard';
+import { TicketDoorCheckInEntry } from '../src/components/tickets/TicketDoorCheckInEntry';
 import { ExperienceReviews } from '../src/components/reviews/ExperienceReviews';
 import { PartySelector, type PartySelectorOption } from '../src/components/PartySelector';
 import { formatTicketMoney, isEventTicketPurchaseEligible } from '../src/lib/tickets';
@@ -1450,6 +1451,7 @@ function EventDetailContent() {
           onOpenExternal={() => handleOpenTicketUrl(event.ticketUrl)}
           onRetry={() => void ticketTiersQuery.refetch()}
         />
+        <TicketDoorCheckInEntry eventId={event.id} eventTitle={event.title} />
         {externalTicketSources.length > 1 ? (
           <View style={styles.ticketSourcesCard}>
             <Text style={styles.ticketSourcesTitle}>Opciones de compra</Text>

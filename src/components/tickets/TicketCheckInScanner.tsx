@@ -21,6 +21,7 @@ import {
   acceptedOutcome,
   createRecentCodeGate,
   extractTicketCode,
+  isConnectionFailure,
   notATicketOutcome,
   pendingOutcome,
   rejectedOutcome,
@@ -58,6 +59,8 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const askedRef = useRef(false);
+  // Codes whose last attempt got no server answer: the admission may have been recorded.
+  const unconfirmedRef = useRef(new Set<string>());
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -97,13 +100,17 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
     try {
       const ticket = await Events.checkInTicket(eventId, code);
       accepted = true;
+      unconfirmedRef.current.delete(code);
       if (!mountedRef.current) return accepted;
       setOutcome(acceptedOutcome(code, ticket.holderName));
       setAdmitted((count) => count + 1);
       void notificationSuccess().catch(() => undefined);
     } catch (err) {
+      const afterUnconfirmed = unconfirmedRef.current.has(code);
+      if (isConnectionFailure(err)) unconfirmedRef.current.add(code);
+      else unconfirmedRef.current.delete(code);
       if (!mountedRef.current) return accepted;
-      setOutcome(rejectedOutcome(code, err));
+      setOutcome(rejectedOutcome(code, err, afterUnconfirmed));
       void notificationError().catch(() => undefined);
     } finally {
       // Sightings were not sent while busy, so restart the code's window now:

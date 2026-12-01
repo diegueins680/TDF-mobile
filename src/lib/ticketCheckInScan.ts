@@ -114,7 +114,13 @@ export function notATicketOutcome(): ScanOutcome {
   return { severity: 'error', title: 'Este QR no es una entrada', detail: 'Escanea el QR de la entrada o escribe el código.' };
 }
 
-export const OFFLINE_TITLE = 'Sin conexión: no se registró el ingreso';
+/**
+ * A failed connection cannot tell whether the server recorded the check-in
+ * (the response may have been lost on the way back), so the copy says the
+ * admission is not confirmed and explains how a later "ya fue usada" reads.
+ */
+export const OFFLINE_TITLE = 'Sin conexión: ingreso no confirmado';
+const UNCONFIRMED_HINT = 'No dejes pasar todavía. Revisa la conexión y vuelve a escanear: si aparece «Esta entrada ya fue usada», el ingreso quedó registrado en este intento.';
 
 type ErrorShape = {
   message?: unknown;
@@ -141,7 +147,7 @@ function errorText(err: ErrorShape | null): string {
   return `${serverText} ${message}`;
 }
 
-/** No response at all, or the request timed out: nobody was admitted by this attempt. */
+/** No response at all, or the request timed out: the result of the attempt is unknown. */
 export function isConnectionFailure(err: unknown): boolean {
   const shape = (err && typeof err === 'object' ? err : null) as ErrorShape | null;
   if (!shape) return false;
@@ -149,21 +155,26 @@ export function isConnectionFailure(err: unknown): boolean {
   return shape.isAxiosError === true && !shape.response;
 }
 
-export function rejectedOutcome(code: string, err: unknown): ScanOutcome {
+/**
+ * @param afterUnconfirmed the previous attempt for this code ended without a
+ *   server answer, so an "already checked in" reply most likely means that
+ *   attempt admitted the ticket.
+ */
+export function rejectedOutcome(code: string, err: unknown, afterUnconfirmed = false): ScanOutcome {
   const shape = (err && typeof err === 'object' ? err : null) as ErrorShape | null;
   if (shape?.code === 'ECONNABORTED' || shape?.code === 'ETIMEDOUT') {
     // The request may have reached the server; say so instead of guessing.
     return {
       severity: 'error',
-      title: 'Sin respuesta del servidor',
-      detail: `Revisa la conexión y vuelve a escanear. Si aparece «Esta entrada ya fue usada», el ingreso quedó registrado en el intento anterior. ${code}`,
+      title: 'Sin respuesta del servidor: ingreso no confirmado',
+      detail: `${UNCONFIRMED_HINT} ${code}`,
     };
   }
   if (isConnectionFailure(err)) {
     return {
       severity: 'error',
       title: OFFLINE_TITLE,
-      detail: `El control de entradas necesita internet. Revisa la conexión y vuelve a escanear. ${code}`,
+      detail: `El control de entradas necesita internet. ${UNCONFIRMED_HINT} ${code}`,
     };
   }
   const status = errorStatus(shape);
@@ -176,6 +187,13 @@ export function rejectedOutcome(code: string, err: unknown): ScanOutcome {
     };
   }
   if (status === 409 && /already checked in/i.test(text)) {
+    if (afterUnconfirmed) {
+      return {
+        severity: 'warning',
+        title: 'Esta entrada ya fue usada',
+        detail: `Quedó registrada en el intento anterior, cuando se perdió la conexión: puede pasar. ${code}`,
+      };
+    }
     return { severity: 'warning', title: 'Esta entrada ya fue usada', detail: code };
   }
   if (status === 404) {

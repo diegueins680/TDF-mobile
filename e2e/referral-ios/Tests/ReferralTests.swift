@@ -16,16 +16,37 @@ final class ReferralTests: XCTestCase {
                       userInfo: [NSLocalizedDescriptionKey: "Missing control: " + item.description])
     }
 
+    func enter(_ text: String, in field: XCUIElement, secure: Bool = false) throws {
+        field.tap()
+        var prefix = ""
+        for character in text {
+            prefix.append(character)
+            field.typeText(String(character))
+            let expected = prefix
+            let received = NSPredicate { _, _ in
+                guard let value = field.value as? String else { return false }
+                return secure ? value.count == expected.count : value == expected
+            }
+            let wait = XCTNSPredicateExpectation(predicate: received, object: nil)
+            guard XCTWaiter.wait(for: [wait], timeout: 5) == .completed else {
+                throw NSError(domain: "ReferralUI", code: 2, userInfo: [
+                    NSLocalizedDescriptionKey: "Field did not acknowledge character at position " + String(expected.count)
+                ])
+            }
+        }
+    }
+
     func panel(_ username: String) throws {
+        continueAfterFailure = false
         app.launch()
         route("auth")
         let user = app.textFields["usernameInput"]
         XCTAssertTrue(user.waitForExistence(timeout: 30))
-        user.tap()
-        user.typeText(username + "\n")
+        try enter(username, in: user)
         let password = app.secureTextFields["passwordInput"]
-        password.tap()
-        password.typeText("localtestonly\n")
+        try enter("localtestonly", in: password, secure: true)
+        XCTAssertEqual(user.value as? String, username)
+        password.typeText("\n")
         let leftLogin = NSPredicate(format: "exists == false")
         let loginCompleted = XCTNSPredicateExpectation(predicate: leftLogin, object: user)
         XCTAssertEqual(XCTWaiter.wait(for: [loginCompleted], timeout: 30), .completed)
@@ -44,9 +65,10 @@ final class ReferralTests: XCTestCase {
     func testRecipient() throws {
         try panel("simfan4")
         let field = app.textFields["Código de quien te invitó"]
-        try visible(field).tap()
+        _ = try visible(field)
         let code = try XCTUnwrap(ProcessInfo.processInfo.environment["REFERRAL_CODE"])
-        field.typeText(code + "\n")
+        try enter(code, in: field)
+        field.typeText("\n")
         let consent = app.switches.firstMatch
         _ = try visible(consent)
         XCTAssertEqual(consent.value as? String, "0")

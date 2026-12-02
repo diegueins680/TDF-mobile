@@ -36,7 +36,7 @@ final class ReferralTests: XCTestCase {
     func testIssuer() throws {
         try panel("simfan3")
         try visible(app.buttons["Obtener mi código para invitar"]).tap()
-        let code = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")).first
+        let code = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")).firstMatch
         XCTAssertTrue(code.waitForExistence(timeout: 15))
         XCTAssertNotNil(UUID(uuidString: code.label))
     }

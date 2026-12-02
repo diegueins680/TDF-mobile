@@ -53,7 +53,14 @@ final class ReferralTests: XCTestCase {
         route("userProfile")
         let passwordSheet = app.sheets["Save Password?"]
         if passwordSheet.waitForExistence(timeout: 8) {
-            passwordSheet.buttons["Not Now"].tap()
+            let decline = passwordSheet.buttons["Not Now"]
+            for _ in 0..<5 {
+                if !decline.exists || !decline.isHittable { break }
+                decline.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                let gone = NSPredicate { _, _ in !decline.exists || !decline.isHittable }
+                if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)],
+                                  timeout: 2) == .completed { break }
+            }
         }
         try visible(app.buttons["Invitaciones de la comunidad"]).tap()
     }

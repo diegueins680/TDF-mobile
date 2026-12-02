@@ -47,10 +47,16 @@ final class ReferralTests: XCTestCase {
         try enter("localtestonly", in: password, secure: true)
         XCTAssertEqual(user.value as? String, username)
         password.typeText("\n")
-        let leftLogin = NSPredicate(format: "exists == false")
-        let loginCompleted = XCTNSPredicateExpectation(predicate: leftLogin, object: user)
+        let absent = NSPredicate(format: "exists == false")
+        let loginCompleted = XCTNSPredicateExpectation(predicate: absent, object: user)
         XCTAssertEqual(XCTWaiter.wait(for: [loginCompleted], timeout: 30), .completed)
         route("userProfile")
+        let passwordSheet = app.sheets["Save Password?"]
+        if passwordSheet.waitForExistence(timeout: 8) {
+            passwordSheet.buttons["Not Now"].tap()
+            let dismissed = XCTNSPredicateExpectation(predicate: absent, object: passwordSheet)
+            XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        }
         try visible(app.buttons["Invitaciones de la comunidad"]).tap()
     }
 

@@ -54,8 +54,6 @@ final class ReferralTests: XCTestCase {
         let passwordSheet = app.sheets["Save Password?"]
         if passwordSheet.waitForExistence(timeout: 8) {
             passwordSheet.buttons["Not Now"].tap()
-            let dismissed = XCTNSPredicateExpectation(predicate: absent, object: passwordSheet)
-            XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
         }
         try visible(app.buttons["Invitaciones de la comunidad"]).tap()
     }

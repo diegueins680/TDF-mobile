@@ -37,9 +37,16 @@ describe('Artists.getByParty', () => {
     const artist = await Artists.getByParty('42');
 
     expect(artist.partyId).toBe(42);
+    expect(artist.linkedPartyId).toBe('42');
     expect(artist.name).toBe('Matched Artist');
     expect(get).toHaveBeenNthCalledWith(1, '/social-events/artists?limit=100&offset=0');
     expect(get).toHaveBeenNthCalledWith(2, '/social-events/artists?limit=100&offset=100');
+  });
+
+  it('keeps an unlinked social artist out of party-based payments', async () => {
+    get.mockResolvedValueOnce({ artistId: '71', artistPartyId: null });
+    const artist = await Artists.getById('71');
+    expect(artist.linkedPartyId).toBeNull();
   });
 
   it('rejects invalid party ids before making API calls', async () => {

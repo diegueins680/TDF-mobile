@@ -121,6 +121,8 @@ export type AssetCheckinRequest = {
 export type ArtistProfile = {
   id: ID;
   partyId: ID;
+  /** Only populated for a linked party. Social-event IDs cannot identify a tip recipient. */
+  linkedPartyId?: string | null;
   name: string;
   bio?: string | null;
   imageUrl?: string | null;

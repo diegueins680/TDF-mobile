@@ -158,6 +158,7 @@ export function mapBackendArtistToFrontend(a: BackendArtistDTO): ArtistProfile {
   return {
     id,
     partyId,
+    linkedPartyId: normalizeIdentityPartyId(a.artistPartyId ?? a.partyId),
     name: a.artistName ?? '',
     bio: a.artistBio ?? null,
     imageUrl: a.artistAvatarUrl ?? null,

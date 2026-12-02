@@ -21,6 +21,15 @@ const checkoutBase = (configuredBase: string | undefined): URL => {
   return parsed;
 };
 
+export function buildArtistTipProfileUrl(
+  partyId: string,
+  configuredBase = process.env.EXPO_PUBLIC_WEB_CHECKOUT_BASE_URL,
+): string {
+  const base = checkoutBase(configuredBase);
+  const artist = safePositiveInteger(partyId, 'partyId');
+  return `${base.toString().replace(/\/$/, '')}/artista/${artist}#artist-tip-heading`;
+}
+
 export function buildProviderNeutralTicketCheckoutUrl(
   eventId: string | number,
   tierId: string | number,

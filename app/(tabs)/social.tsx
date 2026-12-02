@@ -1,5 +1,6 @@
+import { discoveryAccountOptions } from '../../src/api/musicNeighborhood';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, View, Text, TouchableOpacity, StyleSheet, Alert, RefreshControl } from 'react-native';
+import { ActivityIndicator, Button, FlatList, View, Text, TouchableOpacity, StyleSheet, Alert, RefreshControl } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 
@@ -36,6 +37,7 @@ export default function SocialScreen() {
   const hasToken = Boolean(token?.trim());
   const canUseSocial = !loading && hasToken;
 
+  const discoveryAccount = useQuery(discoveryAccountOptions(effectivePartyId, token));
   const followersQuery = useQuery({
     queryKey: ['social-followers'],
     queryFn: Social.listFollowers,
@@ -237,6 +239,7 @@ export default function SocialScreen() {
       }
       ListHeaderComponent={
         <>
+          {canUseSocial && discoveryAccount.isSuccess && <Button title="Explorar mi red musical en 3D" onPress={() => router.push('/musicNeighborhood')}/>}
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
             <Text maxFontSizeMultiplier={1.5} style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Seguir</Text>
             <Text maxFontSizeMultiplier={1.5} style={[styles.subtitle, { color: colors.textSecondary }]}>

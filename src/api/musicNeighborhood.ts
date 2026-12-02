@@ -8,7 +8,7 @@ export type DiscoveryAccount = z.infer<typeof accountSchema>;
 
 export function discoveryAccountOptions(actor: string | null, token: string | null) {
   return {
-    queryKey: ['social-v2', Number(actor), 'me'],
+    queryKey: ['social-v2', actor, 'neighborhood-account'],
     enabled: Boolean(actor && token),
     retry: false as const,
     queryFn: async () => accountSchema.parse(await get('/social/v2/me',

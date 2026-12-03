@@ -149,6 +149,7 @@ describe('mobile feature registry', () => {
       return getFeaturesByMobilePath(route).length > 0 ? [] : [route];
     });
     expect(unregistered).toEqual([]);
+    expect(getFeaturesByMobilePath('/musicNeighborhood').map(feature => feature.id)).toContain('social');
     expect(getFeaturesByMobilePath('/ddex/document/42').map((feature) => feature.id)).toContain('label.ddex.document');
     expect(getFeaturesByMobilePath('/contracts/NewContractScreen')[0]?.maturity).toBe('incomplete');
   });

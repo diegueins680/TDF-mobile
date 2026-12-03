@@ -58,6 +58,19 @@ describe('Isolated native UI smoke', () => {
     assert(state[1]).toBe(String(enabled));
   }
 
+  async function tapOnboardingAction(target) {
+    const scroll = element(by.id('onboardingScroll'));
+    if (device.getPlatform() === 'android') {
+      // Both actions are at the bottom. Finish scrolling before dispatching a tap.
+      await scroll.scrollTo('bottom');
+      await expect(target).toBeVisible(100);
+    } else {
+      await waitFor(target).toBeVisible(100)
+        .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
+    }
+    await target.tap();
+  }
+
   async function openLogin() {
     // The historical goToLoginButton ID belongs to Create account.
     const label = by.label(/^(Ya tengo cuenta|I already have an account)$/);
@@ -65,10 +78,7 @@ describe('Isolated native UI smoke', () => {
     const login = element(device.getPlatform() === 'android'
       ? label.and(by.type('com.facebook.react.views.view.ReactViewGroup'))
       : label);
-    // Require the whole touch target to clear the clipped viewport and system bars.
-    await waitFor(login).toBeVisible(100)
-      .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
-    await login.tap();
+    await tapOnboardingAction(login);
     await waitFor(element(by.id('usernameInput'))).toBeVisible().withTimeout(15000);
   }
 
@@ -107,9 +117,7 @@ describe('Isolated native UI smoke', () => {
 
   it('lets a guest open full event information and requires sign-in for tickets', async () => {
     const guest = element(by.id('exploreGuestButton'));
-    await waitFor(guest).toBeVisible(100)
-      .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
-    await guest.tap();
+    await tapOnboardingAction(guest);
     await waitFor(element(by.label('Buscar en el directorio musical'))).toBeVisible().withTimeout(30000);
     await device.takeScreenshot('guest-directory');
     const event = element(device.getPlatform() === 'android'

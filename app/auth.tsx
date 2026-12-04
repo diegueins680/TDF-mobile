@@ -146,6 +146,7 @@ export default function AuthScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
+  const recoveryRequest = useRef<symbol | null>(null);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('');
   const [isForgotPasswordSubmitting, setIsForgotPasswordSubmitting] = useState(false);
   const [forgotPasswordSuccess, setForgotPasswordSuccess] = useState(false);
@@ -164,8 +165,8 @@ export default function AuthScreen() {
 
   const hasToken = Boolean(token?.trim());
   const canSubmitPassword = username.trim().length > 0 && password.length > 0 && !isPasswordSubmitting;
-  const canSubmitForgotPassword =
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotPasswordEmail.trim()) && !isForgotPasswordSubmitting;
+  const recoveryEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotPasswordEmail.trim());
+  const canSubmitForgotPassword = recoveryEmailValid && !isForgotPasswordSubmitting;
   const signupEmailError = signupEmail.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail.trim())
     ? copy.invalidEmail
     : null;
@@ -613,20 +614,31 @@ export default function AuthScreen() {
     setPassword('');
   };
 
-  const handleForgotPassword = async () => {
-    if (!canSubmitForgotPassword) return;
-
-    setForgotPasswordError(null);
+  const changeRecoveryEmail = (email: string) => {
+    recoveryRequest.current = null;
+    setIsForgotPasswordSubmitting(false);
+    setForgotPasswordEmail(email);
     setForgotPasswordSuccess(false);
+    setForgotPasswordError(null);
+  };
+
+  const handleForgotPassword = async () => {
+    if (!canSubmitForgotPassword || recoveryRequest.current) return;
+    const request = Symbol();
+    recoveryRequest.current = request;
+    setForgotPasswordError(null);
     setIsForgotPasswordSubmitting(true);
 
     try {
       await requestPasswordReset(forgotPasswordEmail.trim().toLowerCase(), language);
-      setForgotPasswordSuccess(true);
+      if (recoveryRequest.current === request) setForgotPasswordSuccess(true);
     } catch (error) {
-      setForgotPasswordError(readErrorMessage(error, copy.resetFailure));
+      if (recoveryRequest.current === request) setForgotPasswordError(readErrorMessage(error, copy.resetFailure));
     } finally {
-      setIsForgotPasswordSubmitting(false);
+      if (recoveryRequest.current === request) {
+        recoveryRequest.current = null;
+        setIsForgotPasswordSubmitting(false);
+      }
     }
   };
 
@@ -899,9 +911,7 @@ export default function AuthScreen() {
                   onPress={() => {
                     setMode('forgotPassword');
                     setErrorMessage(null);
-                    setForgotPasswordError(null);
-                    setForgotPasswordSuccess(false);
-                    setForgotPasswordEmail('');
+                    changeRecoveryEmail('');
                   }}
                   accessibilityRole="link"
                 >
@@ -1022,9 +1032,7 @@ export default function AuthScreen() {
                   <TouchableOpacity
                     onPress={() => {
                       setMode('login');
-                      setForgotPasswordSuccess(false);
-                      setForgotPasswordEmail('');
-                      setForgotPasswordError(null);
+                      changeRecoveryEmail('');
                     }}
                     accessibilityRole="link"
                   >
@@ -1037,10 +1045,8 @@ export default function AuthScreen() {
                     ref={forgotPasswordEmailInputRef}
                     label={copy.email}
                     value={forgotPasswordEmail}
-                    onChangeText={(value) => {
-                      setForgotPasswordEmail(value);
-                      setForgotPasswordError(null);
-                    }}
+                    onChangeText={changeRecoveryEmail}
+                    error={forgotPasswordEmail.length > 0 && !recoveryEmailValid ? copy.invalidEmail : null}
                     placeholder={copy.emailPlaceholder}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -1079,9 +1085,7 @@ export default function AuthScreen() {
                   <TouchableOpacity
                     onPress={() => {
                       setMode('login');
-                      setForgotPasswordError(null);
-                      setForgotPasswordSuccess(false);
-                      setForgotPasswordEmail('');
+                      changeRecoveryEmail('');
                     }}
                     accessibilityRole="link"
                   >

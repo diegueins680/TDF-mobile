@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, RefreshControl, Linking, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../src/providers/AuthProvider';
 import { useAppTheme } from '../src/theme/ThemeProvider';
 
 import { Artists, type ArtistFollower } from '../src/api/artists';
+import { FanArtists } from '../src/api/fanArtists';
+import { buildArtistTipProfileUrl } from '../src/lib/providerNeutralCheckout';
 import { Events } from '../src/api/events';
 import { ArtistDetailSkeleton } from '../src/components/skeletons/ArtistCardSkeleton';
 import { normalizeRouteParam } from '../src/lib/routeParams';
@@ -36,6 +38,12 @@ export default function ArtistDetailScreen() {
   });
 
   const artist = artistQuery.data;
+  const linkedPartyId = artist?.linkedPartyId;
+  const tipQuery = useQuery({
+    queryKey: ['artist-tip-available', linkedPartyId],
+    queryFn: linkedPartyId ? () => FanArtists.acceptsPayPhoneTips(linkedPartyId) : skipToken,
+    retry: false,
+  });
   const directoryProfileQuery = useQuery({
     queryKey: ['directory-profile-by-party', artist?.partyId],
     queryFn: () => Reviews.getDirectoryProfileByParty(String(artist?.partyId)),
@@ -79,6 +87,7 @@ export default function ArtistDetailScreen() {
         artistQuery.refetch(),
         eventsQuery.refetch(),
         followersQuery.refetch(),
+        linkedPartyId ? tipQuery.refetch() : Promise.resolve(),
         artist.partyId != null ? directoryProfileQuery.refetch() : Promise.resolve(),
       ]);
     } finally {
@@ -192,6 +201,23 @@ export default function ArtistDetailScreen() {
             <Text style={[styles.followButtonText, { color: isFollowing ? colors.textPrimary : colors.actionPrimaryContrast }]}>{partyId ? (isFollowing ? 'Siguiendo' : 'Seguir') : 'Inicia sesión para seguir'}</Text>
           </TouchableOpacity>
         </View>
+
+        {linkedPartyId && tipQuery.data === true && !tipQuery.isError && (
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityHint="Abre el perfil del artista en el navegador"
+            style={[styles.editButton, { backgroundColor: colors.actionPrimary, marginBottom: 24 }]}
+            onPress={async () => {
+              try {
+                await Linking.openURL(buildArtistTipProfileUrl(linkedPartyId));
+              } catch {
+                Alert.alert('No se pudo abrir el perfil', 'Vuelve a intentarlo.');
+              }
+            }}
+          >
+            <Text style={[styles.editButtonText, { color: colors.actionPrimaryContrast }]}>Dar propina</Text>
+          </TouchableOpacity>
+        )}
 
         {upcomingEvents.length > 0 && (
           <View style={styles.eventsSection}>

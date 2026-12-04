@@ -58,6 +58,38 @@ describe('Isolated native UI smoke', () => {
     assert(state[1]).toBe(String(enabled));
   }
 
+  const adb = (...args) => execFileSync('adb', ['-s', device.id, ...args], { timeout: 15000 });
+  const dump = '/data/local/tmp/tdf-directory-share.xml';
+  const readWindow = () => {
+    adb('shell', 'uiautomator', 'dump', dump);
+    return adb('exec-out', 'cat', dump).toString();
+  };
+  const tapAndroidAction = (...labels) => {
+    // Tap the clickable accessibility node using Android's input dispatcher.
+    // The nested React TextView is visible but is not the touch target.
+    const nodes = (readWindow().match(/<node\b[^>]*>/g) || []).filter(node =>
+      labels.some(label => node.includes(`content-desc="${label}"`)) && node.includes('clickable="true"'));
+    assert(nodes).toHaveLength(1);
+    const bounds = nodes[0].match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    assert(bounds).not.toBeNull();
+    const [left, top, right, bottom] = bounds.slice(1).map(Number);
+    adb('shell', 'input', 'tap', String(Math.floor((left + right) / 2)), String(Math.floor((top + bottom) / 2)));
+  };
+
+  async function tapOnboardingAction(target, ...labels) {
+    const scroll = element(by.id('onboardingScroll'));
+    if (device.getPlatform() === 'android') {
+      // Both actions are at the bottom. Finish scrolling before dispatching a tap.
+      await scroll.scrollTo('bottom');
+      await expect(target).toBeVisible(100);
+      tapAndroidAction(...labels);
+    } else {
+      await waitFor(target).toBeVisible(100)
+        .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
+      await target.tap();
+    }
+  }
+
   async function openLogin() {
     // The historical goToLoginButton ID belongs to Create account.
     const label = by.label(/^(Ya tengo cuenta|I already have an account)$/);
@@ -65,10 +97,7 @@ describe('Isolated native UI smoke', () => {
     const login = element(device.getPlatform() === 'android'
       ? label.and(by.type('com.facebook.react.views.view.ReactViewGroup'))
       : label);
-    // Require the whole touch target to clear the clipped viewport and system bars.
-    await waitFor(login).toBeVisible(100)
-      .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
-    await login.tap();
+    await tapOnboardingAction(login, 'Ya tengo cuenta', 'I already have an account');
     await waitFor(element(by.id('usernameInput'))).toBeVisible().withTimeout(15000);
   }
 
@@ -107,9 +136,7 @@ describe('Isolated native UI smoke', () => {
 
   it('lets a guest open full event information and requires sign-in for tickets', async () => {
     const guest = element(by.id('exploreGuestButton'));
-    await waitFor(guest).toBeVisible(100)
-      .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
-    await guest.tap();
+    await tapOnboardingAction(guest, 'Explorar sin cuenta', 'Explore without an account');
     await waitFor(element(by.label('Buscar en el directorio musical'))).toBeVisible().withTimeout(30000);
     await device.takeScreenshot('guest-directory');
     const event = element(device.getPlatform() === 'android'
@@ -119,30 +146,13 @@ describe('Isolated native UI smoke', () => {
       await element(by.id('directoryResults')).scrollTo('bottom');
       await waitFor(element(by.text('Compartir'))).toBeVisible(100).withTimeout(10000);
       // The chooser belongs to Android, outside Detox's application hierarchy.
-      const adb = (...args) => execFileSync('adb', ['-s', device.id, ...args], { timeout: 15000 });
-      const dump = '/data/local/tmp/tdf-directory-share.xml';
-      const readWindow = () => {
-        adb('shell', 'uiautomator', 'dump', dump);
-        return adb('exec-out', 'cat', dump).toString();
-      };
-      const tapAction = (label) => {
-        // Tap the clickable accessibility node using Android's input dispatcher.
-        // The nested React TextView is visible but is not the touch target.
-        const nodes = (readWindow().match(/<node\b[^>]*>/g) || []).filter(node =>
-          node.includes(`content-desc="${label}"`) && node.includes('clickable="true"'));
-        assert(nodes).toHaveLength(1);
-        const bounds = nodes[0].match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-        assert(bounds).not.toBeNull();
-        const [left, top, right, bottom] = bounds.slice(1).map(Number);
-        adb('shell', 'input', 'tap', String(Math.floor((left + right) / 2)), String(Math.floor((top + bottom) / 2)));
-      };
-      tapAction('Compartir');
+      tapAndroidAction('Compartir');
       const chooser = readWindow();
       writeFileSync(path.join(process.env.TDF_UI_EVIDENCE, 'directory-share.xml'), chooser);
       assert(chooser).toContain('https://www.tdfrecords.net/eventos/42');
       adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
       await waitFor(event).toBeVisible(100).withTimeout(10000);
-      tapAction('Concierto de prueba, Quito');
+      tapAndroidAction('Concierto de prueba, Quito');
     } else {
       await waitFor(event).toBeVisible(100)
         .whileElement(by.id('directoryResults')).scroll(200, 'down');

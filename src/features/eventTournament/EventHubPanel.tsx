@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Events } from '../../api/events';
 import { alertPermission, cancelEventReminders, eventReminders, scheduleEventReminders } from './localAlerts';
-import { eventFoodNotes, eventProgram, SUITS, type FiestaPalette } from './eventProgram';
+import { eventFoodNotes, eventProgram, type FiestaPalette } from './eventProgram';
 import { loadRemindersEnabled, saveRemindersEnabled } from './tournamentStorage';
 
 type Props = {
@@ -16,15 +16,13 @@ type Props = {
   city?: string | null;
   palette: FiestaPalette;
   authenticated: boolean;
-  hasTournament: boolean;
   onTickets: () => void;
   onMyTicket: () => void;
-  onTournament: () => void;
 };
 
 /** The event at a glance: what happens when, how to get there, and one tap to each thing. */
 export function EventHubPanel(props: Props) {
-  const { eventId, title, description, startTime, venueName, city, palette, authenticated, hasTournament } = props;
+  const { eventId, title, description, startTime, venueName, city, palette, authenticated } = props;
   const program = useMemo(() => eventProgram(description), [description]);
   const food = useMemo(() => eventFoodNotes(description), [description]);
 
@@ -47,7 +45,6 @@ export function EventHubPanel(props: Props) {
         <Tile icon="🎟️" label="Entradas" onPress={props.onTickets} palette={palette} color={palette.primary} testID="hubTickets" />
         {authenticated ? <Tile icon="📱" label="Mi entrada" onPress={props.onMyTicket} palette={palette} color={palette.accent} testID="hubMyTicket" /> : null}
         {venueName ? <Tile icon="📍" label="Cómo llegar" onPress={openMap} palette={palette} color={palette.accent} testID="hubMap" /> : null}
-        {hasTournament ? <Tile icon={SUITS[1]} label="Torneo" onPress={props.onTournament} palette={palette} color={palette.gold} dark testID="hubTournament" /> : null}
       </View>
 
       {program.length > 0 ? (

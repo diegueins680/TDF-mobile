@@ -112,21 +112,7 @@ const compact = <T extends object>(value: T): T =>
     Object.entries(value).filter(([, entry]) => entry !== undefined && entry !== null && entry !== ''),
   ) as T;
 
-/** A public event in the directory search, as the home banner needs it. */
-export interface UpcomingPublicEvent {
-  id: string;
-  title: string;
-  summary?: string | null;
-  imageUrl?: string | null;
-  effectiveAt?: string | null;
-}
-
 export const EventTournamentAPI = {
-  /** Public events starting in the window, for the home banner. */
-  upcomingPublicEvents: async (dateFrom: string, dateTo: string): Promise<UpcomingPublicEvent[]> => {
-    const query = new URLSearchParams({ entityType: 'event', dateFrom, dateTo, limit: '20' });
-    return (await get<{ items?: UpcomingPublicEvent[] }>(`/directory/search?${query.toString()}`)).items ?? [];
-  },
   getPublic: async (eventId: number): Promise<PublicTournament | null> =>
     (await get<{ tournament?: PublicTournament | null }>(publicBase(eventId))).tournament ?? null,
   signUp: (eventId: number, payload: TournamentSignupRequest) =>

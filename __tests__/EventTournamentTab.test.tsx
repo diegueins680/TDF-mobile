@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { AdminTournament, PublicTournament } from '../src/api/eventTournament';
 import { fiestaPalette } from '../src/features/eventTournament/eventProgram';
-import { TournamentTab } from '../src/features/eventTournament/TournamentTab';
+import { EventExtras, TournamentTab } from '../src/features/eventTournament/TournamentTab';
 import type { EventTournamentState } from '../src/features/eventTournament/useEventTournament';
 import { pairJourney, resolveFollowedPair } from '../src/features/eventTournament/tournamentModel';
 
@@ -168,4 +168,22 @@ it('signs a pair up without an account and follows it', async () => {
   });
   expect(await screen.findByText('T-ABCD1234')).toBeTruthy();
   expect(state.follow).toHaveBeenCalledWith({ label: 'Los Chullas', code: 'T-ABCD1234' });
+});
+
+it('offers a published tournament inside event extras and opens shared tournament links', () => {
+  const extras = (initiallyExpanded: boolean, state = makeState(drawn)) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <EventExtras initiallyExpanded={initiallyExpanded} state={state} palette={palette} />
+    </QueryClientProvider>
+  );
+  const view = render(extras(false));
+  expect(screen.getByRole('header', { name: 'Extras del evento' })).toBeTruthy();
+  expect(screen.queryByText('Mesa 3')).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: drawn.title }));
+  expect(screen.getByText('Mesa 3')).toBeTruthy();
+  view.unmount();
+  const shared = render(extras(true));
+  expect(screen.getByText('Mesa 3')).toBeTruthy();
+  shared.rerender(extras(true, makeState(drawn, { tournament: null, hasTournament: false })));
+  expect(screen.queryByText('Extras del evento')).toBeNull();
 });

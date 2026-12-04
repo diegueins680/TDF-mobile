@@ -35,6 +35,22 @@ const ago = (timestamp: number | null): string => {
   return new Date(timestamp).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
 };
 
+export function EventExtras({ initiallyExpanded, ...props }: Props & { initiallyExpanded: boolean }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
+  if (!props.state.tournament) return null;
+  return (
+    <View style={styles.wrapper}>
+      <Text accessibilityRole="header" style={styles.extrasHeading}>Extras del evento</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={props.state.tournament.title} accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)} style={[styles.extraButton, { backgroundColor: props.palette.paperRaised }]}>
+        <Text style={[styles.body, { color: props.palette.ink }]}>{props.state.tournament.title}</Text>
+        <Text accessibilityElementsHidden importantForAccessibility="no" style={{ color: props.palette.ink }}>{expanded ? '−' : '+'}</Text>
+      </Pressable>
+      {expanded && <TournamentTab {...props} />}
+    </View>
+  );
+}
+
 export function TournamentTab({ state, palette, timezone }: Props) {
   const { tournament } = state;
   const [editing, setEditing] = useState<TournamentMatch | null>(null);
@@ -364,6 +380,8 @@ function Podium({ podium, palette }: { podium: TournamentPodium; palette: Fiesta
 }
 
 const styles = StyleSheet.create({
+  extrasHeading: { fontWeight: '800', fontSize: 20 },
+  extraButton: { minHeight: 48, borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrapper: { gap: 14 },
   loading: { marginVertical: 32 },
   hero: { borderRadius: 24, padding: 18, gap: 12 },

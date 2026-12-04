@@ -75,7 +75,7 @@ import { useUserSettings } from '../src/providers/UserSettingsProvider';
 import { loadSavedEventSnapshot, toggleSavedEvent } from '../src/lib/savedEvents';
 import { ScreenErrorBoundary } from '../src/components/ScreenErrorBoundary';
 import { EventHubPanel } from '../src/features/eventTournament/EventHubPanel';
-import { TournamentTab } from '../src/features/eventTournament/TournamentTab';
+import { EventExtras } from '../src/features/eventTournament/TournamentTab';
 import { fiestaPalette } from '../src/features/eventTournament/eventProgram';
 import { useEventTournament } from '../src/features/eventTournament/useEventTournament';
 import { recordFirstValueCompletion } from '../src/lib/firstValueCompletion';
@@ -94,7 +94,7 @@ import type {
   RSVPStatus,
 } from '../src/types';
 
-type EventDetailTab = 'details' | 'moments' | 'live' | 'tournament';
+type EventDetailTab = 'details' | 'moments' | 'live';
 type MomentAuthorSelection = { moment: EventMoment; epoch: number; hasOwnership: () => boolean };
 type MomentSubmission = {
   caption: string;
@@ -197,7 +197,7 @@ function EventDetailContent() {
   const toast = useToast();
   const showToast = toast.show;
   const openTournamentFirst = normalizeRouteParam(params.torneo) === '1';
-  const [activeTab, setActiveTab] = useState<EventDetailTab>(openTournamentFirst ? 'tournament' : 'details');
+  const [activeTab, setActiveTab] = useState<EventDetailTab>('details');
   const [showBroadcastStudio, setShowBroadcastStudio] = useState(false);
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>('NONE');
   const [showRsvpOnProfile, setShowRsvpOnProfile] = useState(true);
@@ -1508,27 +1508,11 @@ function EventDetailContent() {
               {liveBroadcastCount > 0 ? `En Vivo (${liveBroadcastCount})` : 'En Vivo'}
             </Text>
           </TouchableOpacity>
-          {tournamentState.hasTournament ? (
-            <TouchableOpacity
-              testID="eventTournamentTab"
-              style={[styles.tabButton, activeTab === 'tournament' && styles.tabButtonActive]}
-              onPress={() => setActiveTab('tournament')}
-            >
-              <Text style={[styles.tabButtonText, activeTab === 'tournament' && styles.tabButtonTextActive]}>
-                Torneo
-              </Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
-
-        {activeTab === 'tournament' ? (
-          <View style={styles.section}>
-            <TournamentTab state={tournamentState} palette={eventPalette} timezone={timezone} />
-          </View>
-        ) : null}
 
         {activeTab === 'details' ? (
           <>
+            <EventExtras key={event.id} state={tournamentState} palette={eventPalette} timezone={timezone} initiallyExpanded={openTournamentFirst} />
             <View style={styles.section}>
               <EventHubPanel
                 eventId={Number(event.id)}
@@ -1539,12 +1523,10 @@ function EventDetailContent() {
                 city={event.venue?.city ?? null}
                 palette={eventPalette}
                 authenticated={Boolean(token?.trim())}
-                hasTournament={tournamentState.hasTournament}
                 onTickets={() => router.push(token?.trim()
                   ? { pathname: '/ticketCheckout', params: { eventId: String(event.id) } }
                   : { pathname: '/auth', params: { returnTo: `/ticketCheckout?eventId=${encodeURIComponent(String(event.id))}` } })}
                 onMyTicket={() => router.push('/tickets')}
-                onTournament={() => setActiveTab('tournament')}
               />
             </View>
             <View style={styles.section}>

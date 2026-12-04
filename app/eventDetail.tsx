@@ -75,6 +75,10 @@ import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useUserSettings } from '../src/providers/UserSettingsProvider';
 import { loadSavedEventSnapshot, toggleSavedEvent } from '../src/lib/savedEvents';
 import { ScreenErrorBoundary } from '../src/components/ScreenErrorBoundary';
+import { EventHubPanel } from '../src/features/eventTournament/EventHubPanel';
+import { EventExtras } from '../src/features/eventTournament/TournamentTab';
+import { fiestaPalette } from '../src/features/eventTournament/eventProgram';
+import { useEventTournament } from '../src/features/eventTournament/useEventTournament';
 import { recordFirstValueCompletion } from '../src/lib/firstValueCompletion';
 import { recordMomentReactionFirstValue } from '../src/lib/momentReactionFirstValue';
 import { usePartyOwnership } from '../src/hooks/usePartyOwnership';
@@ -151,6 +155,7 @@ function EventDetailContent() {
     eventId?: string | string[];
     utm_source?: string | string[];
     utm_campaign?: string | string[];
+    torneo?: string | string[];
   }>();
   const rawEventId = params.eventId;
   const router = useRouter();
@@ -192,6 +197,7 @@ function EventDetailContent() {
 
   const toast = useToast();
   const showToast = toast.show;
+  const openTournamentFirst = normalizeRouteParam(params.torneo) === '1';
   const [activeTab, setActiveTab] = useState<EventDetailTab>('details');
   const [showBroadcastStudio, setShowBroadcastStudio] = useState(false);
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>('NONE');
@@ -259,6 +265,8 @@ function EventDetailContent() {
     queryFn: () => token ? Events.getById(eventId as ID) : Events.getPublicById(eventId as ID),
     enabled: Boolean(eventId),
   });
+  const numericEventId = eventId && /^\d+$/.test(eventId) ? Number(eventId) : null;
+  const tournamentState = useEventTournament(numericEventId, { authenticated: Boolean(token?.trim()) });
   // The existing durable media endpoint creates public URLs and rejects
   // private/unlisted events. Do not invite a private-event audio upload.
   const canPickAudio = canPublishText && Platform.OS !== 'web' && event?.isPublic === true && event.publicListable === true;
@@ -1394,6 +1402,7 @@ function EventDetailContent() {
   const rsvpBusy = rsvpMutation.isPending || deleteRsvpMutation.isPending;
   const english = locale.toLowerCase().startsWith('en');
   const invitations = invitationsQuery.data ?? [];
+  const eventPalette = fiestaPalette(event.title, event.description);
   const isSaved = savedEventIdsQuery.data?.ids.includes(String(event.id)) ?? false;
   const momentCount = displayedMoments.length;
   const liveBroadcasts = liveBroadcastsQuery.data ?? [];
@@ -1505,6 +1514,23 @@ function EventDetailContent() {
 
         {activeTab === 'details' ? (
           <>
+            <EventExtras key={event.id} state={tournamentState} palette={eventPalette} timezone={timezone} initiallyExpanded={openTournamentFirst} />
+            <View style={styles.section}>
+              <EventHubPanel
+                eventId={Number(event.id)}
+                title={event.title}
+                description={event.description}
+                startTime={event.startTime}
+                venueName={event.venue?.name ?? null}
+                city={event.venue?.city ?? null}
+                palette={eventPalette}
+                authenticated={Boolean(token?.trim())}
+                onTickets={() => router.push(token?.trim()
+                  ? { pathname: '/ticketCheckout', params: { eventId: String(event.id) } }
+                  : { pathname: '/auth', params: { returnTo: `/ticketCheckout?eventId=${encodeURIComponent(String(event.id))}` } })}
+                onMyTicket={() => router.push('/tickets')}
+              />
+            </View>
             <View style={styles.section}>
               <Text style={styles.label}>Fecha y hora</Text>
               <Text style={styles.text}>

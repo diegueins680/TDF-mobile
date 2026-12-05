@@ -169,6 +169,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         data: PUBLIC_UNIVERSAL_LINK_HOSTS.flatMap((host) => ['/eventos/', '/conversacion/'].map((pathPrefix) => ({ scheme: 'https', host, pathPrefix }))),
         category: ['BROWSABLE', 'DEFAULT'],
       },
+      // Photos shared from the gallery go to the artist profile. The committed
+      // android/ project is what ships; keep this in step with its manifest.
+      { action: 'SEND', category: ['DEFAULT'], data: [{ mimeType: 'image/*' }] },
+      { action: 'SEND_MULTIPLE', category: ['DEFAULT'], data: [{ mimeType: 'image/*' }] },
     ],
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',

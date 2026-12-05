@@ -1,4 +1,5 @@
 import { getFeaturesByMobilePath } from '../features/featureRegistry';
+import { parseSharedPhotoBatch, sharedPhotoBatchRoute } from '../lib/sharedPhotoBatch';
 
 const APP_SCHEME = 'tdf';
 const DEVELOPMENT_SCHEMES = new Set(['exp', 'exps']);
@@ -163,6 +164,14 @@ export function mobileDeepLinkTarget(url: string, currentPathname: string): stri
         parsed.searchParams,
         new Set(['artistId']),
       );
+    }
+    // Photos shared from another Android app (see SharedPhotoIntake.kt). An
+    // invalid or missing batch still lands on the profile, without photos.
+    if (safeSegments[0] === 'share-photos' && safeSegments.length <= 2) {
+      const batch = safeSegments.length === 2
+        ? parseSharedPhotoBatch(safeSegments[1], parsed.searchParams.getAll('count'))
+        : null;
+      return safeInternalRoute(batch ? sharedPhotoBatchRoute(batch) : '/userProfile');
     }
     if (safeSegments.length === 1 && safeSegments[0] === 'stripe-redirect') {
       return safeInternalRoute('/tickets');

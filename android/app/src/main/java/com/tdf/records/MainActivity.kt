@@ -1,5 +1,6 @@
 package com.tdf.records
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 
@@ -16,7 +17,16 @@ class MainActivity : ReactActivity() {
     // coloring the background, status bar, and navigation bar.
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
+    // Images shared from other apps become an internal tdf://share-photos link
+    // before React Native reads the launch intent.
+    intent = SharedPhotoIntake.rewrite(this, intent)
     super.onCreate(null)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    val handled = SharedPhotoIntake.rewrite(this, intent) ?: intent
+    setIntent(handled)
+    super.onNewIntent(handled)
   }
 
   /**

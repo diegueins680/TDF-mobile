@@ -19,7 +19,8 @@ jest.mock('@expo/vector-icons', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('@tanstack/react-query', () => ({

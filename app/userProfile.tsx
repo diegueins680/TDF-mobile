@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { Artists } from '../src/api/artists';
@@ -27,6 +27,8 @@ import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { usePartyOwnership } from '../src/hooks/usePartyOwnership';
 import { useToast } from '../src/hooks/useToast';
 import { Toast } from '../src/components/Toast';
+import { ArtistProfilePhotos } from '../src/components/ArtistProfilePhotos';
+import { parseSharedPhotoBatch } from '../src/lib/sharedPhotoBatch';
 
 export default function UserProfileScreen() {
   const router = useRouter();
@@ -55,6 +57,19 @@ export default function UserProfileScreen() {
   const showToast = toast.show;
   const [activeTab, setActiveTab] = useState<'artist' | 'events' | 'saved' | 'activity'>('artist');
   const displayName = session?.displayName ?? null;
+  // Photos shared from another app arrive as /userProfile?sharedPhotoBatch=…
+  const shareParams = useLocalSearchParams<{ sharedPhotoBatch?: string; sharedPhotoCount?: string }>();
+  const sharedBatch = useMemo(
+    () => parseSharedPhotoBatch(shareParams.sharedPhotoBatch, shareParams.sharedPhotoCount),
+    [shareParams.sharedPhotoBatch, shareParams.sharedPhotoCount],
+  );
+  const sharedBatchId = sharedBatch?.batchId;
+  useEffect(() => {
+    if (sharedBatchId) setActiveTab('artist');
+  }, [sharedBatchId]);
+  const clearSharedBatch = useCallback(() => {
+    router.setParams({ sharedPhotoBatch: undefined, sharedPhotoCount: undefined });
+  }, [router]);
   const [draftTimezone, setDraftTimezone] = useState(timezone);
   const [draftCountryId, setDraftCountryId] = useState(countryId ?? '');
   const [countrySearch, setCountrySearch] = useState(countryCode ?? '');
@@ -649,6 +664,14 @@ export default function UserProfileScreen() {
                 </TouchableOpacity>
               </>
             )}
+            {partyId ? (
+              <ArtistProfilePhotos
+                partyId={String(partyId)}
+                english={locale.startsWith('en')}
+                sharedBatch={sharedBatch}
+                onSharedBatchHandled={clearSharedBatch}
+              />
+            ) : null}
           </View>
         )}
 

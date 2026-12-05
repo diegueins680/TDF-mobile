@@ -70,6 +70,9 @@ function handleDeepLink(url: string, router: ReturnType<typeof useRouter>, curre
     // Expo Router owns these native links through +native-intent. Replaying the
     // initial URL here can repeatedly undo the authentication redirect.
     if (Platform.OS !== 'web' && (target?.startsWith('/notifications?') || target?.startsWith('/access-requests?'))) return;
+    // Shared photos are routed once by +native-intent; a second push would
+    // stack a duplicate profile screen offering the same photos again.
+    if (Platform.OS !== 'web' && /^tdf:\/\/\/?share-photos(\/|\?|$)/.test(url)) return;
     if (target) router.push(target as Href);
   } catch (e) {
     console.warn('Failed to handle deep link:', url, e);

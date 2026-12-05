@@ -47,6 +47,7 @@ class MainApplication : Application(), ReactApplication {
     }
     loadReactNative(this)
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
+    SharedPhotoIntake.publishShareShortcut(this)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

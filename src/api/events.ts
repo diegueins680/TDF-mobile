@@ -225,6 +225,13 @@ type BackendTicketDTO = {
   ticketUpdatedAt?: string | null;
 };
 
+type BackendEventAdminAccessDTO = {
+  eaaEventId?: ID | null;
+  eaaAccess?: string | null;
+};
+
+export type EventAdminAccess = 'owner' | 'admin' | 'none';
+
 type BackendTicketOrderDTO = {
   ticketOrderId?: ID | null;
   ticketOrderEventId?: ID | null;
@@ -388,9 +395,9 @@ const requireNonBlankText = (value: string | null | undefined, fieldName: string
   return normalized;
 };
 
-const normalizeMomentMediaKind = (value: string | null | undefined): 'image' | 'video' => {
+const normalizeMomentMediaKind = (value: string | null | undefined): EventMoment['media']['kind'] => {
   const normalized = value?.trim().toLowerCase();
-  return normalized === 'video' ? 'video' : 'image';
+  return normalized === 'video' || normalized === 'audio' || normalized === 'text' ? normalized : 'image';
 };
 
 const normalizeBackendVenueId = (value: ID | null | undefined): string | null => {
@@ -705,6 +712,36 @@ export const Events = {
     return mapTicketOrderDto(dto, eventId);
   },
 
+  /**
+   * The signed-in party's administration level for one event: 'owner' for the
+   * organizer, 'admin' for a delegated event administrator, otherwise 'none'.
+   */
+  getAdminAccess: async (eventId: ID): Promise<EventAdminAccess> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) return 'none';
+    const dto = await get<BackendEventAdminAccessDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/admin-access`,
+    );
+    const access = normalizeOptionalText(dto?.eaaAccess)?.toLowerCase();
+    return access === 'owner' || access === 'admin' ? access : 'none';
+  },
+
+  /**
+   * Door check-in of one ticket by its code. Online only: the server decides
+   * whether the ticket is admitted, and the code is sent exactly as read (trimmed).
+   */
+  checkInTicket: async (eventId: ID, ticketCode: string): Promise<EventTicket> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) throw new Error('Evento inválido.');
+    const code = ticketCode.trim();
+    if (!code) throw new Error('Escribe el código de la entrada.');
+    const dto = await post<BackendTicketDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/tickets/check-in`,
+      { ticketCheckInTicketCode: code },
+    );
+    return mapTicketDto(dto, '');
+  },
+
   // RSVP management
   getMyRSVP: async (eventId: ID): Promise<EventRSVP | null> => {
     const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
@@ -839,10 +876,17 @@ export const Events = {
   },
 
   // Event moments
-  uploadMomentMedia: async (eventId: ID, media: { uri: string; mimeType: string; fileName?: string | null; kind: 'image' | 'video' }): Promise<string> => {
+  supportsExtendedMoments: async (): Promise<boolean> => {
+    // Read capability only. This must never opt the account into invitations.
+    const value = await get<unknown>('/social-events/me/memory-invitations');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const row = value as Record<string, unknown>;
+    return typeof row.inApp === 'boolean' && row.supportsExtendedMoments === true;
+  },
+  uploadMomentMedia: async (eventId: ID, media: { uri: string; mimeType: string; fileName?: string | null; kind: 'image' | 'video' | 'audio' }): Promise<string> => {
     const form = new FormData();
     form.append('file', { uri: Platform.OS === 'ios' ? media.uri.replace('file://', '') : media.uri,
-      name: media.fileName || media.uri.split('/').pop() || (media.kind === 'image' ? 'memory.jpg' : 'memory.mp4'),
+      name: media.fileName || media.uri.split('/').pop() || (media.kind === 'image' ? 'memory.jpg' : media.kind === 'audio' ? 'memory.mp3' : 'memory.mp4'),
       type: media.mimeType } as unknown as Blob);
     // Images retain the existing endpoint for rolling backend compatibility.
     // Video uses the same event-owned durable store after the backend upgrade.
@@ -854,8 +898,9 @@ export const Events = {
   },
 
   listMoments: async (eventId: ID): Promise<EventMoment[]> => {
-    const list = await get<BackendMomentDTO[]>(`/social-events/events/${eventId}/moments`);
-    return list.map((dto, index) => mapMomentDto(dto, eventId, index));
+    const list = await get<unknown>(`/social-events/events/${eventId}/moments?extended`);
+    if (!Array.isArray(list)) throw unconfirmedMomentAction();
+    return list.map((dto) => mapMomentDto(confirmedMomentDto(dto, eventId), eventId));
   },
 
   createMoment: async (input: EventMomentCreateInput): Promise<EventMoment> => {
@@ -869,6 +914,34 @@ export const Events = {
     };
     const dto = confirmedMomentDto(await post<unknown>(`/social-events/events/${input.eventId}/moments`, payload), input.eventId);
     return mapMomentDto(dto, input.eventId);
+  },
+
+  editMoment: async (moment: EventMoment, caption: string): Promise<EventMoment> => {
+    const eventId = confirmedId(moment.eventId);
+    const momentId = confirmedId(moment.id);
+    const version = persistedMomentVersion(moment.updatedAt);
+    const author = normalizeIdentityPartyId(moment.authorPartyId);
+    const text = caption.trim();
+    if (!eventId || !momentId || !version || !author || text.length > 280
+      || (moment.media.kind === 'text' && !text)) throw unconfirmedMomentAction();
+    const dto = confirmedMomentDto(await put<unknown>(
+      `/social-events/events/${eventId}/moments/${momentId}`,
+      { emeCaption: text, emeExpectedUpdatedAt: version },
+    ), eventId, momentId);
+    const result = mapMomentDto(dto, eventId);
+    if (!result.updatedAt || result.updatedAt === version || result.authorPartyId !== author
+      || (result.caption ?? '') !== text) throw unconfirmedMomentAction();
+    return result;
+  },
+
+  deleteMoment: async (moment: EventMoment): Promise<void> => {
+    const eventId = confirmedId(moment.eventId);
+    const momentId = confirmedId(moment.id);
+    if (!eventId || !momentId || !normalizeIdentityPartyId(moment.authorPartyId)) throw unconfirmedMomentAction();
+    const result = await del<unknown>(`/social-events/events/${eventId}/moments/${momentId}`, {
+      validateStatus: (status) => status === 204,
+    });
+    if (result !== undefined && result !== null && result !== '') throw unconfirmedMomentAction();
   },
 
   reactToMoment: async (
@@ -1282,7 +1355,14 @@ function mapMomentReactions(dto: BackendMomentDTO): EventMoment['reactions'] {
 }
 
 function inferMomentMimeType(kind: EventMoment['media']['kind'], mediaUrl: string): string {
+  if (kind === 'text') return 'text/plain';
   const normalizedUrl = mediaUrl.toLowerCase();
+  if (kind === 'audio') {
+    if (normalizedUrl.endsWith('.wav')) return 'audio/wav';
+    if (normalizedUrl.endsWith('.ogg')) return 'audio/ogg';
+    if (normalizedUrl.endsWith('.m4a')) return 'audio/mp4';
+    return 'audio/mpeg';
+  }
   if (kind === 'video') {
     if (normalizedUrl.endsWith('.mov')) return 'video/quicktime';
     if (normalizedUrl.endsWith('.webm')) return 'video/webm';
@@ -1305,16 +1385,31 @@ function confirmedRecord(value: unknown): Record<string, unknown> {
 }
 
 function confirmedId(value: unknown): string | null {
-  return typeof value === 'string' || typeof value === 'number' ? normalizeComparableId(value) : null;
+  const id = typeof value === 'string' || typeof value === 'number' ? normalizeComparableId(value) : null;
+  return id && /^[1-9][0-9]*$/.test(id) ? id : null;
+}
+
+function persistedMomentVersion(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const version = value.trim();
+  // Date.toISOString() would discard PostgreSQL's microseconds and make every
+  // otherwise valid edit conflict. Validate without rewriting this token.
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(version)
+    && !Number.isNaN(Date.parse(version)) ? version : undefined;
 }
 
 function confirmedMomentDto(value: unknown, eventId: ID, momentId?: string): BackendMomentDTO {
   const row = confirmedRecord(value);
   const id = confirmedId(row.emId);
+  const validMedia = row.emMediaType === 'text'
+    ? row.emMediaUrl === '' && typeof row.emCaption === 'string'
+      && row.emCaption.trim().length > 0 && row.emCaption.trim().length <= 280
+    : typeof row.emMediaUrl === 'string' && (row.emMediaType === 'audio'
+      ? /^https:\/\//i.test(row.emMediaUrl)
+      : (row.emMediaType === 'image' || row.emMediaType === 'video') && row.emMediaUrl.trim().length > 0);
   if (!id || (momentId !== undefined && id !== confirmedId(momentId))
     || (row.emEventId != null && confirmedId(row.emEventId) !== confirmedId(eventId))
-    || typeof row.emAuthorName !== 'string' || typeof row.emMediaUrl !== 'string' || !row.emMediaUrl.trim()
-    || (row.emMediaType !== 'image' && row.emMediaType !== 'video')
+    || typeof row.emAuthorName !== 'string' || !validMedia
     || (row.emCaption != null && typeof row.emCaption !== 'string')) throw unconfirmedMomentAction();
   return value as BackendMomentDTO;
 }
@@ -1353,6 +1448,7 @@ function mapMomentDto(dto: BackendMomentDTO, fallbackEventId: ID, index = 0): Ev
       durationMs: typeof dto.emMediaDurationMs === 'number' ? dto.emMediaDurationMs : null,
     },
     createdAt,
+    ...(persistedMomentVersion(dto.emUpdatedAt) ? { updatedAt: persistedMomentVersion(dto.emUpdatedAt) } : {}),
     reactions: mapMomentReactions(dto),
     comments,
   };

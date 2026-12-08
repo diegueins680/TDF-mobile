@@ -231,6 +231,29 @@ describe('Auth screen', () => {
     await waitFor(() => expect(mockRequestPasswordReset).toHaveBeenCalledWith('recovery@example.test', locale !== 'en' ? 'es' : 'en'));
   });
 
+  it.each(['edit', 'reopen'])('keeps late recovery results out of a new attempt after %s', async action => {
+    let finishFirst!: () => void;
+    mockRequestPasswordReset.mockReturnValueOnce(new Promise<void>(resolve => { finishFirst = resolve; }));
+    mockRequestPasswordReset.mockResolvedValueOnce(undefined);
+    render(<AuthScreen />);
+    const openRecovery = () => fireEvent.press(screen.getByText('¿Olvidaste tu contraseña?'));
+    const emailField = () => screen.getByLabelText('Correo electrónico');
+    openRecovery();
+    fireEvent.changeText(emailField(), 'first@persona.test');
+    fireEvent.press(screen.getByText('Enviar enlace'));
+    if (action === 'reopen') {
+      fireEvent.press(screen.getByText('Volver al inicio de sesión'));
+      openRecovery();
+    }
+    fireEvent.changeText(emailField(), 'corrected@persona.test');
+    await act(async () => { finishFirst(); });
+    expect(screen.getByDisplayValue('corrected@persona.test')).toBeTruthy();
+    expect(screen.queryByText(/Si el correo está registrado/)).toBeNull();
+    fireEvent.press(screen.getByText('Enviar enlace'));
+    await waitFor(() => expect(screen.getByText(/Si el correo está registrado/)).toBeTruthy());
+    expect(mockRequestPasswordReset).toHaveBeenLastCalledWith('corrected@persona.test', 'es');
+  });
+
   it('submits username/password login and stores the returned token', async () => {
     mockLoginRequest.mockResolvedValue({
       token: 'Bearer mobile-token',

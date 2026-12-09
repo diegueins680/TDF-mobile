@@ -10,6 +10,7 @@ import { Directory, type DirectoryEntityType } from '../api/directory';
 import { useAnalytics } from '../analytics/AnalyticsProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { formatEventDate } from '../lib/eventSharing';
 import { DirectoryPreviewImage } from './DirectoryPreviewImage';
 
 type DetailValue = Record<string, unknown>;
@@ -49,6 +50,12 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const detail = useQuery({
     queryKey: ['directory-detail', kind, identifier],
     queryFn: () => loadDetail(kind, identifier),
+  });
+  const agenda = useQuery({
+    queryKey: ['directory', 'venue-upcoming-events', identifier],
+    queryFn: ({ signal }) => Directory.venueUpcomingEvents(identifier, signal),
+    enabled: kind === 'venue' && detail.isSuccess && Boolean(identifier),
+    refetchInterval: 60_000,
   });
   const profiles = useQuery({
     queryKey: ['directory-managed-profiles'],
@@ -213,6 +220,26 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
         {arrayValue(data.professions).length ? (
           <View style={styles.chips}>{arrayValue(data.professions).map((profession) => <Text key={textValue(profession.id)} style={[styles.chip, { backgroundColor: colors.selected, color: colors.textPrimary }]}>{textValue(profession.name)}</Text>)}</View>
         ) : null}
+        {kind === 'venue' && (
+          <View style={[styles.panel, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Próximos eventos</Text>
+            {agenda.isPending && <ActivityIndicator accessibilityLabel="Cargando eventos" color={colors.actionPrimary} />}
+            {agenda.isError && <>
+              <Text style={{ color: colors.textSecondary }}>No pudimos actualizar la agenda.</Text>
+              <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void agenda.refetch()}>
+                <Text style={{ color: colors.actionPrimary }}>Reintentar</Text>
+              </Pressable>
+            </>}
+            {agenda.isSuccess && agenda.data.length === 0 && <Text style={{ color: colors.textSecondary }}>Por ahora no hay eventos públicos programados.</Text>}
+            {agenda.isSuccess && agenda.data.map((event) => (
+              <Pressable key={event.id} accessibilityRole="link" style={[styles.reviewCard, { borderColor: colors.border }]}
+                onPress={() => router.push(`/directory/event/${encodeURIComponent(event.id)}`)}>
+                <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>{event.title}</Text>
+                <Text style={{ color: colors.textSecondary }}>{formatEventDate(event.startTime, 'es', event.timezone)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {kind !== 'venue' && <InteractionBar kind={kind === 'profile' ? 'directory_profile' : kind} entityKey={id} />}
         {kind === 'profile' ? (
           <ProfileReviewsPanel

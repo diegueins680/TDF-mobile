@@ -13,6 +13,10 @@ jest.mock('../src/features/interactions/InteractionBar', () => ({ InteractionBar
 jest.mock('../src/components/DirectoryPreviewImage', () => ({ DirectoryPreviewImage: () => null }));
 jest.mock('../src/api/directory', () => ({ Directory: { venue: jest.fn(), venueUpcomingEvents: jest.fn(), managedProfiles: jest.fn(), managedClassifieds: jest.fn() } }));
 
+// Drive React Query notifications and the venue refresh interval on the test clock.
+beforeEach(() => { jest.useFakeTimers(); });
+afterEach(() => { jest.useRealTimers(); });
+
 it('opens the listed event and isolates the next venue’s empty and failed agenda', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const venue = (id: string) => (

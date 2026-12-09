@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
-import type { EventTicketOrder } from '../../types';
+import type { EventTicket, EventTicketOrder } from '../../types';
 import {
   formatTicketDateTime,
   formatTicketMoney,
@@ -14,6 +14,24 @@ type Props = {
   order: EventTicketOrder;
   eventTitle?: string | null;
 };
+
+export function TicketCredential({ ticket, title }: { ticket: EventTicket; title: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      style={[styles.ticket, { backgroundColor: colors.surfaceMuted }]}
+      accessible
+      accessibilityLabel={`${title}, código ${ticket.code}, ${ticketStatusLabel(ticket.status)}`}
+    >
+      <QRCode value={ticket.code} size={112} backgroundColor={colors.surface} color={colors.textPrimary} />
+      <View style={styles.ticketCopy}>
+        <Text style={[styles.ticketIndex, { color: colors.actionPrimary }]}>{title}</Text>
+        <Text style={[styles.ticketCode, { color: colors.textPrimary }]} selectable>{ticket.code}</Text>
+        <Text style={[styles.ticketStatus, { color: colors.textSecondary }]}>{ticketStatusLabel(ticket.status)}</Text>
+      </View>
+    </View>
+  );
+}
 
 export function TicketOrderCard({ order, eventTitle }: Props) {
   const { colors } = useAppTheme();
@@ -65,19 +83,7 @@ export function TicketOrderCard({ order, eventTitle }: Props) {
       {activeTickets.length > 0 ? (
         <View style={styles.ticketList}>
           {activeTickets.map((ticket, index) => (
-            <View
-              key={ticket.id}
-              style={[styles.ticket, { backgroundColor: colors.surfaceMuted }]}
-              accessible
-              accessibilityLabel={`Entrada ${index + 1}, código ${ticket.code}, ${ticketStatusLabel(ticket.status)}`}
-            >
-              <QRCode value={ticket.code} size={112} backgroundColor={colors.surface} color={colors.textPrimary} />
-              <View style={styles.ticketCopy}>
-                <Text style={[styles.ticketIndex, { color: colors.actionPrimary }]}>ENTRADA {index + 1}</Text>
-                <Text style={[styles.ticketCode, { color: colors.textPrimary }]} selectable>{ticket.code}</Text>
-                <Text style={[styles.ticketStatus, { color: colors.textSecondary }]}>{ticketStatusLabel(ticket.status)}</Text>
-              </View>
-            </View>
+            <TicketCredential key={ticket.id} ticket={ticket} title={`Entrada ${index + 1}`} />
           ))}
         </View>
       ) : null}

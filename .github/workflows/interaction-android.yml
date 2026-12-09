@@ -77,7 +77,23 @@ jobs:
           printf '\napply from: "../../e2e/ci/android.gradle"\n' >> android/app/build.gradle
       - name: Build bundled test APK with the repository debug test key
         working-directory: android
-        run: ./gradlew :app:assembleRelease :app:assembleAndroidTest -DtestBuildType=release --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64 '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8'
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/interaction-android-gradle.log"
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleRelease :app:assembleAndroidTest -DtestBuildType=release --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64 '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8' 2>&1 | tee "$log"; then
+              break
+            else
+              status=("${PIPESTATUS[@]}")
+            fi
+            if (( status[1] != 0 )); then exit "${status[1]}"; fi
+            if (( attempt == 3 )) || ! grep -Eq "Could not GET 'https://(repo\.maven\.apache\.org|plugins\.gradle\.org)/[^']+'[.] Received status code 429([ :]|$)" "$log"; then
+              exit "${status[0]}"
+            fi
+            echo "::warning::Maven dependency download was rate limited; retrying Gradle (attempt $((attempt + 1)) of 3)."
+            sleep "$((30 * attempt))"
+          done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: interaction-android-${{ github.sha }}

@@ -225,6 +225,13 @@ type BackendTicketDTO = {
   ticketUpdatedAt?: string | null;
 };
 
+type BackendEventAdminAccessDTO = {
+  eaaEventId?: ID | null;
+  eaaAccess?: string | null;
+};
+
+export type EventAdminAccess = 'owner' | 'admin' | 'none';
+
 type BackendTicketOrderDTO = {
   ticketOrderId?: ID | null;
   ticketOrderEventId?: ID | null;
@@ -703,6 +710,36 @@ export const Events = {
       { ticketOrderStatus: status },
     );
     return mapTicketOrderDto(dto, eventId);
+  },
+
+  /**
+   * The signed-in party's administration level for one event: 'owner' for the
+   * organizer, 'admin' for a delegated event administrator, otherwise 'none'.
+   */
+  getAdminAccess: async (eventId: ID): Promise<EventAdminAccess> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) return 'none';
+    const dto = await get<BackendEventAdminAccessDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/admin-access`,
+    );
+    const access = normalizeOptionalText(dto?.eaaAccess)?.toLowerCase();
+    return access === 'owner' || access === 'admin' ? access : 'none';
+  },
+
+  /**
+   * Door check-in of one ticket by its code. Online only: the server decides
+   * whether the ticket is admitted, and the code is sent exactly as read (trimmed).
+   */
+  checkInTicket: async (eventId: ID, ticketCode: string): Promise<EventTicket> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) throw new Error('Evento inválido.');
+    const code = ticketCode.trim();
+    if (!code) throw new Error('Escribe el código de la entrada.');
+    const dto = await post<BackendTicketDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/tickets/check-in`,
+      { ticketCheckInTicketCode: code },
+    );
+    return mapTicketDto(dto, '');
   },
 
   // RSVP management

@@ -1,4 +1,5 @@
-import type { components } from './generated/types';
+import { z } from 'zod';
+import type { components, operations } from './generated/types';
 import type { AxiosRequestConfig } from 'axios';
 import { del, get, patch, post, put } from './client';
 
@@ -63,6 +64,14 @@ const idempotencyConfig = (key?: string) => ({
   },
 });
 
+type VenueAgenda = operations['listPublicVenueUpcomingEvents']['responses'][200]['content']['application/json'];
+const venueAgendaSchema = z.array(z.object({
+  id: z.string(),
+  title: z.string(),
+  startTime: z.string().datetime({ offset: true }),
+  timezone: z.string().nullish(),
+}).transform(({ id, title, startTime, timezone }) => ({ id, title, startTime, timezone })));
+
 export const Directory = {
   search: (query: DirectorySearchQuery = {}) =>
     get<DirectorySearchResponse>(`/directory/search${queryString({ ...query })}`),
@@ -78,6 +87,10 @@ export const Directory = {
     get<components['schemas']['PublicDirectoryEvent']>(`/directory/events/${encodeURIComponent(id)}`),
   venue: (id: string) =>
     get<components['schemas']['PublicDirectoryVenue']>(`/directory/venues/${encodeURIComponent(id)}`),
+  venueUpcomingEvents: async (id: string, signal?: AbortSignal): Promise<VenueAgenda> => {
+    const response = await get<unknown>(`/directory/venues/${encodeURIComponent(id)}/upcoming-events`, { signal });
+    return venueAgendaSchema.parse(response);
+  },
   managedProfiles: () => get<ManagedDirectoryProfile[]>('/directory/profiles'),
   managedClassifieds: () => get<ManagedClassified[]>('/directory/classifieds'),
   setAgeAssurance: (body: components['schemas']['AgeAssuranceRequest']) =>

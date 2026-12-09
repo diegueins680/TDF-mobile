@@ -619,6 +619,12 @@ export const Events = {
     return orders.map((order) => mapTicketOrderDto(order, eventId));
   },
 
+  listMyTickets: async (): Promise<EventTicket[]> => {
+    const tickets = await get<components['schemas']['CurrentHolderTicket'][]>('/social-events/tickets');
+    return tickets.filter((ticket) => normalizeOptionalText(ticket.ticketCode) && normalizeOptionalText(ticket.ticketStatus))
+      .map((ticket, index) => mapTicketDto(ticket, '', index));
+  },
+
   listMyTicketOrders: async (status?: string): Promise<EventTicketOrder[]> => {
     const query = new URLSearchParams();
     const normalizedStatus = normalizeOptionalText(status);

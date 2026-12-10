@@ -35,7 +35,7 @@ export function eventShareMessage(input: {
   locale?: string | null;
 }): string {
   const english = input.locale?.toLowerCase().startsWith('en') ?? false;
-  const when = formatDate(input.start, input.locale, input.timezone);
+  const when = formatEventDate(input.start, input.locale, input.timezone);
   const details = [when, input.venue?.trim()].filter(Boolean).join(english ? ' at ' : ' en ');
   const suffix = details ? ` ${english ? 'on' : 'el'} ${details}` : '';
   if (input.status === 'GOING') {
@@ -47,7 +47,7 @@ export function eventShareMessage(input: {
   return english ? `${input.title}${suffix}. View the event details.` : `${input.title}${suffix}. Mira los detalles del evento.`;
 }
 
-function formatDate(value?: string | null, locale?: string | null, timezone?: string | null): string | null {
+export function formatEventDate(value?: string | null, locale?: string | null, timezone?: string | null): string | null {
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;

@@ -5,6 +5,12 @@ import type { FanArtist, FanArtistFollow } from '../types';
 // FanHub. Social-event artist IDs belong to a different resource namespace.
 export const FanArtists = {
   list: (): Promise<FanArtist[]> => get('/fans/artists'),
+  acceptsPayPhoneTips: async (partyId: string): Promise<boolean> => {
+    const options = await get<{ artistId: number; payphone?: { available: boolean } }>(
+      `/fans/artists/${encodeURIComponent(partyId)}/tip-options`,
+    );
+    return String(options?.artistId) === partyId && options.payphone?.available === true;
+  },
   listFollows: (): Promise<FanArtistFollow[]> => get('/fans/me/follows'),
   follow: (artistPartyId: number): Promise<FanArtistFollow> => {
     if (!Number.isSafeInteger(artistPartyId) || artistPartyId <= 0) {

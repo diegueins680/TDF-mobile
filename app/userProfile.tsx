@@ -1,4 +1,6 @@
 import { eventExperienceLanguage, savedEventCopy } from '../src/localization/eventExperienceCopy';
+import { getAuthSessionVersion } from '../src/api/client';
+import { CommunityReferralPanel } from '../src/components/CommunityReferralPanel';
 import { FeedbackEntry } from '../src/feedback/FeedbackEntry';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -742,6 +744,7 @@ export default function UserProfileScreen() {
         {token ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Cuenta</Text>
+            {partyId && <CommunityReferralPanel key={`${partyId}-${getAuthSessionVersion()}`} partyId={partyId} token={token} />}
             <TouchableOpacity
               style={styles.accountRow}
               accessibilityRole="button"

@@ -236,6 +236,8 @@ describe('MOB-PER-02-TICKET-IDEMPOTENCY: ticket checkout', () => {
 
     expect(await screen.findByText('Inicia sesión para comprar entradas')).toBeTruthy();
     expect(screen.getByText(/TDF Showcase/)).toBeTruthy();
+    // The card stays until the buyer chooses; nothing navigates on its own.
+    expect(mockReplace).not.toHaveBeenCalled();
 
     fireEvent.press(screen.getByRole('button', { name: 'Crear cuenta para comprar entradas' }));
     expect(mockReplace).toHaveBeenCalledWith({

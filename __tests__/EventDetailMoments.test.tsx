@@ -596,7 +596,7 @@ describe('EventDetail moments tab', () => {
 
     await waitFor(() => expect(screen.getAllByRole('radio')[1]?.props.accessibilityState.selected).toBe(true));
     expect(screen.getByText('2 van · 1 interesadas')).toBeTruthy();
-    expect(screen.getByLabelText('Mostrar este RSVP en mi perfil').props.value).toBe(false);
+    expect(screen.getByLabelText('Mostrar mi asistencia en mi perfil').props.value).toBe(false);
 
     fireEvent.press(screen.getByText('✓ Voy'));
     expect(mockMutate).toHaveBeenCalledWith({ status: 'GOING', profile: false });

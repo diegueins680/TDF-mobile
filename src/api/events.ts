@@ -57,6 +57,7 @@ type BackendEventDTO = {
   eventDescription?: string | null;
   eventStart: string;
   eventEnd?: string | null;
+  eventTimezone?: string | null;
   eventVenueId?: string | null;
   eventPriceCents?: number | null;
   eventCurrency?: string | null;
@@ -527,6 +528,7 @@ export const Events = {
       description: event.description ?? null,
       startTime: event.startTime,
       endTime: event.endTime ?? null,
+      timezone: normalizeOptionalText(event.timezone) ?? null,
       venueId: event.venue?.id ?? 0,
       venue,
       artistIds: [],
@@ -1114,6 +1116,7 @@ function mapBackendEventToFrontend(
     description: e.eventDescription || null,
     startTime: e.eventStart, // ISO string from backend
     endTime: e.eventEnd ?? null,
+    timezone: normalizeOptionalText(e.eventTimezone) ?? null,
     venueId: normalizeVenueId(e.eventVenueId),
     venue: venueOverride,
     artistIds: artists.map((a) => a.id),

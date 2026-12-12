@@ -218,6 +218,8 @@ export type SocialEvent = {
   description?: string | null;
   startTime: string; // ISO 8601
   endTime: string | null; // ISO 8601 when an official end is confirmed
+  /** IANA zone the event happens in, when the API provides it. */
+  timezone?: string | null;
   venueId: ID;
   venue?: Venue;
   artistIds: ID[];

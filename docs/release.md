@@ -33,8 +33,9 @@ EAS `preview` and `production` profiles set the release backend automatically vi
 ```bash
 EXPO_PUBLIC_API_BASE=https://api.tdfrecords.net
 EXPO_PUBLIC_UPLOAD_URL=https://api.tdfrecords.net/drive/upload
-EXPO_PUBLIC_TZ=UTC
 ```
+
+Release profiles do not set `EXPO_PUBLIC_TZ`: event times render in the event's own timezone, then the user's saved zone, then the device zone.
 
 `app.config.ts` also falls back to these same release URLs whenever `EAS_BUILD_PROFILE` is `preview` or `production`. That keeps cloud builds from failing or defaulting to `localhost` if Expo evaluates the config before profile env injection completes.
 

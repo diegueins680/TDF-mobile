@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Button, FlatList, View, Text, TouchableOpacity, StyleSheet, Alert, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 
@@ -255,7 +256,7 @@ export default function SocialScreen() {
   const showList = canUseSocial && usesLegacyLists && !followersQuery.isLoading && !followingQuery.isLoading && activeData.length > 0;
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <FlatList
       data={showList ? activeData : []}
       keyExtractor={(item) => `${activeTab}-${item.pfFollowerId}-${item.pfFollowingId}`}
@@ -392,7 +393,7 @@ export default function SocialScreen() {
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
     />
     <Toast opacity={toast.opacity} message={toast.message} />
-    </View>
+    </SafeAreaView>
   );
 }
 

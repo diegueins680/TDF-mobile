@@ -89,9 +89,12 @@ export function getFeatureById(id: string): MobileFeature | null {
 
 export function getFeaturesByMobilePath(pathname: string): MobileFeature[] {
   const clean = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
+  // Standalone releases may carry a registry generated before the parent app
+  // added this Social alias. Both routes use the same permission policy.
+  const route = clean === '/musicNeighborhood' ? '/(tabs)/social' : clean;
   const seen = new Set<string>();
   return mobileRouteMatchers.flatMap(({ feature, matcher }) => {
-    if (!matcher.test(clean) || seen.has(feature.id)) return [];
+    if (!matcher.test(route) || seen.has(feature.id)) return [];
     seen.add(feature.id);
     return [feature];
   });

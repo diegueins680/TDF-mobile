@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { mobileFeatureRegistry } from './generatedFeatureRegistry';
 
 export type MobileFeature = (typeof mobileFeatureRegistry)[number];
@@ -218,10 +220,22 @@ export function mobileDestination(feature: MobileFeature): string | null {
 
 export type ResolvedMobileDestination = { kind: 'native' | 'web'; value: string };
 
+/**
+ * App Store guideline 3.1.1: the iOS build must not lead to a payment for something
+ * that is not a physical good or an in-person service. Donations to TDF are such a
+ * payment, so that destination does not exist on iOS; it stays on the web and Android.
+ */
+export const IOS_STORE_WITHHELD_FEATURE_IDS: ReadonlySet<string> = new Set(['public.donations']);
+
+export const isWithheldByStorePolicy = (featureId: string, platform: string = Platform.OS): boolean =>
+  platform === 'ios' && IOS_STORE_WITHHELD_FEATURE_IDS.has(featureId);
+
 export function resolveMobileDestination(
   feature: MobileFeature,
   hqBaseUrl = process.env.EXPO_PUBLIC_HQ_URL?.trim() || 'https://www.tdfrecords.net',
+  platform: string = Platform.OS,
 ): ResolvedMobileDestination | null {
+  if (isWithheldByStorePolicy(feature.id, platform)) return null;
   const kind = feature.mobilePresentation.kind;
   if (kind === 'technical' || kind === 'security-concealed') return null;
   const configured = mobileDestination(feature);

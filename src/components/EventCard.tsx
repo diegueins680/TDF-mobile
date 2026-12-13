@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { useAnalytics } from '../analytics/AnalyticsProvider';
 import { formatTicketMoney, isEventTicketPurchaseEligible } from '../lib/tickets';
-import { formatDate, formatTime } from '../lib/formatters';
+import { formatEventMoment } from '../lib/time';
 import type { SocialEvent } from '../types';
 import { useUserSettings } from '../providers/UserSettingsProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
@@ -22,7 +22,7 @@ type Props = {
 function EventCardComponent({ event, onPress, saved = false, onToggleSaved, saveDisabled = false, saveStatus = saveDisabled ? 'updating' : 'ready' }: Props) {
   const router = useRouter();
   const analytics = useAnalytics();
-  const { locale } = useUserSettings();
+  const { locale, timezone } = useUserSettings();
   const savedCopy = savedEventCopy[eventExperienceLanguage(locale)];
   const { colors } = useAppTheme();
   const [imageError, setImageError] = useState(false);
@@ -37,9 +37,12 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
 
   const startDate = new Date(event.startTime);
   const endDate = event.endTime ? new Date(event.endTime) : null;
-  const isSameDay = !endDate || formatDate(startDate) === formatDate(endDate);
+  const zone = { locale, eventTimeZone: event.timezone, userTimeZone: timezone };
+  const startLabel = formatEventMoment(startDate, zone);
+  const formatDay = (value: Date) => formatEventMoment(value, { ...zone, style: 'date' });
+  const isSameDay = !endDate || formatDay(startDate) === formatDay(endDate);
 
-  const a11yLabel = `${event.title}, ${formatDate(startDate)} ${formatTime(startDate)}${event.venue ? ` en ${event.venue.name}` : ''}`;
+  const a11yLabel = `${event.title}, ${startLabel}${event.venue ? ` en ${event.venue.name}` : ''}`;
   const hasTicketAction =
     Boolean(event.ticketUrl) ||
     isEventTicketPurchaseEligible(event);
@@ -66,8 +69,8 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
 
           <View style={styles.meta}>
             <Text style={[styles.date, { color: colors.textSecondary }]}>
-              {formatDate(startDate)} {formatTime(startDate)}
-              {endDate && !isSameDay && ` - ${formatDate(endDate)}`}
+              {startLabel}
+              {endDate && !isSameDay && ` - ${formatDay(endDate)}`}
             </Text>
             {event.venue && <Text style={[styles.venue, { color: colors.textSecondary }]}>{event.venue.name}</Text>}
           </View>

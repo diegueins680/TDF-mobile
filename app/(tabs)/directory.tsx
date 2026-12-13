@@ -27,6 +27,11 @@ import { shareDirectoryEntry } from '../../src/lib/directorySharing';
 import { useDebouncedValue } from '../../src/hooks/useDebouncedValue';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
+import { formatEventMoment } from '../../src/lib/time';
+import { directoryKindLabel, directoryResultCountLabel } from '../../src/lib/directoryLabels';
+import { describeApiError } from '../../src/api/client';
+import { useToast } from '../../src/hooks/useToast';
+import { Toast } from '../../src/components/Toast';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 import { DirectoryPreviewImage } from '../../src/components/DirectoryPreviewImage';
 import { TaxonomyFilterBar } from '../../src/features/taxonomyFilters/TaxonomyFilterBar';
@@ -68,6 +73,8 @@ export default function DirectoryScreen() {
   const analytics = useAnalytics();
   const { token } = useAuth();
   const { locale } = useUserSettings();
+  const toast = useToast();
+  const showToast = toast.show;
   const language = resolveTaxonomyLanguage(locale);
   const { colors } = useAppTheme();
   const routeParams = useLocalSearchParams() as TaxonomyRouteParams;
@@ -145,14 +152,22 @@ export default function DirectoryScreen() {
   }, [analytics, firstCityId, debouncedQuery, entityType, items.length, search.isFetched]);
 
   const requestLocation = useCallback(async () => {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== Location.PermissionStatus.GRANTED) {
-      Alert.alert('Ubicación no compartida', 'Puedes seguir buscando por la ciudad elegida.');
-      return;
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        Alert.alert('Ubicación no compartida', 'Puedes seguir buscando por la ciudad elegida.');
+        return;
+      }
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLocation({ latitude: current.coords.latitude, longitude: current.coords.longitude });
+      analytics.capture('directory_location_consent_granted', { platform: 'mobile' });
+    } catch {
+      // Location services off, no GPS fix or a timeout: searching by city still works.
+      Alert.alert(
+        'No pudimos obtener tu ubicación',
+        'Revisa que la ubicación del teléfono esté activada e inténtalo de nuevo. Puedes seguir buscando por ciudad.',
+      );
     }
-    const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    setLocation({ latitude: current.coords.latitude, longitude: current.coords.longitude });
-    analytics.capture('directory_location_consent_granted', { platform: 'mobile' });
   }, [analytics]);
 
   const saveSearch = useCallback(async () => {
@@ -173,11 +188,11 @@ export default function DirectoryScreen() {
         alertsEnabled: true,
         alertFrequency: 'daily',
       });
-      Alert.alert('Búsqueda guardada', 'Te avisaremos una sola vez por cada coincidencia nueva.');
+      showToast('Búsqueda guardada. Te avisaremos una sola vez por cada coincidencia nueva.', 5000);
     } catch (error) {
-      Alert.alert('No pudimos guardarla', error instanceof Error ? error.message : 'Inténtalo nuevamente.');
+      Alert.alert('No pudimos guardar la búsqueda', describeApiError(error, 'Inténtalo de nuevo.'));
     }
-  }, [availableOnly, debouncedQuery, entityType, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCityName, serviceId, taxonomySelection, token]);
+  }, [showToast, availableOnly, debouncedQuery, entityType, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCityName, serviceId, taxonomySelection, token]);
 
   const openItem = useCallback((item: DirectorySearchItem) => {
     analytics.capture('directory_result_opened', {
@@ -258,9 +273,12 @@ export default function DirectoryScreen() {
           {sponsored.map((item) => <ResultCard key={`${item.type}:${item.id}`} item={item} onOpen={() => openItem(item)} />)}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>Resultados orgánicos · {search.data?.pages[0]?.facets.total ?? 0}</Text>
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? 'Resultados' : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0)}</Text>
     </View>
   );
+
+  // A failed search is not "no matches": say so and offer to retry.
+  const searchFailed = search.isError && items.length === 0;
 
   if (!taxonomyFilters.ready || search.isLoading || taxonomies.isLoading) {
     return <SafeAreaView style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel="Buscando" color={colors.actionPrimary} /></SafeAreaView>;
@@ -269,7 +287,11 @@ export default function DirectoryScreen() {
   if (viewMode === 'map') {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
-        <ScrollView contentContainerStyle={styles.listContent}>{header}<MapResults items={items} /></ScrollView>
+        <ScrollView contentContainerStyle={styles.listContent}>
+          {header}
+          {searchFailed ? <SearchErrorState onRetry={() => void search.refetch()} retrying={search.isRefetching} /> : <MapResults items={items} />}
+        </ScrollView>
+        <Toast opacity={toast.opacity} message={toast.message} />
       </SafeAreaView>
     );
   }
@@ -286,11 +308,14 @@ export default function DirectoryScreen() {
         columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState hasQuery={Boolean(debouncedQuery.trim())} />}
+        ListEmptyComponent={searchFailed
+          ? <SearchErrorState onRetry={() => void search.refetch()} retrying={search.isRefetching} />
+          : <EmptyState hasQuery={Boolean(debouncedQuery.trim())} />}
         ListFooterComponent={search.hasNextPage ? <ActivityIndicator color={colors.actionPrimary} /> : null}
         onEndReached={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }}
         refreshControl={<RefreshControl refreshing={search.isRefetching} onRefresh={() => void search.refetch()} />}
       />
+      <Toast opacity={toast.opacity} message={toast.message} />
     </SafeAreaView>
   );
 }
@@ -336,17 +361,17 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
 }
 
 // Event cards show when the event starts (the search item's effectiveAt).
-const formatEventDate = (value: string | null | undefined) => {
+// Search items carry no zone of their own, so they use the user's zone, then the phone's.
+const formatEventDate = (value: string | null | undefined, userTimeZone?: string | null) => {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
+  return formatEventMoment(value, { locale: 'es-EC', userTimeZone, fallback: '' }) || null;
 };
 
 function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchItem; compact?: boolean; onOpen: () => void }) {
   const { colors } = useAppTheme();
   const target = directoryTarget(item);
-  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt) : null;
+  const { timezone } = useUserSettings();
+  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt, timezone) : null;
   return (
     <View style={[styles.card, compact && styles.cardCompact, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
       <Pressable
@@ -356,7 +381,7 @@ function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchIt
         style={styles.cardLink}
       >
         <DirectoryPreviewImage kind={item.type} imageUrl={item.imageUrl} label={item.title} aspectRatio={compact ? 4 / 3 : 16 / 9} />
-        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{item.type.toUpperCase()}</Text>
+        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(item.type).toUpperCase()}</Text>
         <Text numberOfLines={2} style={[styles.cardTitle, { color: colors.textPrimary }]}>{item.title}</Text>
         {item.subtitle ? <Text numberOfLines={2} style={{ color: colors.textSecondary }}>{item.subtitle}</Text> : null}
         {eventDate ? <Text accessibilityLabel={`Fecha del evento: ${eventDate}`} style={[styles.badge, { color: colors.actionPrimary }]}>{eventDate}</Text> : null}
@@ -395,6 +420,25 @@ function MapResults({ items }: { items: DirectorySearchItem[] }) {
           <Text style={{ color: colors.actionPrimary }}>Abrir ubicación aproximada en OSM</Text>
         </Pressable>
       )) : <Text style={{ color: colors.textSecondary }}>No hay resultados con ubicación pública aproximada. Prueba otra ciudad o resultados remotos.</Text>}
+    </View>
+  );
+}
+
+function SearchErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.empty} accessibilityRole="alert">
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>No pudimos cargar los resultados</Text>
+      <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>Comprueba tu conexión e inténtalo de nuevo.</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: retrying, busy: retrying }}
+        disabled={retrying}
+        style={[styles.secondaryButton, { borderColor: colors.actionPrimary }]}
+        onPress={onRetry}
+      >
+        <Text style={{ color: colors.actionPrimary, fontWeight: '800' }}>{retrying ? 'Reintentando…' : 'Reintentar'}</Text>
+      </Pressable>
     </View>
   );
 }

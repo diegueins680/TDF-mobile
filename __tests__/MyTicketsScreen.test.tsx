@@ -1,12 +1,26 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, waitFor } from '@testing-library/react-native';
 import MyTicketsScreen from '../app/tickets';
 import { Events } from '../src/api/events';
 
 let mockEpoch = 1;
+let mockPartyId: string | null = null;
+const mockLoadTicketWallet = jest.fn();
+const mockSaveTicketWallet = jest.fn();
+jest.mock('../src/lib/ticketWalletCache', () => ({
+  ...jest.requireActual('../src/lib/ticketWalletCache'),
+  loadTicketWallet: (...args: unknown[]) => mockLoadTicketWallet(...args),
+  saveTicketWallet: (...args: unknown[]) => mockSaveTicketWallet(...args),
+}));
+
+beforeEach(() => {
+  mockPartyId = null;
+  mockLoadTicketWallet.mockReset().mockResolvedValue(null);
+  mockSaveTicketWallet.mockReset().mockResolvedValue(true);
+});
 jest.mock('../src/providers/AuthProvider', () => ({
-  useAuth: () => ({ token: 'test', loading: false, sessionEpoch: mockEpoch }),
+  useAuth: () => ({ token: 'test', loading: false, sessionEpoch: mockEpoch, partyId: mockPartyId }),
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: jest.requireActual('react-native').View }));
 jest.mock('expo-router', () => ({ useRouter: () => ({}) }));
@@ -50,3 +64,72 @@ it('renders a retained purchase credential only once when both reads include it'
   view.unmount();
   client.clear();
 });
+
+it('shows the saved tickets with an offline banner when the server cannot be reached', async () => {
+  mockPartyId = '7';
+  const ticket = { id: '8', eventId: '3', tierId: '4', orderId: '1', status: 'issued', code: 'TDF-SAVED' };
+  mockLoadTicketWallet.mockResolvedValue({
+    savedAt: '2026-12-10T12:00:00.000Z',
+    orders: [{ id: '1', eventId: '3', tierId: '4', status: 'paid', tickets: [ticket], amountCents: 3500, quantity: 1, currency: 'USD' }],
+    heldTickets: [],
+    events: { 3: { title: 'TDF Showcase', startTime: '2026-12-13T01:00:00.000Z', venueName: 'Sala TDF', timezone: 'America/Guayaquil' } },
+  });
+  jest.mocked(Events.listMyTicketOrders).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.listMyTickets).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.list).mockRejectedValue(new Error('Network Error'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('Sin conexión: mostrando tus entradas guardadas')).toBeTruthy();
+  expect(screen.getByText('TDF-SAVED')).toBeTruthy();
+  expect(screen.getByText('TDF Showcase')).toBeTruthy();
+  expect(screen.getByText('Reintentar')).toBeTruthy();
+  expect(mockLoadTicketWallet).toHaveBeenCalledWith('7', 'test');
+  // A failed read must never overwrite the saved wallet.
+  expect(mockSaveTicketWallet).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
+}, 30000);
+
+it('opens the saved tickets after reopening without signal, before the account is known', async () => {
+  mockPartyId = null;
+  const ticket = { id: '8', eventId: '3', tierId: '4', orderId: '1', status: 'issued', code: 'TDF-DOOR' };
+  mockLoadTicketWallet.mockResolvedValue({
+    savedAt: '2026-12-10T12:00:00.000Z',
+    orders: [{ id: '1', eventId: '3', tierId: '4', status: 'paid', tickets: [ticket], amountCents: 3500, quantity: 1, currency: 'USD' }],
+    heldTickets: [],
+    events: { 3: { title: 'TDF Showcase', startTime: '2026-12-13T01:00:00.000Z', venueName: 'Sala TDF', timezone: 'America/Guayaquil' } },
+  });
+  jest.mocked(Events.listMyTicketOrders).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.listMyTickets).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.list).mockRejectedValue(new Error('Network Error'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('Sin conexión: mostrando tus entradas guardadas')).toBeTruthy();
+  expect(screen.getByText('TDF-DOOR')).toBeTruthy();
+  expect(mockLoadTicketWallet).toHaveBeenCalledWith(null, 'test');
+  expect(mockSaveTicketWallet).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
+}, 30000);
+
+it('saves the wallet for the signed-in buyer after a successful read', async () => {
+  mockPartyId = '7';
+  const ticket = { id: '8', eventId: '3', tierId: '4', orderId: '1', status: 'issued', code: 'TDF-LIVE' };
+  jest.mocked(Events.listMyTickets).mockResolvedValue([ticket]);
+  jest.mocked(Events.listMyTicketOrders).mockResolvedValue([{
+    id: '1', eventId: '3', tierId: '4', status: 'paid', tickets: [ticket], amountCents: 3500, quantity: 1, currency: 'USD',
+  }]);
+  jest.mocked(Events.list).mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('TDF-LIVE')).toBeTruthy();
+  await waitFor(() => expect(mockSaveTicketWallet).toHaveBeenCalledWith('7', expect.objectContaining({
+    orders: [expect.objectContaining({ id: '1' })],
+  }), 'test'));
+  expect(screen.queryByText('Sin conexión: mostrando tus entradas guardadas')).toBeNull();
+  view.unmount();
+  client.clear();
+}, 30000);

@@ -17,6 +17,14 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async (key: string) => { mockSecure.delete(key); }),
 }));
 
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  digestStringAsync: jest.fn(async (_algorithm: string, value: string) => {
+    const { createHash } = jest.requireActual<typeof import('crypto')>('crypto');
+    return createHash('sha256').update(value).digest('hex');
+  }),
+}));
+
 const ticket = (id: string, status = 'issued'): EventTicket => ({
   id, eventId: '7', tierId: '2', orderId: '1', code: `TDF-${id}`, status,
   holderName: 'Ana Pérez', holderEmail: 'ana@example.com',
@@ -84,5 +92,37 @@ describe('ticket wallet cache', () => {
     await saveTicketWallet('42', buildTicketWalletSnapshot([order('1', [ticket('a')])], [], events));
     mockSecure.set('tdf.ticket-wallet.v1.0', '{broken');
     await expect(loadTicketWallet('42')).resolves.toBeNull();
+  });
+
+  it('opens the saved wallet for the same session before the account is known', async () => {
+    const snapshot = buildTicketWalletSnapshot([order('1', [ticket('a')])], [], events);
+    await saveTicketWallet('42', snapshot, 'session-one');
+    const offline = await loadTicketWallet(null, 'session-one');
+    expect(offline?.orders[0].tickets[0].code).toBe('TDF-a');
+    await expect(loadTicketWallet(null, 'session-two')).resolves.toBeNull();
+    await expect(loadTicketWallet(null, null)).resolves.toBeNull();
+    // A known account always decides: the session alone never overrides it.
+    await expect(loadTicketWallet('43', 'session-one')).resolves.toBeNull();
+    expect([...mockSecure.values()].join('')).not.toContain('session-one');
+  });
+
+  it('does not open by session a wallet saved without one', async () => {
+    const snapshot = buildTicketWalletSnapshot([order('1', [ticket('a')])], [], events);
+    await saveTicketWallet('42', snapshot, 'session-one');
+    await saveTicketWallet('42', snapshot);
+    await expect(loadTicketWallet(null, 'session-one')).resolves.toBeNull();
+    await expect(loadTicketWallet('42')).resolves.not.toBeNull();
+  });
+
+  it('a save still writing when the person signs out leaves nothing behind', async () => {
+    const snapshot = buildTicketWalletSnapshot([order('1', [ticket('a')])], [], events);
+    await saveTicketWallet('42', snapshot, 'session-one');
+    const tickets = Array.from({ length: 60 }, (_, index) => ticket(`code-${index}`));
+    const pendingSave = saveTicketWallet('42', buildTicketWalletSnapshot([order('1', tickets)], [], events), 'session-one');
+    const pendingClear = clearTicketWallet();
+    await Promise.all([pendingSave, pendingClear]);
+    expect(await AsyncStorage.getItem('tdf-ticket-wallet-index-v1')).toBeNull();
+    expect(mockSecure.size).toBe(0);
+    await expect(loadTicketWallet('42', 'session-one')).resolves.toBeNull();
   });
 });

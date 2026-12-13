@@ -84,8 +84,31 @@ it('shows the saved tickets with an offline banner when the server cannot be rea
   expect(screen.getByText('TDF-SAVED')).toBeTruthy();
   expect(screen.getByText('TDF Showcase')).toBeTruthy();
   expect(screen.getByText('Reintentar')).toBeTruthy();
-  expect(mockLoadTicketWallet).toHaveBeenCalledWith('7');
+  expect(mockLoadTicketWallet).toHaveBeenCalledWith('7', 'test');
   // A failed read must never overwrite the saved wallet.
+  expect(mockSaveTicketWallet).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
+}, 30000);
+
+it('opens the saved tickets after reopening without signal, before the account is known', async () => {
+  mockPartyId = null;
+  const ticket = { id: '8', eventId: '3', tierId: '4', orderId: '1', status: 'issued', code: 'TDF-DOOR' };
+  mockLoadTicketWallet.mockResolvedValue({
+    savedAt: '2026-12-10T12:00:00.000Z',
+    orders: [{ id: '1', eventId: '3', tierId: '4', status: 'paid', tickets: [ticket], amountCents: 3500, quantity: 1, currency: 'USD' }],
+    heldTickets: [],
+    events: { 3: { title: 'TDF Showcase', startTime: '2026-12-13T01:00:00.000Z', venueName: 'Sala TDF', timezone: 'America/Guayaquil' } },
+  });
+  jest.mocked(Events.listMyTicketOrders).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.listMyTickets).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.list).mockRejectedValue(new Error('Network Error'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('Sin conexión: mostrando tus entradas guardadas')).toBeTruthy();
+  expect(screen.getByText('TDF-DOOR')).toBeTruthy();
+  expect(mockLoadTicketWallet).toHaveBeenCalledWith(null, 'test');
   expect(mockSaveTicketWallet).not.toHaveBeenCalled();
   view.unmount();
   client.clear();
@@ -105,7 +128,7 @@ it('saves the wallet for the signed-in buyer after a successful read', async () 
   expect(await screen.findByText('TDF-LIVE')).toBeTruthy();
   await waitFor(() => expect(mockSaveTicketWallet).toHaveBeenCalledWith('7', expect.objectContaining({
     orders: [expect.objectContaining({ id: '1' })],
-  })));
+  }), 'test'));
   expect(screen.queryByText('Sin conexión: mostrando tus entradas guardadas')).toBeNull();
   view.unmount();
   client.clear();

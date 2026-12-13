@@ -79,8 +79,9 @@ export default function MyTicketsScreen() {
   useEffect(() => {
     let active = true;
     setSavedWallet(null);
-    if (!token?.trim() || !partyId) return undefined;
-    void loadTicketWallet(partyId).then((wallet) => {
+    if (!token?.trim()) return undefined;
+    // Without signal the account cannot be looked up; the session that saved the wallet may still open it.
+    void loadTicketWallet(partyId, token).then((wallet) => {
       if (active) setSavedWallet(wallet);
     });
     return () => { active = false; };
@@ -123,8 +124,8 @@ export default function MyTicketsScreen() {
       if (summary) events[id] = summary;
     });
     const snapshot = buildTicketWalletSnapshot(ordersData, heldData, events);
-    void saveTicketWallet(partyId, snapshot);
-  }, [eventsSettled, heldData, liveEventById, ordersData, partyId]);
+    void saveTicketWallet(partyId, snapshot, token);
+  }, [eventsSettled, heldData, liveEventById, ordersData, partyId, token]);
 
   React.useEffect(() => {
     analytics.screen('My tickets');

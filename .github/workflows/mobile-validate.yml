@@ -43,3 +43,16 @@ jobs:
 
       - name: Run Expo Doctor
         run: npm run doctor
+
+      # Last, so the second checkout cannot affect lint, tests or Expo Doctor.
+      - name: Checkout the backend contract on tdf-app main
+        uses: actions/checkout@v4
+        with:
+          repository: diegueins680/tdf-app
+          ref: main
+          path: .backend-contract
+          sparse-checkout: tdf-hq/docs/openapi
+          persist-credentials: false
+
+      - name: Check API paths against the backend contract
+        run: python3 scripts/check-backend-contract.py --contract .backend-contract/tdf-hq/docs/openapi/api.yaml

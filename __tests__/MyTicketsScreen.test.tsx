@@ -133,3 +133,45 @@ it('saves the wallet for the signed-in buyer after a successful read', async () 
   view.unmount();
   client.clear();
 }, 30000);
+
+it('saves the purchases when the tickets held in the person\'s name cannot be read', async () => {
+  mockPartyId = '7';
+  const held = { id: '9', eventId: '5', tierId: '6', orderId: '2', status: 'issued', code: 'TDF-RECEIVED' };
+  mockLoadTicketWallet.mockResolvedValue({
+    savedAt: '2026-12-10T12:00:00.000Z', orders: [], heldTickets: [held],
+    events: { 5: { title: 'TDF Showcase' } },
+  });
+  const ticket = { id: '8', eventId: '3', tierId: '4', orderId: '1', status: 'issued', code: 'TDF-BOUGHT' };
+  jest.mocked(Events.listMyTicketOrders).mockResolvedValue([{
+    id: '1', eventId: '3', tierId: '4', status: 'paid', tickets: [ticket], amountCents: 3500, quantity: 1, currency: 'USD',
+  }]);
+  // The server answers 404 when it does not offer this list yet.
+  jest.mocked(Events.listMyTickets).mockRejectedValue(new Error('Request failed with status code 404'));
+  jest.mocked(Events.list).mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('TDF-BOUGHT')).toBeTruthy();
+  await waitFor(() => expect(mockSaveTicketWallet).toHaveBeenCalledWith('7', expect.objectContaining({
+    orders: [expect.objectContaining({ id: '1' })],
+    heldTickets: [expect.objectContaining({ id: '9' })],
+  }), 'test'));
+  // A purchase that loaded is not an offline view.
+  expect(screen.queryByText('Sin conexión: mostrando tus entradas guardadas')).toBeNull();
+  view.unmount();
+  client.clear();
+}, 30000);
+
+it('does not save while the purchases themselves cannot be read', async () => {
+  mockPartyId = '7';
+  jest.mocked(Events.listMyTicketOrders).mockRejectedValue(new Error('Network Error'));
+  jest.mocked(Events.listMyTickets).mockRejectedValue(new Error('Request failed with status code 404'));
+  jest.mocked(Events.list).mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<QueryClientProvider client={client}><MyTicketsScreen /></QueryClientProvider>);
+
+  expect(await screen.findByText('No pudimos cargar tus entradas')).toBeTruthy();
+  expect(mockSaveTicketWallet).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
+}, 30000);

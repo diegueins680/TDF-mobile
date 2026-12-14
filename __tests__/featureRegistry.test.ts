@@ -36,6 +36,26 @@ const expoRouteForFile = (filename: string): string => {
 };
 
 describe('mobile feature registry', () => {
+  it('keeps event agreement review contextual, authenticated and on the web', () => {
+    const feature = getFeatureById('social.event.agreements');
+    expect(feature).toMatchObject({
+      parentId: 'social.event.detail',
+      webRoute: '/social/eventos/:eventId/acuerdos',
+      routeType: 'contextual',
+      requiredAuth: 'authenticated',
+      globalMenu: false,
+      favoriteEligible: false,
+      pinEligible: false,
+      permissions: {
+        view: { recordScope: 'event-owner-or-designated-recipient' },
+        submit: { recordScope: 'event-owner-or-designated-recipient' },
+        export: { recordScope: 'event-owner-or-designated-recipient' },
+      },
+      mobilePresentation: { kind: 'web-only', destination: null },
+    });
+    expect(evaluateFeatureAccess(feature!, { authenticated: false }, 'view').reason).toBe('authentication');
+  });
+
   it('opens account deletion on the canonical web origin and requires an authenticated account', () => {
     const feature = getFeatureById('account.deletion')!;
     expect(resolveMobileDestination(feature)).toEqual({ kind: 'web', value: 'https://www.tdfrecords.net/cuenta/eliminar' });
@@ -44,6 +64,16 @@ describe('mobile feature registry', () => {
     expect(evaluateFeatureAccess(feature, { authenticated: true }, 'submit').state).toBe('allowed');
     expect(searchFeatures('borrar mis datos').map(item => item.id)).toContain('account.deletion');
     expect(searchFeatures('delete my account').map(item => item.id)).toContain('account.deletion');
+  });
+  it('withholds the donations destination on iOS and keeps it elsewhere', () => {
+    const donations = getFeatureById('public.donations')!;
+    expect(resolveMobileDestination(donations, undefined, 'ios')).toBeNull();
+    expect(resolveMobileDestination(donations, undefined, 'android')).toEqual({
+      kind: 'web',
+      value: 'https://www.tdfrecords.net/donar',
+    });
+    const marketplace = getFeatureById('marketplace')!;
+    expect(resolveMobileDestination(marketplace, undefined, 'ios')).not.toBeNull();
   });
   it('keeps the legacy DJ booth destination out of search', () => {
     expect(getFeatureById('bookings.dj-booth')?.searchable).toBe(false);
@@ -129,6 +159,7 @@ describe('mobile feature registry', () => {
       return getFeaturesByMobilePath(route).length > 0 ? [] : [route];
     });
     expect(unregistered).toEqual([]);
+    expect(getFeaturesByMobilePath('/musicNeighborhood').map(feature => feature.id)).toContain('social');
     expect(getFeaturesByMobilePath('/ddex/document/42').map((feature) => feature.id)).toContain('label.ddex.document');
     expect(getFeaturesByMobilePath('/contracts/NewContractScreen')[0]?.maturity).toBe('incomplete');
   });
@@ -138,7 +169,8 @@ describe('mobile feature registry', () => {
       const kind = feature.mobilePresentation.kind;
       if (kind === 'web-only' || kind === 'external-web') {
         expect(feature.mobilePresentation.documentedException || feature.mobilePresentation.destination).toBeTruthy();
-        expect(resolveMobileDestination(feature)).not.toBeNull();
+        // Android carries every web link; iOS withholds the store-policy set, tested above.
+        expect(resolveMobileDestination(feature, undefined, 'android')).not.toBeNull();
       }
     }
   });

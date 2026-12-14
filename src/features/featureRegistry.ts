@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { mobileFeatureRegistry } from './generatedFeatureRegistry';
 
 export type MobileFeature = (typeof mobileFeatureRegistry)[number];
@@ -89,9 +91,12 @@ export function getFeatureById(id: string): MobileFeature | null {
 
 export function getFeaturesByMobilePath(pathname: string): MobileFeature[] {
   const clean = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
+  // Standalone releases may carry a registry generated before the parent app
+  // added this Social alias. Both routes use the same permission policy.
+  const route = clean === '/musicNeighborhood' ? '/(tabs)/social' : clean;
   const seen = new Set<string>();
   return mobileRouteMatchers.flatMap(({ feature, matcher }) => {
-    if (!matcher.test(clean) || seen.has(feature.id)) return [];
+    if (!matcher.test(route) || seen.has(feature.id)) return [];
     seen.add(feature.id);
     return [feature];
   });
@@ -215,10 +220,22 @@ export function mobileDestination(feature: MobileFeature): string | null {
 
 export type ResolvedMobileDestination = { kind: 'native' | 'web'; value: string };
 
+/**
+ * App Store guideline 3.1.1: the iOS build must not lead to a payment for something
+ * that is not a physical good or an in-person service. Donations to TDF are such a
+ * payment, so that destination does not exist on iOS; it stays on the web and Android.
+ */
+export const IOS_STORE_WITHHELD_FEATURE_IDS: ReadonlySet<string> = new Set(['public.donations']);
+
+export const isWithheldByStorePolicy = (featureId: string, platform: string = Platform.OS): boolean =>
+  platform === 'ios' && IOS_STORE_WITHHELD_FEATURE_IDS.has(featureId);
+
 export function resolveMobileDestination(
   feature: MobileFeature,
   hqBaseUrl = process.env.EXPO_PUBLIC_HQ_URL?.trim() || 'https://www.tdfrecords.net',
+  platform: string = Platform.OS,
 ): ResolvedMobileDestination | null {
+  if (isWithheldByStorePolicy(feature.id, platform)) return null;
   const kind = feature.mobilePresentation.kind;
   if (kind === 'technical' || kind === 'security-concealed') return null;
   const configured = mobileDestination(feature);

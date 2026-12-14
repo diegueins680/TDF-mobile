@@ -25,7 +25,7 @@ import {
   type TicketWalletEvent,
   type TicketWalletSnapshot,
 } from '../src/lib/ticketWalletCache';
-import type { SocialEvent } from '../src/types';
+import type { EventTicket, SocialEvent } from '../src/types';
 
 const eventSummary = (event: SocialEvent | undefined): TicketWalletEvent | null => (event ? {
   title: event.title,
@@ -34,6 +34,8 @@ const eventSummary = (event: SocialEvent | undefined): TicketWalletEvent | null 
   venueName: event.venue?.name ?? null,
 } : null);
 
+const NO_HELD_TICKETS: EventTicket[] = [];
+
 export default function MyTicketsScreen() {
   const router = useRouter();
   const analytics = useAnalytics();
@@ -41,6 +43,7 @@ export default function MyTicketsScreen() {
   const { token, partyId, sessionEpoch, loading: authLoading } = useAuth();
   const pendingPollStartedAt = useRef<number | null>(null);
   const [savedWallet, setSavedWallet] = useState<TicketWalletSnapshot | null>(null);
+  const [savedWalletRead, setSavedWalletRead] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const ordersQuery = useQuery({
@@ -79,10 +82,13 @@ export default function MyTicketsScreen() {
   useEffect(() => {
     let active = true;
     setSavedWallet(null);
+    setSavedWalletRead(false);
     if (!token?.trim()) return undefined;
     // Without signal the account cannot be looked up; the session that saved the wallet may still open it.
     void loadTicketWallet(partyId, token).then((wallet) => {
-      if (active) setSavedWallet(wallet);
+      if (!active) return;
+      setSavedWallet(wallet);
+      setSavedWalletRead(true);
     });
     return () => { active = false; };
   }, [partyId, sessionEpoch, token]);
@@ -113,8 +119,11 @@ export default function MyTicketsScreen() {
   }, [savedWallet]);
 
   // Keep the last good answer on the phone so the codes open at the door without signal.
+  // The purchases are what open the door. When the list of tickets held in the
+  // person's name cannot be read, save the purchases anyway and keep the held
+  // tickets already on the phone; that needs the saved wallet to be read first.
   const ordersData = ordersQuery.data;
-  const heldData = heldQuery.data;
+  const heldData = heldQuery.data ?? (heldQuery.isError && savedWalletRead ? savedWallet?.heldTickets ?? NO_HELD_TICKETS : undefined);
   const eventsSettled = !eventsQuery.isLoading;
   useEffect(() => {
     if (!partyId || !ordersData || !heldData || !eventsSettled) return;

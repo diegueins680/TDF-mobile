@@ -696,6 +696,18 @@ describe('Social API mapper sanitization', () => {
     expect(order.status).toBe('cancelled');
   });
 
+  it('loads held tickets across events and skips rows without a usable credential or status', async () => {
+    get.mockResolvedValueOnce([
+      { ticketId: '1', ticketEventId: '21', ticketCode: 'TDF-CURRENT', ticketStatus: 'issued' },
+      { ticketId: '2', ticketCode: ' ', ticketStatus: 'issued' },
+      { ticketId: '3', ticketCode: 'TDF-UNKNOWN' },
+    ]);
+    expect(await Events.listMyTickets()).toEqual([
+      expect.objectContaining({ id: '1', eventId: '21', code: 'TDF-CURRENT', status: 'issued' }),
+    ]);
+    expect(get).toHaveBeenCalledWith('/social-events/tickets');
+  });
+
   it('Events.listMyTicketOrders loads the authenticated buyer history across events', async () => {
     get.mockResolvedValueOnce([
       {

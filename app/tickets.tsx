@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 
 import { Events } from '../src/api/events';
-import { TicketOrderCard } from '../src/components/tickets/TicketOrderCard';
+import { TicketCredential, TicketOrderCard } from '../src/components/tickets/TicketOrderCard';
 import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useAuth } from '../src/providers/AuthProvider';
 import type { SocialEvent } from '../src/types';
@@ -21,11 +21,11 @@ import type { SocialEvent } from '../src/types';
 export default function MyTicketsScreen() {
   const router = useRouter();
   const analytics = useAnalytics();
-  const { token, loading: authLoading } = useAuth();
+  const { token, sessionEpoch, loading: authLoading } = useAuth();
   const pendingPollStartedAt = useRef<number | null>(null);
 
   const ordersQuery = useQuery({
-    queryKey: ['my-ticket-orders'],
+    queryKey: ['my-ticket-orders', sessionEpoch],
     queryFn: () => Events.listMyTicketOrders(),
     enabled: Boolean(token?.trim()),
     refetchInterval: (query) => {
@@ -44,9 +44,15 @@ export default function MyTicketsScreen() {
     },
   });
 
+  const heldQuery = useQuery({
+    queryKey: ['my-held-tickets', sessionEpoch],
+    queryFn: () => Events.listMyTickets(),
+    enabled: Boolean(token?.trim()),
+  });
+
   const eventsQuery = useQuery({
-    queryKey: ['my-ticket-events'],
-    enabled: (ordersQuery.data?.length ?? 0) > 0,
+    queryKey: ['my-ticket-events', sessionEpoch],
+    enabled: Boolean(token?.trim()) && Boolean(ordersQuery.data?.length || heldQuery.data?.length),
     queryFn: () => Events.list({ limit: 500 }),
   });
 
@@ -55,6 +61,10 @@ export default function MyTicketsScreen() {
     [eventsQuery.data],
   );
   const orders = ordersQuery.data ?? [];
+  const purchaseTicketIds = new Set(orders.flatMap((order) => order.tickets.map((ticket) => ticket.id)));
+  const additionalTickets = (heldQuery.isError ? [] : heldQuery.data ?? []).filter((ticket) =>
+    !purchaseTicketIds.has(ticket.id) && ['issued', 'checked_in', 'checkedin'].includes(ticket.status),
+  );
 
   React.useEffect(() => {
     analytics.screen('My tickets');
@@ -104,7 +114,20 @@ export default function MyTicketsScreen() {
             </View>
           </View>
 
-          {ordersQuery.isLoading ? (
+          {additionalTickets.map((ticket) => (
+            <TicketCredential
+              key={ticket.id}
+              ticket={ticket}
+              title={eventById.get(String(ticket.eventId))?.title ?? `Entrada para el evento ${ticket.eventId}`}
+            />
+          ))}
+          {heldQuery.isError ? (
+            <TouchableOpacity style={styles.retryButton} accessibilityRole="button" onPress={() => void heldQuery.refetch()}>
+              <Text style={styles.retryButtonText}>Reintentar cargar entradas a tu nombre</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {ordersQuery.isLoading || (heldQuery.isLoading && orders.length === 0) ? (
             <View style={styles.stateBox}>
               <ActivityIndicator size="large" color="#7c3aed" accessibilityLabel="Cargando mis entradas" />
               <Text style={styles.stateText}>Cargando tus entradas…</Text>
@@ -122,7 +145,7 @@ export default function MyTicketsScreen() {
                 <Text style={styles.retryButtonText}>Reintentar</Text>
               </TouchableOpacity>
             </View>
-          ) : orders.length === 0 ? (
+          ) : orders.length === 0 && additionalTickets.length === 0 && !heldQuery.isError ? (
             <View style={styles.stateBox}>
               <MaterialCommunityIcons name="ticket-outline" size={42} color="#9ca3af" />
               <Text style={styles.stateTitle}>Aún no tienes entradas</Text>

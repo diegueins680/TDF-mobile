@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, SafeAreaView, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAppTheme } from '../src/theme/ThemeProvider';
@@ -8,9 +9,13 @@ import { Venues } from '../src/api/venues';
 import { Events } from '../src/api/events';
 import type { ID } from '../src/types';
 import { normalizeRouteParam } from '../src/lib/routeParams';
+import { formatEventMoment } from '../src/lib/time';
+import { formatTicketMoney } from '../src/lib/tickets';
+import { useOptionalUserSettings } from '../src/providers/UserSettingsProvider';
 
 export default function VenueDetailScreen() {
   const { colors } = useAppTheme();
+  const settings = useOptionalUserSettings();
   const { venueId: rawVenueId } = useLocalSearchParams<{ venueId?: string | string[] }>();
   const router = useRouter();
   const venueId = normalizeRouteParam(rawVenueId);
@@ -146,12 +151,13 @@ export default function VenueDetailScreen() {
                 <View style={styles.eventHeader}>
                   <Text style={[styles.eventTitle, { color: colors.textPrimary }]}>{event.title}</Text>
                   {typeof event.ticketPrice === 'number' && (
-                    <Text style={[styles.eventPrice, { color: colors.actionPrimary }]}>${event.ticketPrice.toFixed(2)}</Text>
+                    <Text style={[styles.eventPrice, { color: colors.actionPrimary }]}>
+                      {event.ticketPrice === 0 ? 'Gratis' : formatTicketMoney(Math.round(event.ticketPrice * 100), event.currency ?? 'USD')}
+                    </Text>
                   )}
                 </View>
                 <Text style={[styles.eventDateTime, { color: colors.textSecondary }]}>
-                  {new Date(event.startTime).toLocaleDateString()} at{' '}
-                  {new Date(event.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {formatEventMoment(event.startTime, { locale: settings?.locale, eventTimeZone: event.timezone, userTimeZone: settings?.timezone })}
                 </Text>
               </TouchableOpacity>
             ))}

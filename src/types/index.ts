@@ -553,6 +553,8 @@ export type EventLiveBroadcastHeartbeatInput = {
 };
 
 export type PartyFollow = components['schemas']['PartyFollow'];
+export type FanProfile = components['schemas']['FanProfile'];
+export type FanProfileUpdate = components['schemas']['FanProfileUpdate'];
 
 export type SuggestedFriend = {
   sfPartyId: number;

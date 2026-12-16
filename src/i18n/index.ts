@@ -131,6 +131,15 @@ const translations: Record<Locale, Record<string, string>> = {
     'taxonomy.genre.pendingTitle': 'Tus sugerencias en revisión',
     'taxonomy.genre.rejected': '«{name}» no fue aprobada: {note}',
     'taxonomy.genre.failed': 'No pudimos enviar la sugerencia. Inténtalo de nuevo.',
+
+    // Placeholder account name
+    'accountName.title': '¿Cómo quieres que te vean?',
+    'accountName.body': 'Tu cuenta aparece como “Cuenta TDF”. Escribe tu nombre o nombre artístico para que artistas, eventos y el equipo sepan quién eres.',
+    'accountName.label': 'Tu nombre',
+    'accountName.open': 'Escribir mi nombre',
+    'accountName.save': 'Guardar nombre',
+    'accountName.later': 'Ahora no',
+    'accountName.error': 'No pudimos guardar tu nombre. Intenta de nuevo.',
   },
   en: {
     "feedback.title": "Send feedback",
@@ -259,6 +268,15 @@ const translations: Record<Locale, Record<string, string>> = {
     'taxonomy.genre.pendingTitle': 'Your suggestions under review',
     'taxonomy.genre.rejected': '“{name}” was not approved: {note}',
     'taxonomy.genre.failed': 'We could not send the suggestion. Please try again.',
+
+    // Placeholder account name
+    'accountName.title': 'How should people see you?',
+    'accountName.body': 'Your account shows as “Cuenta TDF”. Add your name or artist name so artists, events and the team know who you are.',
+    'accountName.label': 'Your name',
+    'accountName.open': 'Add my name',
+    'accountName.save': 'Save name',
+    'accountName.later': 'Not now',
+    'accountName.error': 'We could not save your name. Try again.',
   },
 };
 

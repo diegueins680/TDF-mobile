@@ -24,7 +24,9 @@ const mockRecordMomentReactionFirstValue = jest.fn<
 >(async () => false);
 const mockMutationOptions: Array<{
   mutationFn?: (variables: unknown) => Promise<unknown>;
-  onSuccess?: (result: unknown, variables: unknown) => void;
+  onMutate?: (variables: unknown) => Promise<string | undefined>;
+  onSuccess?: (result: unknown, variables: unknown, nonce?: string) => void;
+  onSettled?: () => void;
 }> = [];
 
 function publicationScope() {
@@ -201,6 +203,9 @@ describe('EventDetail moments tab', () => {
         };
       }
 
+      if (queryKey[0] === 'verified-lineup') {
+        return { data: ['55'], isSuccess: true };
+      }
       if (queryKey[0] === 'event-rsvps') {
         return { data: mockPrevious, isSuccess: mockPrevious !== undefined, isLoading: false };
       }
@@ -294,6 +299,46 @@ describe('EventDetail moments tab', () => {
     expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({
       status: 'GOING', profile: false, intent: 'response', previous: 'INTERESTED',
     }));
+  });
+
+  it.each([false, true])('retires a failed guest RSVP after a manual decline unless replaced (%s)', async (replaced) => {
+    const storage = jest.mocked(require('@react-native-async-storage/async-storage'));
+    const createdAt = Date.now();
+    const pending = {
+      version: 1, eventId: '42', nonce: 'guest-test-123', status: 'GOING', showOnProfile: false,
+      returnTo: '/eventos/42', origin: 'public_event_detail', sharedAttribution: true,
+      createdAt, expiresAt: createdAt + 30 * 60 * 1000,
+    };
+    storage.getItem.mockResolvedValue(JSON.stringify(pending));
+    try {
+      mockPrevious = null;
+      render(<EventDetailScreen />);
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ nonce: pending.nonce })));
+      const mutation = mockMutationOptions[0];
+      mutation.onSettled?.(); // Automatic write failed.
+      fireEvent.press(screen.getAllByRole('radio')[2]);
+      const manual = mockMutate.mock.calls[1][0];
+      expect(manual.status).toBe('NOT_GOING');
+      const nonce = await mutation.onMutate?.(manual);
+      expect(nonce).toBe(pending.nonce);
+      if (replaced) storage.getItem.mockResolvedValue(JSON.stringify({ ...pending, nonce: 'new-guest-choice' }));
+      await act(async () => {
+        await mutation.onSuccess?.({ eventId: '42', status: 'NOT_GOING', showOnProfile: false }, manual, nonce);
+      });
+      const removals = storage.removeItem.mock.calls.filter(([key]: [string]) => key === '@tdf/event-rsvp-intent/v1');
+      expect(removals).toHaveLength(replaced ? 0 : 1);
+    } finally {
+      storage.getItem.mockReset();
+    }
+  });
+
+  it('keeps the credit as text when no public artist can be verified', () => {
+    const standard = useQuery.getMockImplementation()!;
+    useQuery.mockImplementation((options) => options.queryKey[0] === 'verified-lineup'
+      ? { data: [], isSuccess: true } : standard(options));
+    render(<EventDetailScreen />);
+    expect(screen.queryByLabelText('Ver artista: Demo Artist')).toBeNull();
+    expect(screen.getByText('Demo Artist')).toBeTruthy();
   });
 
   it('opens the native lineup profile by social artist ID without following automatically', () => {

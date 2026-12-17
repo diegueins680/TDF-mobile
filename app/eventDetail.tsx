@@ -225,6 +225,20 @@ function EventDetailContent() {
     enabled: Boolean(eventId && token && activeTab === 'details'),
   });
 
+  const lineupParties = (event?.artists ?? [])
+    .filter((artist) => artist.lineupProfileId && String(artist.partyId) !== normalizedPartyId)
+    .map((artist) => String(artist.partyId));
+  const canOpenLineup = Boolean(token && normalizedPartyId && event?.isPublic && event.publicListable
+    && event.rsvpEligible && rsvpQuery.isSuccess && lineupParties.length
+    && (rsvpQuery.data?.status === 'GOING' || rsvpQuery.data?.status === 'INTERESTED'));
+  const publicLineup = useQuery({
+    queryKey: ['verified-lineup', normalizedPartyId, eventId, lineupParties],
+    queryFn: () => Events.verifiedLineupParties(lineupParties),
+    enabled: canOpenLineup,
+    gcTime: 0,
+    retry: false,
+  });
+
   const rsvpSummaryQuery = useQuery({
     queryKey: ['event-rsvp-summary', eventId],
     queryFn: () => Events.getRSVPSummary(eventId as ID),
@@ -468,6 +482,26 @@ function EventDetailContent() {
     stillOwns: () => activeEvent.current === eventId && ownsParty(normalizedPartyId),
   }), [eventId, normalizedPartyId, ownsParty, rsvpQuery.data, rsvpQuery.isSuccess, sharedVisit]);
 
+  // Snapshot the pending intent before a manual write. A failed automatic
+  // resume must not replay over a later choice or clear a newer guest choice.
+  const beginRsvpWrite = async (input: { intent?: 'response' | 'privacy'; nonce?: string; stillOwns: () => boolean }) => {
+    rsvpMutationLock.current = true;
+    if (input.intent === 'privacy' || !eventId || !input.stillOwns()) return;
+    if (input.nonce) return input.nonce;
+    const pending = await readEventRsvpIntent(eventId).catch(() => null);
+    return pending?.nonce;
+  };
+
+  const retireRsvpIntent = async (nonce: string | undefined, stillOwns: () => boolean) => {
+    if (!nonce || !eventId || !stillOwns()) return;
+    try {
+      const pending = await readEventRsvpIntent(eventId);
+      if (pending?.nonce === nonce && stillOwns()) await clearEventRsvpIntent();
+    } catch {
+      // Local storage failure cannot undo an acknowledged server write.
+    }
+  };
+
   const rsvpMutation = useMutation({
     mutationFn: ({ status, profile, stillOwns }: ReturnType<typeof rsvpScope> & {
       status: RSVPStatus; profile: boolean; intent: 'response' | 'privacy'; nonce?: string;
@@ -476,10 +510,8 @@ function EventDetailContent() {
       if (!token || !stillOwns()) throw new Error('Inicia sesión para confirmar asistencia.');
       return Events.rsvp({ eventId, status, showOnProfile: profile });
     },
-    onMutate: () => {
-      rsvpMutationLock.current = true;
-    },
-    onSuccess: async (data, input) => {
+    onMutate: (input) => beginRsvpWrite(input),
+    onSuccess: async (data, input, nonce) => {
       if (!input.stillOwns() || String(data.eventId) !== eventId) return;
       const key = ['event-rsvps', normalizedPartyId, eventId];
       await qc.cancelQueries({ queryKey: key });
@@ -487,15 +519,8 @@ function EventDetailContent() {
       qc.setQueryData(key, data);
       setRsvpStatus(data.status);
       setShowRsvpOnProfile(data.showOnProfile);
-      if (input.nonce) {
-        try {
-          const pending = await readEventRsvpIntent(eventId);
-          if (pending?.nonce === input.nonce && input.stillOwns()) await clearEventRsvpIntent();
-        } catch {
-          // Local storage failure cannot undo an acknowledged server write.
-        }
-        if (!input.stillOwns()) return;
-      }
+      await retireRsvpIntent(nonce, input.stillOwns);
+      if (!input.stillOwns()) return;
       qc.invalidateQueries({ queryKey: ['event', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-summary', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed'] });
@@ -544,16 +569,16 @@ function EventDetailContent() {
       if (!eventId || !stillOwns()) throw new Error('Event not found');
       return Events.deleteRSVP(eventId);
     },
-    onMutate: () => {
-      rsvpMutationLock.current = true;
-    },
-    onSuccess: async (_, input) => {
+    onMutate: (input) => beginRsvpWrite(input),
+    onSuccess: async (_, input, nonce) => {
       if (!input.stillOwns()) return;
       const key = ['event-rsvps', normalizedPartyId, eventId];
       await qc.cancelQueries({ queryKey: key });
       if (!input.stillOwns()) return;
       qc.setQueryData(key, null);
       setRsvpStatus('NONE');
+      await retireRsvpIntent(nonce, input.stillOwns);
+      if (!input.stillOwns()) return;
       qc.invalidateQueries({ queryKey: ['event-rsvp-summary', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed'] });
       analytics.capture('event_rsvp_deleted', { platform: 'mobile', event_id: eventId });
@@ -1434,8 +1459,8 @@ function EventDetailContent() {
                 <Text style={styles.label}>Artistas</Text>
                 {event.artists.map((artist) => (
                   <View key={artist.id} style={styles.artistItem}>
-                    {artist.lineupProfileId && shareEligible && token && rsvpQuery.isSuccess
-                      && (rsvpQuery.data?.status === 'GOING' || rsvpQuery.data?.status === 'INTERESTED') ? (
+                    {artist.lineupProfileId && canOpenLineup && publicLineup.isSuccess
+                      && publicLineup.data.includes(String(artist.partyId)) ? (
                       <TouchableOpacity
                         accessibilityRole="link"
                         accessibilityLabel={english ? `View artist: ${artist.name}` : `Ver artista: ${artist.name}`}

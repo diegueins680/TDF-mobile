@@ -1067,7 +1067,13 @@ function mapBackendEventToFrontend(
   venueOverride?: SocialEvent['venue']
 ): SocialEvent {
   const nowIso = new Date().toISOString();
-  const artists = (e.eventArtists ?? []).map((artist) => mapBackendArtistToFrontend(artist));
+  const artists = (e.eventArtists ?? []).map((artist) => {
+    const profile = mapBackendArtistToFrontend(artist);
+    // The display mapper can fall back to a Party ID. Never navigate with it.
+    const key = String(artist.artistId ?? '');
+    return /^[1-9][0-9]*$/.test(key) && Number.isSafeInteger(Number(key))
+      ? { ...profile, lineupProfileId: key } : profile;
+  });
   const createdAt = normalizeOptionalTimestamp(e.eventCreatedAt) ?? nowIso;
   const updatedAt = normalizeOptionalTimestamp(e.eventUpdatedAt) ?? createdAt;
   const sources = (e.eventSources ?? []).map(mapBackendEventSource);

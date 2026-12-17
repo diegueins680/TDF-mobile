@@ -39,12 +39,16 @@ import {
   type TaxonomyRouteParams,
 } from '../../src/features/taxonomyFilters/taxonomyFilterModel';
 import { useSurfaceTaxonomyFilters, useTaxonomyFilterOptions } from '../../src/features/taxonomyFilters/useTaxonomyFilters';
+import { resolveEventTimeZone } from '../../src/lib/time';
+import { describeApiError } from '../../src/api/client';
 
 type ViewMode = 'calendar' | 'list';
 type EventScope = 'all' | 'saved';
 type DiscoveryScope = 'subscribed' | 'all';
 
-const toLocalDateKey = (value: string | Date, timeZone: string): string => {
+const toLocalDateKey = (value: string | Date, userTimeZone: string, eventTimeZone?: string | null): string => {
+  // Event zone first, then the user's, then the phone's; an invalid stored zone never throws.
+  const timeZone = resolveEventTimeZone(eventTimeZone, userTimeZone);
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     return typeof value === 'string' ? value.split('T')[0] ?? '' : '';
@@ -68,12 +72,13 @@ export default function EventsScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [eventScope, setEventScope] = useState<EventScope>('all');
   const [discoveryScope, setDiscoveryScope] = useState<DiscoveryScope>('subscribed');
+  const [scopeChosenByUser, setScopeChosenByUser] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => toLocalDateKey(new Date(), timezone));
   const [searchFilter, setSearchFilter] = useState('');
   const [showCityModal, setShowCityModal] = useState(false);
   const [draftCities, setDraftCities] = useState<EventCityInput[]>([]);
   const [newCityName, setNewCityName] = useState('');
-  const [newCountryCode, setNewCountryCode] = useState(countryCode ?? 'US');
+  const [newCountryCode, setNewCountryCode] = useState(countryCode ?? 'EC');
   const debouncedSearch = useDebouncedValue(searchFilter, 250);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -103,6 +108,13 @@ export default function EventsScreen() {
     queryKey: ['event-city-subscriptions'],
     queryFn: Events.getCitySubscriptions,
   });
+
+  // Someone who follows no city yet would land on an empty list; start them on
+  // all events until they pick a scope themselves.
+  const followsNoCity = citySubscriptionsQuery.data?.length === 0;
+  useEffect(() => {
+    if (followsNoCity && !scopeChosenByUser) setDiscoveryScope('all');
+  }, [followsNoCity, scopeChosenByUser]);
 
   const savedEventIdsQuery = useQuery({
     queryKey: ['saved-event-ids', partyId],
@@ -194,7 +206,7 @@ export default function EventsScreen() {
     onError: (error) => {
       Alert.alert(
         'No pudimos guardar tus ciudades',
-        error instanceof Error ? error.message : 'Inténtalo nuevamente.',
+        describeApiError(error, 'Inténtalo de nuevo.'),
       );
     },
   });
@@ -278,7 +290,7 @@ export default function EventsScreen() {
     
     const grouped: Record<string, SocialEvent[]> = {};
     effectiveEvents.forEach(event => {
-      const date = toLocalDateKey(event.startTime, timezone);
+      const date = toLocalDateKey(event.startTime, timezone, event.timezone);
       if (!date) return;
       if (!grouped[date]) grouped[date] = [];
       grouped[date].push(event);
@@ -455,7 +467,7 @@ export default function EventsScreen() {
       <View style={[styles.toggleContainer, { backgroundColor: colors.surface }]}>
         <TouchableOpacity
           style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, discoveryScope === 'subscribed' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setDiscoveryScope('subscribed')}
+          onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('subscribed'); }}
           accessibilityRole="tab"
           accessibilityLabel="Ver eventos de mis ciudades"
           accessibilityState={{ selected: discoveryScope === 'subscribed' }}
@@ -466,7 +478,7 @@ export default function EventsScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, discoveryScope === 'all' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setDiscoveryScope('all')}
+          onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('all'); }}
           accessibilityRole="tab"
           accessibilityLabel="Explorar eventos de todas las ciudades"
           accessibilityState={{ selected: discoveryScope === 'all' }}

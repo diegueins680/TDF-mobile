@@ -10,6 +10,7 @@
     "/event-crm/events/{eventId}/commands": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/event-crm/events/{eventId}/export": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/event-crm/invitations": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
+    "/fans/me/profile/avatar": "Profile photo upload (PROFILE-PHOTO-001); typed before tdf-app #947 reaches main.",
     "/integrations/event-watch/candidates": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/integrations/event-watch/import": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/integrations/event-watch/token": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",

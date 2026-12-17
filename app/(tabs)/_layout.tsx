@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NewUserOnboardingGate } from '../../src/experiments/NewUserOnboardingGate';
 import { AccountNameBar, AccountNameDialog, useAccountNamePrompt } from '../../src/features/accountName/AccountNamePrompt';
+import { ProfilePhotoBar, ProfilePhotoSheet, useProfilePhotoPrompt } from '../../src/features/profilePhoto/ProfilePhotoPrompt';
 import { HIDDEN_INTERNAL_TABS, NEW_USER_VISIBLE_TABS, getVisibleMobileTabs, mobileTabAccessibilityLabel } from '../../src/navigation/mobileSurface';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
 import { onboardingLanguage } from '../../src/localization/onboardingCopy';
@@ -42,6 +43,8 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
   const { locale } = useUserSettings();
   const language = onboardingLanguage(locale);
   const namePrompt = useAccountNamePrompt();
+  // One request at a time: the photo waits until the account has a name.
+  const photoPrompt = useProfilePhotoPrompt({ blocked: namePrompt.partyId !== null });
   const visibleTabs = getVisibleMobileTabs(language, authenticated);
   const { width, fontScale } = useWindowDimensions();
   const { bottom, left, right } = useSafeAreaInsets();
@@ -90,6 +93,7 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
         <View style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>{children}</View>
           <AccountNameBar prompt={namePrompt} />
+          <ProfilePhotoBar prompt={photoPrompt} />
         </View>
       )}
       screenOptions={{
@@ -145,6 +149,7 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
       ))}
     </Tabs>
     <AccountNameDialog prompt={namePrompt} />
+    <ProfilePhotoSheet prompt={photoPrompt} />
     </>
   );
 }

@@ -1,9 +1,41 @@
-import { assertAuthSession, authSessionRequestConfig, captureAuthSession, get, put } from './client';
+import { Platform } from 'react-native';
+
+import { assertAuthSession, authSessionRequestConfig, captureAuthSession, get, post, put } from './client';
 import type { FanProfile, FanProfileUpdate } from '../types';
 
 const PATH = '/fans/me/profile';
+const AVATAR_PATH = '/fans/me/profile/avatar';
 
 export const FanProfiles = {
+  /** The signed-in account's fan profile, bound to that account. */
+  get: async (token: string): Promise<FanProfile> => {
+    const session = captureAuthSession(token);
+    const profile = await get<FanProfile>(PATH, authSessionRequestConfig(session));
+    assertAuthSession(session);
+    return profile;
+  },
+
+  /**
+   * PROFILE-PHOTO-001: upload an already cropped square JPEG as the profile
+   * photo. The server stores it as a file and returns the updated profile.
+   */
+  uploadAvatar: async (token: string, photoUri: string): Promise<FanProfile> => {
+    const session = captureAuthSession(token);
+    const config = authSessionRequestConfig(session);
+    const form = new FormData();
+    form.append('file', {
+      uri: Platform.OS === 'ios' ? photoUri.replace('file://', '') : photoUri,
+      name: 'profile-photo.jpg',
+      type: 'image/jpeg',
+    } as unknown as Blob);
+    const saved = await post<FanProfile>(AVATAR_PATH, form, {
+      ...config,
+      headers: { ...config.headers, 'Content-Type': 'multipart/form-data' },
+    });
+    assertAuthSession(session);
+    return saved;
+  },
+
   /**
    * Save only the public name. The PUT replaces the whole profile, so everything
    * the person already saved is sent back, and both requests are bound to the

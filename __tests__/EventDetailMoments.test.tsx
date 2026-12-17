@@ -645,7 +645,7 @@ describe('EventDetail moments tab', () => {
 
   it('does not count privacy edits or a late response from a retired session', async () => {
     render(<EventDetailScreen />);
-    fireEvent(screen.getByLabelText('Mostrar este RSVP en mi perfil'), 'valueChange', true);
+    fireEvent(screen.getByLabelText('Mostrar mi asistencia en mi perfil'), 'valueChange', true);
     const input = mockMutate.mock.calls[0][0];
     expect(input.intent).toBe('privacy');
     const receipt = { eventId: '42', status: 'INTERESTED', showOnProfile: true };

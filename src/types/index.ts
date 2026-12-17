@@ -223,7 +223,8 @@ export type SocialEvent = {
   venueId: ID;
   venue?: Venue;
   artistIds: ID[];
-  artists?: ArtistProfile[];
+  // Only the explicit social artist key can address the native follow screen.
+  artists?: (ArtistProfile & { lineupProfileId?: string })[];
   createdBy: ID;
   ticketPrice?: number | null;
   currency?: string;

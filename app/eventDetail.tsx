@@ -210,8 +210,10 @@ function EventDetailContent() {
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>('NONE');
   const [showRsvpOnProfile, setShowRsvpOnProfile] = useState(true);
   const resumedRsvpNonce = useRef<string | null>(null);
-  const sharedEventViewTracked = useRef(false);
-  const sharedRsvpConversionCaptured = useRef(false);
+  const sharedEventViewTracked = useRef(new Set<string>());
+  const sharedRsvpConversions = useRef(new Set<string>());
+  const activeEvent = useRef(eventId);
+  activeEvent.current = eventId;
   const rsvpMutationLock = useRef(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [invitee, setInvitee] = useState<PartySelectorOption | null>(null);
@@ -455,15 +457,17 @@ function EventDetailContent() {
     }
   }, [analytics, event, eventId, locale, rsvpStatus, showToast, timezone]);
 
+  const source = Array.isArray(params.utm_source) ? params.utm_source[0] : params.utm_source;
+  const campaign = Array.isArray(params.utm_campaign) ? params.utm_campaign[0] : params.utm_campaign;
+  const sharedVisit = campaign === 'event_rsvp' && (source === 'tdf_web' || source === 'tdf_mobile');
+  const shareEligible = Boolean(event?.isPublic && event.publicListable && event.rsvpEligible);
   useEffect(() => {
-    const source = Array.isArray(params.utm_source) ? params.utm_source[0] : params.utm_source;
-    const campaign = Array.isArray(params.utm_campaign) ? params.utm_campaign[0] : params.utm_campaign;
-    if (!eventId || sharedEventViewTracked.current || campaign !== 'event_rsvp' || !['tdf_web', 'tdf_mobile'].includes(source ?? '')) return;
-    sharedEventViewTracked.current = true;
+    if (!eventId || !shareEligible || !sharedVisit || sharedEventViewTracked.current.has(eventId)) return;
+    sharedEventViewTracked.current.add(eventId);
     analytics.capture('event_shared_viewed', {
       platform: 'mobile', event_id: eventId, attributed: true, source,
     });
-  }, [analytics, eventId, params.utm_campaign, params.utm_source]);
+  }, [analytics, eventId, shareEligible, sharedVisit, source]);
 
   useEffect(() => {
     setRsvpStatus(rsvpQuery.data?.status ?? 'NONE');
@@ -510,41 +514,65 @@ function EventDetailContent() {
     return () => clearInterval(interval);
   }, [activeBroadcastId, eventId, qc, shouldPreferRemoteBroadcasts]);
 
+  // Bind the observation to the initiating account, event and read. A failed
+  // or unfinished read is unknown, distinct from a confirmed null response.
+  const rsvpScope = useCallback(() => ({
+    previous: rsvpQuery.isSuccess
+      ? (rsvpQuery.data === null ? null : rsvpQuery.data?.status)
+      : undefined,
+    shared: sharedVisit,
+    stillOwns: () => activeEvent.current === eventId && ownsParty(normalizedPartyId),
+  }), [eventId, normalizedPartyId, ownsParty, rsvpQuery.data, rsvpQuery.isSuccess, sharedVisit]);
+
   const rsvpMutation = useMutation({
-    mutationFn: ({ status, profile }: { status: RSVPStatus; profile: boolean }) => {
+    mutationFn: ({ status, profile, stillOwns }: ReturnType<typeof rsvpScope> & {
+      status: RSVPStatus; profile: boolean; intent: 'response' | 'privacy'; nonce?: string;
+    }) => {
       if (!eventId) throw new Error('Event not found');
-      if (!token) throw new Error('Inicia sesión para confirmar asistencia.');
+      if (!token || !stillOwns()) throw new Error('Inicia sesión para confirmar asistencia.');
       return Events.rsvp({ eventId, status, showOnProfile: profile });
     },
     onMutate: () => {
       rsvpMutationLock.current = true;
     },
     onSuccess: async (data, input) => {
-      const pendingIntent = await readEventRsvpIntent(eventId);
-      const canonicalStatus = input.status === 'GOING'
-        ? 'accepted'
-        : input.status === 'INTERESTED' ? 'maybe' : 'declined';
+      if (!input.stillOwns() || String(data.eventId) !== eventId) return;
+      const key = ['event-rsvps', normalizedPartyId, eventId];
+      await qc.cancelQueries({ queryKey: key });
+      if (!input.stillOwns()) return;
+      qc.setQueryData(key, data);
       setRsvpStatus(data.status);
       setShowRsvpOnProfile(data.showOnProfile);
-      await clearEventRsvpIntent();
+      if (input.nonce) {
+        try {
+          const pending = await readEventRsvpIntent(eventId);
+          if (pending?.nonce === input.nonce && input.stillOwns()) await clearEventRsvpIntent();
+        } catch {
+          // Local storage failure cannot undo an acknowledged server write.
+        }
+        if (!input.stillOwns()) return;
+      }
       qc.invalidateQueries({ queryKey: ['event', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-summary', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed'] });
-      analytics.capture(rsvpQuery.data ? 'event_rsvp_updated' : 'event_rsvp_created', {
+      if (data.status === 'NONE') return;
+      const canonicalStatus = data.status === 'GOING'
+        ? 'accepted'
+        : data.status === 'INTERESTED' ? 'maybe' : 'declined';
+      analytics.capture(input.previous === null ? 'event_rsvp_created' : 'event_rsvp_updated', {
         platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus,
       });
-      const source = Array.isArray(params.utm_source) ? params.utm_source[0] : params.utm_source;
-      const campaign = Array.isArray(params.utm_campaign) ? params.utm_campaign[0] : params.utm_campaign;
-      if (
-        !sharedRsvpConversionCaptured.current
-        && (pendingIntent?.sharedAttribution || (campaign === 'event_rsvp' && ['tdf_web', 'tdf_mobile'].includes(source ?? '')))
-      ) {
-        sharedRsvpConversionCaptured.current = true;
+      const newlyPositive = input.intent === 'response' && shareEligible
+        && (input.previous === null || input.previous === 'NOT_GOING')
+        && (data.status === 'GOING' || data.status === 'INTERESTED');
+      const scope = JSON.stringify([normalizedPartyId, eventId]);
+      if (newlyPositive && input.shared && !sharedRsvpConversions.current.has(scope)) {
+        sharedRsvpConversions.current.add(scope);
         analytics.capture('event_shared_visit_to_rsvp', {
           platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus,
         });
       }
-      if (input.status === 'GOING' || input.status === 'INTERESTED') {
+      if (newlyPositive) {
         analytics.capture('event_share_prompt_shown', { platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus });
         Alert.alert(
           locale.toLowerCase().startsWith('en') ? 'RSVP saved' : 'Asistencia guardada',
@@ -554,11 +582,12 @@ function EventDetailContent() {
             { text: locale.toLowerCase().startsWith('en') ? 'Share' : 'Compartir', onPress: () => { void handleShareEvent('native', data.status); } },
           ],
         );
-      } else {
+      } else if (data.status === 'NOT_GOING') {
         showToast(locale.toLowerCase().startsWith('en') ? "Your RSVP is now Can't go." : 'Marcaste que no irás.');
       }
     },
-    onError: (err) => {
+    onError: (err, input) => {
+      if (!input.stillOwns()) return;
       Alert.alert(
         locale.toLowerCase().startsWith('en') ? 'Could not save your RSVP' : 'No pudimos guardar tu asistencia',
         describeApiError(err, locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.'),
@@ -570,34 +599,42 @@ function EventDetailContent() {
   });
 
   const deleteRsvpMutation = useMutation({
-    mutationFn: () => {
-      if (!eventId) throw new Error('Event not found');
+    mutationFn: ({ stillOwns }: ReturnType<typeof rsvpScope>) => {
+      if (!eventId || !stillOwns()) throw new Error('Event not found');
       return Events.deleteRSVP(eventId);
     },
     onMutate: () => {
       rsvpMutationLock.current = true;
     },
-    onSuccess: () => {
+    onSuccess: async (_, input) => {
+      if (!input.stillOwns()) return;
+      const key = ['event-rsvps', normalizedPartyId, eventId];
+      await qc.cancelQueries({ queryKey: key });
+      if (!input.stillOwns()) return;
+      qc.setQueryData(key, null);
       setRsvpStatus('NONE');
       qc.invalidateQueries({ queryKey: ['event-rsvp-summary', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed'] });
       analytics.capture('event_rsvp_deleted', { platform: 'mobile', event_id: eventId });
       showToast(locale.toLowerCase().startsWith('en') ? 'Your RSVP was removed.' : 'Quitamos tu asistencia.');
     },
-    onError: (error) => Alert.alert(
-      locale.toLowerCase().startsWith('en') ? 'Could not remove your RSVP' : 'No pudimos quitar tu asistencia',
-      describeApiError(error, locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.'),
-    ),
+    onError: (error, input) => {
+      if (!input.stillOwns()) return;
+      Alert.alert(
+        locale.toLowerCase().startsWith('en') ? 'Could not remove your RSVP' : 'No pudimos quitar tu asistencia',
+        describeApiError(error, locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.'),
+      );
+    },
     onSettled: () => {
       rsvpMutationLock.current = false;
     },
   });
 
   useEffect(() => {
-    if (!token || !eventId || !event || rsvpMutation.isPending) return;
+    if (!token || !normalizedPartyId || !eventId || !event || !rsvpQuery.isSuccess || rsvpMutation.isPending || deleteRsvpMutation.isPending) return;
     let active = true;
     void readEventRsvpIntent(eventId).then((intent) => {
-      if (!active || !intent || resumedRsvpNonce.current === intent.nonce) return;
+      if (!active || !intent || rsvpMutationLock.current || !ownsParty(normalizedPartyId) || resumedRsvpNonce.current === intent.nonce) return;
       resumedRsvpNonce.current = intent.nonce;
       if (!event.rsvpEligible) {
         Alert.alert(
@@ -624,10 +661,13 @@ function EventDetailContent() {
         origin: intent.origin,
       });
       rsvpMutationLock.current = true;
-      rsvpMutation.mutate({ status: intent.status, profile: intent.showOnProfile });
+      rsvpMutation.mutate({
+        ...rsvpScope(), status: intent.status, profile: intent.showOnProfile,
+        intent: 'response', nonce: intent.nonce, shared: intent.sharedAttribution || sharedVisit,
+      });
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [analytics, event, eventId, locale, rsvpMutation, token]);
+  }, [analytics, deleteRsvpMutation.isPending, event, eventId, locale, normalizedPartyId, ownsParty, rsvpMutation, rsvpQuery.isSuccess, rsvpScope, sharedVisit, token]);
 
   const invitationMutation = useMutation({
     mutationFn: async () => {
@@ -1182,15 +1222,15 @@ function EventDetailContent() {
     });
     if (!token) {
       rsvpMutationLock.current = true;
-      const source = Array.isArray(params.utm_source) ? params.utm_source[0] : params.utm_source;
-      const campaign = Array.isArray(params.utm_campaign) ? params.utm_campaign[0] : params.utm_campaign;
       void saveEventRsvpIntent({
         eventId,
         status,
         showOnProfile: showRsvpOnProfile,
         origin: 'public_event_detail',
-        sharedAttribution: campaign === 'event_rsvp' && ['tdf_web', 'tdf_mobile'].includes(source ?? ''),
+        sharedAttribution: sharedVisit,
       }).then((intent) => {
+        // Expo can keep this screen mounted while signing in.
+        rsvpMutationLock.current = false;
         analytics.capture('event_rsvp_auth_redirected', {
           platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus, auth_mode: 'signup', origin: intent.origin,
         });
@@ -1211,8 +1251,8 @@ function EventDetailContent() {
       return;
     }
     rsvpMutationLock.current = true;
-    rsvpMutation.mutate({ status, profile: showRsvpOnProfile });
-  }, [analytics, eventId, locale, params.utm_campaign, params.utm_source, router, rsvpMutation, showRsvpOnProfile, token]);
+    rsvpMutation.mutate({ ...rsvpScope(), status, profile: showRsvpOnProfile, intent: 'response' });
+  }, [analytics, eventId, locale, sharedVisit, router, rsvpMutation, rsvpScope, showRsvpOnProfile, token]);
 
   const handleToggleSaved = useCallback(async () => {
     if (!eventId) {
@@ -1565,7 +1605,16 @@ function EventDetailContent() {
                 <Text style={styles.label}>Artistas</Text>
                 {event.artists.map((artist) => (
                   <View key={artist.id} style={styles.artistItem}>
-                    <Text style={styles.artistName}>{artist.name}</Text>
+                    {artist.lineupProfileId && shareEligible && token && rsvpQuery.isSuccess
+                      && (rsvpQuery.data?.status === 'GOING' || rsvpQuery.data?.status === 'INTERESTED') ? (
+                      <TouchableOpacity
+                        accessibilityRole="link"
+                        accessibilityLabel={english ? `View artist: ${artist.name}` : `Ver artista: ${artist.name}`}
+                        onPress={() => router.push({ pathname: '/artistDetail', params: { artistId: artist.lineupProfileId } })}
+                      >
+                        <Text style={[styles.artistName, { textDecorationLine: 'underline', paddingVertical: 10 }]}>{artist.name}</Text>
+                      </TouchableOpacity>
+                    ) : <Text style={styles.artistName}>{artist.name}</Text>}
                     {artist.genres ? <Text style={styles.artistGenres}>{artist.genres.join(', ')}</Text> : null}
                   </View>
                 ))}
@@ -1652,7 +1701,7 @@ function EventDetailContent() {
                     setShowRsvpOnProfile(nextValue);
                     if (rsvpStatus !== 'NONE' && token) {
                       rsvpMutationLock.current = true;
-                      rsvpMutation.mutate({ status: rsvpStatus, profile: nextValue });
+                      rsvpMutation.mutate({ ...rsvpScope(), status: rsvpStatus, profile: nextValue, intent: 'privacy' });
                     }
                   }}
                   disabled={rsvpBusy}
@@ -1665,7 +1714,7 @@ function EventDetailContent() {
                   onPress={() => {
                     if (rsvpMutationLock.current) return;
                     rsvpMutationLock.current = true;
-                    deleteRsvpMutation.mutate();
+                    deleteRsvpMutation.mutate(rsvpScope());
                   }}
                   disabled={rsvpBusy}
                   accessibilityRole="button"

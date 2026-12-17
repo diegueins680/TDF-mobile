@@ -40,6 +40,7 @@ import { mapBackendArtistToFrontend } from './artists';
 import { Venues } from './venues';
 
 type BackendArtistDTO = {
+  artistPartyId?: ID;
   artistId?: ID;
   id?: ID;
   artistName?: string;
@@ -443,6 +444,14 @@ async function loadVenueMapByIds(rawVenueIds: Array<string | null | undefined>) 
  * Maps backend EventDTO to frontend SocialEvent types
  */
 export const Events = {
+  verifiedLineupParties: async (ids: string[]): Promise<string[]> => {
+    const distinct = [...new Set(ids.filter((id) => /^[1-9][0-9]*$/.test(id) && Number.isSafeInteger(Number(id))))];
+    const checks = await Promise.allSettled(distinct.slice(0, 3).map(async (id) => {
+      const artist = await get<{ apArtistId: number; apDisplayName: string }>(`/artists/${id}/public`);
+      return artist.apArtistId === Number(id) && artist.apDisplayName?.trim() ? id : null;
+    }));
+    return checks.flatMap((check) => check.status === 'fulfilled' && check.value ? [check.value] : []);
+  },
   // Event CRUD
   list: async (filters?: {
     city?: string;
@@ -1109,7 +1118,9 @@ function mapBackendEventToFrontend(
     const profile = mapBackendArtistToFrontend(artist);
     // The display mapper can fall back to a Party ID. Never navigate with it.
     const key = String(artist.artistId ?? '');
+    const party = String(artist.artistPartyId ?? '');
     return /^[1-9][0-9]*$/.test(key) && Number.isSafeInteger(Number(key))
+      && /^[1-9][0-9]*$/.test(party) && Number.isSafeInteger(Number(party))
       ? { ...profile, lineupProfileId: key } : profile;
   });
   const createdAt = normalizeOptionalTimestamp(e.eventCreatedAt) ?? nowIso;

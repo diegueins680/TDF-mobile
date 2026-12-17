@@ -726,3 +726,13 @@ describe('Social API update merge behavior', () => {
     }));
   });
 });
+
+it('verifies explicit public artist keys once and omits unavailable and mismatched profiles', async () => {
+  get.mockReset();
+  get.mockResolvedValueOnce({ apArtistId: 55, apDisplayName: 'Demo Artist' })
+    .mockRejectedValueOnce(new Error('hidden'))
+    .mockResolvedValueOnce({ apArtistId: 99, apDisplayName: 'Different artist' });
+  const choices = await Events.verifiedLineupParties(['055', '55', '55', '56', '57', '58']);
+  expect(choices).toEqual(['55']);
+  expect(get.mock.calls.map(([path]) => path)).toEqual(['/artists/55/public', '/artists/56/public', '/artists/57/public']);
+});

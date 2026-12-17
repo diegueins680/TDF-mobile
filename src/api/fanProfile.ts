@@ -23,11 +23,17 @@ export const FanProfiles = {
     const session = captureAuthSession(token);
     const config = authSessionRequestConfig(session);
     const form = new FormData();
-    form.append('file', {
-      uri: Platform.OS === 'ios' ? photoUri.replace('file://', '') : photoUri,
-      name: 'profile-photo.jpg',
-      type: 'image/jpeg',
-    } as unknown as Blob);
+    if (Platform.OS === 'web') {
+      // Browser FormData needs a real file; the picker returns a blob: or data: URI.
+      const blob = await (await fetch(photoUri)).blob();
+      form.append('file', new Blob([blob], { type: 'image/jpeg' }), 'profile-photo.jpg');
+    } else {
+      form.append('file', {
+        uri: Platform.OS === 'ios' ? photoUri.replace('file://', '') : photoUri,
+        name: 'profile-photo.jpg',
+        type: 'image/jpeg',
+      } as unknown as Blob);
+    }
     const saved = await post<FanProfile>(AVATAR_PATH, form, {
       ...config,
       headers: { ...config.headers, 'Content-Type': 'multipart/form-data' },

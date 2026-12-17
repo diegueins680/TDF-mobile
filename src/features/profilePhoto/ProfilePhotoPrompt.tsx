@@ -11,6 +11,7 @@ import {
   Image,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -344,7 +345,7 @@ function PhotoSheet({ prompt }: { prompt: ProfilePhotoPromptState }) {
                 style={[styles.problem, { backgroundColor: colors.dangerSurface, borderColor: colors.dangerBorder }]}
               >
                 <Text style={[styles.problemText, { color: colors.danger }]}>{tr(`problem.${problem}`)}</Text>
-                {problem === 'camera_denied'
+                {problem === 'camera_denied' && Platform.OS !== 'web'
                   ? (
                     <Pressable accessibilityRole="button" onPress={() => { void Linking.openSettings(); }} style={styles.textButton}>
                       <Text style={[styles.buttonText, { color: colors.actionPrimary }]}>{tr('openSettings')}</Text>

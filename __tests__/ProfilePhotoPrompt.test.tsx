@@ -6,6 +6,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AxiosError, AxiosHeaders } from 'axios';
 
+import { Platform } from 'react-native';
+
+import { FanProfiles } from '../src/api/fanProfile';
 import { http, setAuthToken } from '../src/api/client';
 import {
   PROFILE_PHOTO_SNOOZE_MS,
@@ -220,4 +223,22 @@ test('waits for the name prompt, skips accounts with a photo and follows the lan
   signIn('9');
   render(<Harness />);
   expect(await screen.findByText('Add a profile photo')).toBeTruthy();
+});
+
+test('sends a real file from the web build', async () => {
+  const original = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' });
+  const photo = new Blob(['jpeg-bytes'], { type: 'image/jpeg' });
+  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ blob: async () => photo } as Response);
+  const append = jest.spyOn(FormData.prototype, 'append');
+  try {
+    await FanProfiles.uploadAvatar('Bearer synthetic-7', 'blob:https://app.test/photo');
+    expect(fetchSpy).toHaveBeenCalledWith('blob:https://app.test/photo');
+    const [field, value, name] = append.mock.calls[0];
+    expect(field).toBe('file');
+    expect(value).toBeInstanceOf(Blob);
+    expect(name).toBe('profile-photo.jpg');
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => original });
+  }
 });

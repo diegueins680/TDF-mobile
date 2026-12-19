@@ -34,5 +34,5 @@
 
 ## Configuration & Environment
 - `src/lib/api.ts` is the API-host authority. Use the canonical production API `https://api.tdfrecords.net`; inspect development fallbacks and `EXPO_PUBLIC_API_BASE` validation before overriding it. Verify release configuration and generated clients against the parent repository’s exact API contract.
-- Set `EXPO_PUBLIC_TZ` to override the detected device timezone; the fallback is `UTC`.
+- `EXPO_PUBLIC_TZ` overrides the detected device timezone for local development only; release profiles must not set it. Render event times through `src/lib/time.ts` (event zone, then user setting, then device zone).
 - Never commit secrets or embed privileged tokens in `EXPO_PUBLIC_*` variables; public build configuration ships to devices.

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
 
@@ -64,6 +65,7 @@ export default function QuickCreateScreen() {
   };
 
   return (
+    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
     <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.canvas }]}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
         {locale.startsWith('en') ? 'Quick create' : 'Creación rápida'}
@@ -110,10 +112,12 @@ export default function QuickCreateScreen() {
         })}
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1 },
   container: { flexGrow: 1, padding: 20, paddingBottom: 36 },
   title: { fontSize: 28, fontWeight: '800' },
   subtitle: { fontSize: 14, lineHeight: 20, marginTop: 6 },

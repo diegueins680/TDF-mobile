@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { Platform, Share } from 'react-native';
 
 import DirectoryScreen from '../app/(tabs)/directory';
 import { Directory } from '../src/api/directory';
@@ -90,6 +91,31 @@ describe('Directory taxonomy filters', () => {
         { id: INDIE, parentId: ROCK, code: 'indie', nameEs: 'Rock independiente', nameEn: 'Indie rock' },
       ],
     });
+  });
+
+  it.each([
+    [{ type: 'profile', slug: 'diego-saá' }, '/directorio/diego-sa%C3%A1'],
+    [{ type: 'profile', canonicalPath: '/artista/42' }, '/artista/42'],
+    [{ type: 'profile', canonicalPath: '//example.org' }, '/directorio/ficha'],
+    [{ type: 'classified' }, '/clasificados/ficha'],
+    [{ type: 'classified', sourceProfile: { slug: 'perfil-original' } }, '/directorio/perfil-original'],
+    [{ type: 'event' }, '/eventos/17'],
+    [{ type: 'venue' }, '/venues/17'],
+  ])('shares the public URL from an Android directory card (%j)', async (item, path) => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+    try {
+      searchMock.mockResolvedValue({
+        items: [{ id: '17', slug: 'ficha', title: 'Mi ficha', location: {}, ...item }],
+        sponsoredItems: [], facets: { total: 1 },
+      });
+      renderScreen();
+      fireEvent.press(await screen.findByRole('button', { name: 'Compartir' }));
+      expect(share).toHaveBeenCalledWith({ message: `Mi ficha — TDF\nhttps://www.tdfrecords.net${path}` });
+    } finally {
+      share.mockRestore();
+      os.restore();
+    }
   });
 
   it('starts the shared filters on the last directory city once and searches with it', async () => {

@@ -43,6 +43,7 @@ import {
 } from '../src/lib/ticketCheckoutIdempotency';
 import { useAuth } from '../src/providers/AuthProvider';
 import { ScreenErrorBoundary } from '../src/components/ScreenErrorBoundary';
+import { useAppTheme } from '../src/theme/ThemeProvider';
 import type {
   EventTicketOrder,
   EventTicketTier,
@@ -71,6 +72,8 @@ export default function TicketCheckoutScreen() {
   const eventId = normalizeRouteParam(rawEventId);
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const analytics = useAnalytics();
   const { token, partyId, session, loading: authLoading, clearToken } = useAuth();
   const displayName = session?.displayName ?? '';
@@ -185,7 +188,8 @@ export default function TicketCheckoutScreen() {
     ? Math.min(ticketTierAvailability(selectedTier), MAX_TICKETS_PER_ORDER)
     : 1;
   const totalCents = selectedTier ? selectedTier.priceCents * quantity : 0;
-  const hasPromoCode = Boolean(promoCode.trim());
+  const paidTierSelected = (selectedTier?.priceCents ?? 0) > 0;
+  const hasPromoCode = !paidTierSelected && Boolean(promoCode.trim());
   const orders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);
   const activeOrderCount = orders.filter((order) =>
     ['paid', 'pending'].includes(order.status.toLowerCase()),
@@ -200,13 +204,8 @@ export default function TicketCheckoutScreen() {
     analytics.screen('Ticket checkout', { event_id: eventId ?? 'unknown' });
   }, [analytics, eventId]);
 
-  useEffect(() => {
-    if (authLoading || token?.trim() || !eventId) return;
-    router.replace({
-      pathname: '/auth',
-      params: { returnTo: `/ticketCheckout?eventId=${encodeURIComponent(eventId)}` },
-    });
-  }, [authLoading, eventId, router, token]);
+  // Guests stay on the sign-in card below and choose "Crear cuenta" or "Ya tengo
+  // cuenta" themselves; redirecting automatically made that card flash.
 
   useEffect(() => {
     if (availableTiers.length === 0) {
@@ -244,7 +243,7 @@ export default function TicketCheckoutScreen() {
       if (!eventId) throw new Error('No encontramos este evento.');
       if (!partyId || !token?.trim()) throw new Error('Vuelve a iniciar sesión para comprar.');
       if (!selectedTier) throw new Error('Selecciona una entrada disponible.');
-      if (!isValidTicketEmail(buyerEmail)) throw new Error('Ingresa un correo válido.');
+      if (selectedTier.priceCents === 0 && !isValidTicketEmail(buyerEmail)) throw new Error('Ingresa un correo válido.');
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > maxQuantity) {
         throw new Error('La cantidad seleccionada ya no está disponible.');
       }
@@ -367,7 +366,7 @@ export default function TicketCheckoutScreen() {
   const handlePurchase = useCallback(() => {
     setEmailTouched(true);
     setFeedback(null);
-    if (!isValidTicketEmail(buyerEmail)) return;
+    if (!paidTierSelected && !isValidTicketEmail(buyerEmail)) return;
     analytics.capture('ticket_checkout_started', {
       event_id: eventId,
       tier_id: selectedTier?.id,
@@ -375,7 +374,7 @@ export default function TicketCheckoutScreen() {
       amount_cents: totalCents,
     });
     purchaseMutation.mutate();
-  }, [analytics, buyerEmail, eventId, purchaseMutation, quantity, selectedTier?.id, totalCents]);
+  }, [analytics, buyerEmail, eventId, paidTierSelected, purchaseMutation, quantity, selectedTier?.id, totalCents]);
 
   const handleSelectTier = useCallback((tier: EventTicketTier) => {
     if (!isTicketTierOnSale(tier) || purchaseMutation.isPending) return;
@@ -400,7 +399,7 @@ export default function TicketCheckoutScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#7c3aed" accessibilityLabel="Abriendo inicio de sesión" />
+          <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Abriendo inicio de sesión" />
         </View>
       </SafeAreaView>
     );
@@ -414,7 +413,7 @@ export default function TicketCheckoutScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
           <View style={[styles.stateCard, styles.authStateCard]} accessibilityRole="summary">
-            <MaterialCommunityIcons name="ticket-confirmation-outline" size={36} color="#7c3aed" />
+            <MaterialCommunityIcons name="ticket-confirmation-outline" size={36} color={colors.actionPrimary} />
             <Text style={styles.sectionTitle}>Inicia sesión para comprar entradas</Text>
             <Text style={styles.helperText}>
               {eventQuery.data?.title
@@ -482,7 +481,7 @@ export default function TicketCheckoutScreen() {
           accessibilityState={{ disabled: purchaseMutation.isPending }}
           hitSlop={8}
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#111827" />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Comprar entradas</Text>
         <TouchableOpacity
@@ -494,7 +493,7 @@ export default function TicketCheckoutScreen() {
           accessibilityState={{ disabled: purchaseMutation.isPending }}
           hitSlop={8}
         >
-          <MaterialCommunityIcons name="ticket-confirmation-outline" size={23} color="#7c3aed" />
+          <MaterialCommunityIcons name="ticket-confirmation-outline" size={23} color={colors.actionPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -512,12 +511,12 @@ export default function TicketCheckoutScreen() {
               <View style={styles.eventSummary}>
                 <Text style={styles.eventTitle}>{eventQuery.data.title}</Text>
                 <View style={styles.eventMetaRow}>
-                  <MaterialCommunityIcons name="calendar-blank-outline" size={18} color="#6b7280" />
+                  <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={colors.textSecondary} />
                   <Text style={styles.eventMeta}>{formatTicketDateTime(eventQuery.data.startTime)}</Text>
                 </View>
                 {eventQuery.data.venue ? (
                   <View style={styles.eventMetaRow}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color="#6b7280" />
+                    <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.textSecondary} />
                     <Text style={styles.eventMeta}>
                       {eventQuery.data.venue.name} · {eventQuery.data.venue.city}
                     </Text>
@@ -545,7 +544,7 @@ export default function TicketCheckoutScreen() {
                         : 'alert-circle-outline'
                   }
                   size={24}
-                  color={feedback.tone === 'success' ? '#15803d' : feedback.tone === 'warning' ? '#a16207' : '#b91c1c'}
+                  color={feedback.tone === 'success' ? colors.success : feedback.tone === 'warning' ? colors.warningBorder : colors.danger}
                 />
                 <View style={styles.feedbackCopy}>
                   <Text style={styles.feedbackTitle}>{feedback.title}</Text>
@@ -565,7 +564,7 @@ export default function TicketCheckoutScreen() {
 
             {isInitialLoading ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator size="large" color="#7c3aed" />
+                <ActivityIndicator size="large" color={colors.actionPrimary} />
                 <Text style={styles.loadingText}>Comprobando entradas disponibles…</Text>
               </View>
             ) : eventQuery.isError || tiersQuery.isError ? (
@@ -585,7 +584,7 @@ export default function TicketCheckoutScreen() {
               </View>
             ) : availableTiers.length === 0 ? (
               <View style={styles.stateCard}>
-                <MaterialCommunityIcons name="ticket-outline" size={34} color="#6b7280" />
+                <MaterialCommunityIcons name="ticket-outline" size={34} color={colors.textSecondary} />
                 <Text style={styles.sectionTitle}>
                   {unavailableTiers.some((tier) => getTicketTierSaleState(tier) === 'upcoming')
                     ? 'Venta próximamente'
@@ -605,7 +604,7 @@ export default function TicketCheckoutScreen() {
                     accessibilityRole="link"
                   >
                     <Text style={styles.primaryButtonText}>Ir a la venta externa</Text>
-                    <MaterialCommunityIcons name="open-in-new" size={18} color="#fff" />
+                    <MaterialCommunityIcons name="open-in-new" size={18} color={colors.actionPrimaryContrast} />
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -673,7 +672,7 @@ export default function TicketCheckoutScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Restar una entrada"
                     >
-                      <MaterialCommunityIcons name="minus" size={22} color="#374151" />
+                      <MaterialCommunityIcons name="minus" size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
                     <View style={styles.quantityValue} accessible accessibilityLabel={`${quantity} entradas`}>
                       <Text style={styles.quantityNumber}>{quantity}</Text>
@@ -686,14 +685,14 @@ export default function TicketCheckoutScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Agregar una entrada"
                     >
-                      <MaterialCommunityIcons name="plus" size={22} color="#374151" />
+                      <MaterialCommunityIcons name="plus" size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
                   </View>
                 </View>
 
                 {!hasAccount ? (
                   <View style={styles.accountCard} accessibilityRole="alert">
-                    <MaterialCommunityIcons name="account-alert-outline" size={26} color="#92400e" />
+                    <MaterialCommunityIcons name="account-alert-outline" size={26} color={colors.warningBorder} />
                     <View style={styles.accountCopy}>
                       <Text style={styles.accountTitle}>Vuelve a iniciar sesión</Text>
                       <Text style={styles.accountText}>Necesitamos vincular la compra con tu cuenta.</Text>
@@ -712,6 +711,14 @@ export default function TicketCheckoutScreen() {
                       <Text style={styles.accountButtonText}>Volver a ingresar</Text>
                     </TouchableOpacity>
                   </View>
+                ) : paidTierSelected ? (
+                  // Paid tickets finish on the TDF Records checkout page, which asks
+                  // for these details itself; asking here would make people type them twice.
+                  <View style={styles.section}>
+                    <Text style={styles.helperText}>
+                      En el siguiente paso completas tus datos y eliges cómo pagar en la página de TDF Records.
+                    </Text>
+                  </View>
                 ) : (
                   <View style={styles.section}>
                     <View style={styles.sectionHeading}>
@@ -725,6 +732,7 @@ export default function TicketCheckoutScreen() {
                     <View style={styles.fieldGroup}>
                       <Text style={styles.fieldLabel}>Nombre <Text style={styles.optionalLabel}>(opcional)</Text></Text>
                       <TextInput
+                        placeholderTextColor={colors.textSecondary}
                         value={buyerName}
                         onChangeText={setBuyerName}
                         style={styles.input}
@@ -741,6 +749,7 @@ export default function TicketCheckoutScreen() {
                     <View style={styles.fieldGroup}>
                       <Text style={styles.fieldLabel}>Correo electrónico</Text>
                       <TextInput
+                        placeholderTextColor={colors.textSecondary}
                         value={buyerEmail}
                         onChangeText={(value) => {
                           setBuyerEmail(value);
@@ -768,18 +777,19 @@ export default function TicketCheckoutScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ expanded: promoExpanded }}
                     >
-                      <MaterialCommunityIcons name="ticket-percent-outline" size={19} color="#7c3aed" />
+                      <MaterialCommunityIcons name="ticket-percent-outline" size={19} color={colors.actionPrimary} />
                       <Text style={styles.promoToggleText}>¿Tienes un código promocional?</Text>
                       <MaterialCommunityIcons
                         name={promoExpanded ? 'chevron-up' : 'chevron-down'}
                         size={20}
-                        color="#6b7280"
+                        color={colors.textSecondary}
                       />
                     </TouchableOpacity>
                     {promoExpanded ? (
                       <View style={styles.fieldGroup}>
                         <Text style={styles.fieldLabel}>Código promocional</Text>
                         <TextInput
+                          placeholderTextColor={colors.textSecondary}
                           value={promoCode}
                           onChangeText={setPromoCode}
                           style={styles.input}
@@ -837,7 +847,7 @@ export default function TicketCheckoutScreen() {
                         <MaterialCommunityIcons
                           name={termsAccepted ? 'checkbox-marked' : 'checkbox-blank-outline'}
                           size={24}
-                          color="#7c3aed"
+                          color={colors.actionPrimary}
                         />
                         <Text style={styles.consentText}>
                           Acepto los términos de las entradas (versión {ticketPolicy.termsVersion}) y la política de reembolso indicados arriba.
@@ -850,7 +860,7 @@ export default function TicketCheckoutScreen() {
                 ) : null}
 
                 <View style={styles.trustRow}>
-                  <MaterialCommunityIcons name="lock-outline" size={19} color="#15803d" />
+                  <MaterialCommunityIcons name="lock-outline" size={19} color={colors.success} />
                   <Text style={styles.trustText}>Pago en el checkout seguro de TDF Records. TDF no guarda los datos de tu tarjeta.</Text>
                 </View>
               </>
@@ -865,16 +875,16 @@ export default function TicketCheckoutScreen() {
                   accessibilityState={{ expanded: showOrders }}
                 >
                   <View style={styles.ordersToggleCopy}>
-                    <MaterialCommunityIcons name="ticket-account" size={22} color="#7c3aed" />
+                    <MaterialCommunityIcons name="ticket-account" size={22} color={colors.actionPrimary} />
                     <Text style={styles.ordersToggleText}>Mis entradas de este evento</Text>
                     {activeOrderCount > 0 ? <View style={styles.countBadge}><Text style={styles.countBadgeText}>{activeOrderCount}</Text></View> : null}
                   </View>
-                  <MaterialCommunityIcons name={showOrders ? 'chevron-up' : 'chevron-down'} size={22} color="#6b7280" />
+                  <MaterialCommunityIcons name={showOrders ? 'chevron-up' : 'chevron-down'} size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
                 {showOrders ? (
                   <View style={styles.orderList}>
                     {ordersQuery.isLoading ? (
-                      <ActivityIndicator color="#7c3aed" accessibilityLabel="Cargando mis entradas" />
+                      <ActivityIndicator color={colors.actionPrimary} accessibilityLabel="Cargando mis entradas" />
                     ) : ordersQuery.isError ? (
                       <View style={styles.messageGroup}>
                         <Text style={styles.helperText}>No pudimos cargar tus entradas.</Text>
@@ -926,7 +936,7 @@ export default function TicketCheckoutScreen() {
                 busy: purchaseMutation.isPending || Boolean(submittedOrderId),
               }}
             >
-              {purchaseMutation.isPending || submittedOrderId ? <ActivityIndicator color="#fff" size="small" /> : null}
+              {purchaseMutation.isPending || submittedOrderId ? <ActivityIndicator color={colors.actionPrimaryContrast} size="small" /> : null}
               <Text style={styles.checkoutButtonText}>
                 {submittedOrderId
                   ? 'Confirmando pago…'
@@ -943,7 +953,7 @@ export default function TicketCheckoutScreen() {
                     : `Pagar ${formatTicketMoney(totalCents, selectedTier.currency)}`}
               </Text>
               {!purchaseMutation.isPending && !submittedOrderId ? (
-                <MaterialCommunityIcons name="arrow-right" size={20} color="#fff" />
+                <MaterialCommunityIcons name="arrow-right" size={20} color={colors.actionPrimaryContrast} />
               ) : null}
             </TouchableOpacity>
           </View>
@@ -954,30 +964,32 @@ export default function TicketCheckoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8f7f5' },
+type AppColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
   header: {
     minHeight: 58,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderBottomColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#111827', fontSize: 17, fontWeight: '800' },
+  headerTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '800' },
   scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   contentColumn: { width: '100%', maxWidth: 620, alignSelf: 'center', gap: 16 },
-  eventSummary: { backgroundColor: '#fff', borderRadius: 16, padding: 16, gap: 9 },
-  eventTitle: { color: '#111827', fontSize: 22, lineHeight: 28, fontWeight: '900' },
+  eventSummary: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 9 },
+  eventTitle: { color: colors.textPrimary, fontSize: 22, lineHeight: 28, fontWeight: '900' },
   eventMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eventMeta: { flex: 1, color: '#4b5563', fontSize: 13, lineHeight: 19 },
+  eventMeta: { flex: 1, color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   loadingBox: { minHeight: 190, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { color: '#6b7280', fontSize: 13 },
+  loadingText: { color: colors.textSecondary, fontSize: 13 },
   feedback: {
     borderRadius: 14,
     borderWidth: 1,
@@ -986,18 +998,18 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
-  feedbackSuccess: { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' },
-  feedbackWarning: { backgroundColor: '#fffbeb', borderColor: '#fde68a' },
-  feedbackError: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  feedbackSuccess: { backgroundColor: colors.surfaceMuted, borderColor: colors.success },
+  feedbackWarning: { backgroundColor: colors.warningSurface, borderColor: colors.warningBorder },
+  feedbackError: { backgroundColor: colors.dangerSurface, borderColor: colors.dangerBorder },
   feedbackCopy: { flex: 1, gap: 4 },
-  feedbackTitle: { color: '#111827', fontSize: 15, fontWeight: '900' },
-  feedbackText: { color: '#4b5563', fontSize: 13, lineHeight: 19 },
-  feedbackLink: { color: '#6d28d9', fontSize: 13, fontWeight: '900', marginTop: 5 },
+  feedbackTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '900' },
+  feedbackText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  feedbackLink: { color: colors.actionPrimary, fontSize: 13, fontWeight: '900', marginTop: 5 },
   stateCard: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
     padding: 18,
     alignItems: 'flex-start',
     gap: 10,
@@ -1008,8 +1020,8 @@ const styles = StyleSheet.create({
   section: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
     padding: 16,
     gap: 14,
   },
@@ -1019,105 +1031,105 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#ede9fe',
+    backgroundColor: colors.selected,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBadgeText: { color: '#6d28d9', fontSize: 13, fontWeight: '900' },
-  sectionTitle: { color: '#111827', fontSize: 17, fontWeight: '900' },
-  helperText: { color: '#6b7280', fontSize: 12, lineHeight: 18 },
+  stepBadgeText: { color: colors.actionPrimary, fontSize: 13, fontWeight: '900' },
+  sectionTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '900' },
+  helperText: { color: colors.textSecondary, fontSize: 12, lineHeight: 18 },
   termsSection: { gap: 8 },
-  termsText: { color: '#374151', fontSize: 14, lineHeight: 20 },
+  termsText: { color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 48, paddingVertical: 6 },
-  consentText: { flex: 1, color: '#111827', fontSize: 14, lineHeight: 20 },
-  errorTitle: { color: '#991b1b', fontSize: 17, fontWeight: '900' },
+  consentText: { flex: 1, color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
+  errorTitle: { color: colors.danger, fontSize: 17, fontWeight: '900' },
   tierList: { gap: 10 },
   tierCard: {
     minHeight: 86,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: colors.borderSubtle,
     padding: 13,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 11,
   },
-  tierCardSelected: { borderColor: '#7c3aed', borderWidth: 2, backgroundColor: '#faf5ff' },
-  tierCardUnavailable: { opacity: 0.55, backgroundColor: '#f9fafb' },
+  tierCardSelected: { borderColor: colors.actionPrimary, borderWidth: 2, backgroundColor: colors.selected },
+  tierCardUnavailable: { opacity: 0.55, backgroundColor: colors.surfaceMuted },
   tierRadio: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#7c3aed',
+    borderColor: colors.actionPrimary,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
-  tierRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#7c3aed' },
+  tierRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.actionPrimary },
   tierCopy: { flex: 1, gap: 4 },
-  tierName: { color: '#111827', fontSize: 15, fontWeight: '900' },
-  tierDescription: { color: '#4b5563', fontSize: 12, lineHeight: 17 },
-  tierAvailability: { color: '#6d28d9', fontSize: 11, fontWeight: '800' },
-  tierPrice: { color: '#2e1065', fontSize: 15, fontWeight: '900' },
+  tierName: { color: colors.textPrimary, fontSize: 15, fontWeight: '900' },
+  tierDescription: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
+  tierAvailability: { color: colors.actionPrimary, fontSize: 11, fontWeight: '800' },
+  tierPrice: { color: colors.textPrimary, fontSize: 15, fontWeight: '900' },
   quantityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
   quantityButton: {
     width: 50,
     height: 50,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#d1d5db',
-    backgroundColor: '#f9fafb',
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quantityValue: { minWidth: 86, alignItems: 'center', gap: 1 },
-  quantityNumber: { color: '#111827', fontSize: 28, fontWeight: '900' },
-  quantityLabel: { color: '#6b7280', fontSize: 11, fontWeight: '700' },
+  quantityNumber: { color: colors.textPrimary, fontSize: 28, fontWeight: '900' },
+  quantityLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700' },
   fieldGroup: { gap: 7 },
-  fieldLabel: { color: '#374151', fontSize: 13, fontWeight: '800' },
-  optionalLabel: { color: '#9ca3af', fontWeight: '600' },
+  fieldLabel: { color: colors.textPrimary, fontSize: 13, fontWeight: '800' },
+  optionalLabel: { color: colors.textSecondary, fontWeight: '600' },
   input: {
     minHeight: 50,
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: colors.borderSubtle,
     borderRadius: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     paddingHorizontal: 13,
-    color: '#111827',
+    color: colors.textPrimary,
     fontSize: 15,
   },
-  inputError: { borderColor: '#dc2626', backgroundColor: '#fff7f7' },
-  fieldError: { color: '#b91c1c', fontSize: 12, lineHeight: 17 },
+  inputError: { borderColor: colors.dangerBorder, backgroundColor: colors.dangerSurface },
+  fieldError: { color: colors.danger, fontSize: 12, lineHeight: 17 },
   promoToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  promoToggleText: { flex: 1, color: '#6d28d9', fontSize: 13, fontWeight: '800' },
+  promoToggleText: { flex: 1, color: colors.actionPrimary, fontSize: 13, fontWeight: '800' },
   trustRow: {
     borderRadius: 13,
     padding: 13,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: colors.surfaceMuted,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
   },
-  trustText: { flex: 1, color: '#166534', fontSize: 12, lineHeight: 18 },
+  trustText: { flex: 1, color: colors.success, fontSize: 12, lineHeight: 18 },
   accountCard: {
     borderRadius: 14,
     padding: 14,
-    backgroundColor: '#fffbeb',
+    backgroundColor: colors.warningSurface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   accountCopy: { flex: 1, gap: 3 },
-  accountTitle: { color: '#92400e', fontWeight: '900' },
-  accountText: { color: '#78350f', fontSize: 12, lineHeight: 17 },
+  accountTitle: { color: colors.textPrimary, fontWeight: '900' },
+  accountText: { color: colors.textPrimary, fontSize: 12, lineHeight: 17 },
   accountButton: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 10 },
-  accountButtonText: { color: '#92400e', fontSize: 12, fontWeight: '900' },
+  accountButtonText: { color: colors.textPrimary, fontSize: 12, fontWeight: '900' },
   ordersSection: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   ordersToggle: {
@@ -1128,15 +1140,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   ordersToggleCopy: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ordersToggleText: { color: '#111827', fontSize: 14, fontWeight: '900' },
-  countBadge: { borderRadius: 999, minWidth: 22, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: '#ede9fe' },
-  countBadgeText: { color: '#6d28d9', fontSize: 11, textAlign: 'center', fontWeight: '900' },
-  orderList: { borderTopWidth: 1, borderTopColor: '#e5e7eb', padding: 12, gap: 12 },
+  ordersToggleText: { color: colors.textPrimary, fontSize: 14, fontWeight: '900' },
+  countBadge: { borderRadius: 999, minWidth: 22, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: colors.selected },
+  countBadgeText: { color: colors.actionPrimary, fontSize: 11, textAlign: 'center', fontWeight: '900' },
+  orderList: { borderTopWidth: 1, borderTopColor: colors.borderSubtle, padding: 12, gap: 12 },
   messageGroup: { gap: 8 },
   checkoutBar: {
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    backgroundColor: '#fff',
+    borderTopColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     paddingTop: 11,
     paddingBottom: 10,
@@ -1145,40 +1157,40 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   checkoutTotal: { minWidth: 92, gap: 1 },
-  checkoutTotalLabel: { color: '#6b7280', fontSize: 11, fontWeight: '700' },
-  checkoutTotalValue: { color: '#111827', fontSize: 19, fontWeight: '900' },
+  checkoutTotalLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700' },
+  checkoutTotalValue: { color: colors.textPrimary, fontSize: 19, fontWeight: '900' },
   checkoutButton: {
     flex: 1,
     minHeight: 52,
     borderRadius: 15,
-    backgroundColor: '#7c3aed',
+    backgroundColor: colors.actionPrimary,
     paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  checkoutButtonText: { color: '#fff', fontSize: 15, fontWeight: '900' },
+  checkoutButtonText: { color: colors.actionPrimaryContrast, fontSize: 15, fontWeight: '900' },
   primaryButton: {
     minHeight: 50,
     borderRadius: 13,
-    backgroundColor: '#7c3aed',
+    backgroundColor: colors.actionPrimary,
     paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  primaryButtonText: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  primaryButtonText: { color: colors.actionPrimaryContrast, fontSize: 14, fontWeight: '900' },
   secondaryButton: {
     minHeight: 44,
     borderWidth: 1,
-    borderColor: '#c4b5fd',
+    borderColor: colors.actionPrimary,
     borderRadius: 12,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryButtonText: { color: '#6d28d9', fontWeight: '900' },
+  secondaryButtonText: { color: colors.actionPrimary, fontWeight: '900' },
   buttonDisabled: { opacity: 0.48 },
 });

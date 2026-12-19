@@ -226,8 +226,8 @@ describe('EventDetail persistence and live broadcast lifecycle', () => {
         JSON.stringify([{ eventId: '42', desiredSaved: true }]),
       );
       expect(alertSpy).toHaveBeenCalledWith(
-        'Error',
-        'No pudimos actualizar tus eventos guardados.',
+        'No pudimos actualizar tus eventos guardados',
+        'Inténtalo de nuevo.',
       );
     });
     expect(alertSpy).not.toHaveBeenCalledWith('Listo', expect.any(String));
@@ -239,7 +239,8 @@ describe('EventDetail persistence and live broadcast lifecycle', () => {
       new Error('Broadcasting unavailable'),
     );
     const rendered = render(<EventDetailScreen />);
-    fireEvent.press(screen.getByText('En Vivo (0)'));
+    fireEvent.press(screen.getByText('En Vivo'));
+    fireEvent.press(screen.getByText('Transmitir desde este evento'));
     fireEvent.press(screen.getByText('Iniciar en vivo'));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Error', 'Broadcasting unavailable'));
     expect(mockStartPublisher).not.toHaveBeenCalled();
@@ -251,7 +252,8 @@ describe('EventDetail persistence and live broadcast lifecycle', () => {
   it('ends the tracked backend broadcast when the broadcasting screen unmounts', async () => {
     const rendered = render(<EventDetailScreen />);
 
-    fireEvent.press(screen.getByText('En Vivo (0)'));
+    fireEvent.press(screen.getByText('En Vivo'));
+    fireEvent.press(screen.getByText('Transmitir desde este evento'));
     fireEvent.press(screen.getByText('Iniciar en vivo'));
 
     await waitFor(() => {

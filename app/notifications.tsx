@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Linking, ScrollView, Text, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAnalyticsClient } from '../src/analytics/posthog';
@@ -48,7 +49,7 @@ export default function NotificationScreen() {
   }, [notification, markRead, partyId, id]);
   const targetId = notification && positiveNotificationId(notification.nTargetId);
   const path = notification && notificationTargetPath(notification);
-  return <ScrollView contentContainerStyle={{ padding: 24, gap: 16, backgroundColor: colors.canvas, flexGrow: 1 }}>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><ScrollView contentContainerStyle={{ padding: 24, gap: 16, backgroundColor: colors.canvas, flexGrow: 1 }}>
     <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontSize: 22 }}>{notification?.nTitle ?? (english ? 'Notification' : 'Notificación')}</Text>
     {query.isPending && id && <ActivityIndicator />}
     {read.isError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{english ? 'Could not mark as read. Reopen to retry.' : 'No se pudo marcar como leída. Vuelve a abrirla para reintentar.'}</Text>}
@@ -61,5 +62,5 @@ export default function NotificationScreen() {
     {path && <TouchableOpacity accessibilityRole="link" style={{ minHeight: 44, padding: 12 }} onPress={() => { getAnalyticsClient().capture('notification_opened', { platform: 'mobile', notification_type: notification?.nType }); if (path.startsWith('/conversacion/')) router.push(path as never); else void Linking.openURL(`https://www.tdfrecords.net${path}`); }}><Text style={{ color: colors.actionPrimary }}>{path.startsWith('/conversacion/') ? (english ? 'Open discussion' : 'Abrir conversación') : (english ? 'Open on TDF web' : 'Abrir en TDF web')}</Text></TouchableOpacity>}
     <Link href="/" style={{ color: colors.actionPrimary, minHeight: 44 }}>{english ? 'Home' : 'Inicio'}</Link>
     <Link href="/access-requests" style={{ color: colors.actionPrimary, minHeight: 44 }}>{english ? 'My access requests' : 'Mis solicitudes de acceso'}</Link>
-  </ScrollView>;
+  </ScrollView></SafeAreaView>;
 }

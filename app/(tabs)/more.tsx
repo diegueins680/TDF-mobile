@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -207,7 +208,7 @@ export default function FeatureExplorerScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.canvas }]}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
           {locale.startsWith('en') ? 'Explore' : 'Explorar'}
@@ -315,7 +316,7 @@ export default function FeatureExplorerScreen() {
           </Text>
         )}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

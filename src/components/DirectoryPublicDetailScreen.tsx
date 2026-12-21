@@ -10,19 +10,20 @@ import { Directory, type DirectoryEntityType } from '../api/directory';
 import { useAnalytics } from '../analytics/AnalyticsProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { formatEventMoment } from '../lib/time';
+import { directoryKindLabel } from '../lib/directoryLabels';
+import { useOptionalUserSettings } from '../providers/UserSettingsProvider';
 import { DirectoryPreviewImage } from './DirectoryPreviewImage';
 
 type DetailValue = Record<string, unknown>;
 
 const textValue = (value: unknown): string | undefined => typeof value === 'string' ? value : undefined;
 // Event times arrive as ISO text; show them the way a person reads a date.
-const dateValue = (value: unknown): string | undefined => {
+// They render in the event's own zone (then the user's, then the phone's).
+const dateValue = (value: unknown, eventTimeZone?: string, userTimeZone?: string): string | undefined => {
   const text = textValue(value);
   if (!text) return undefined;
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime())
-    ? text
-    : parsed.toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return formatEventMoment(text, { locale: 'es', eventTimeZone, userTimeZone, style: 'longDateTime', fallback: text });
 };
 const arrayValue = (value: unknown): DetailValue[] => Array.isArray(value) ? value.filter((item): item is DetailValue => Boolean(item) && typeof item === 'object') : [];
 
@@ -39,6 +40,7 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const analytics = useAnalytics();
   const { token } = useAuth();
   const { colors } = useAppTheme();
+  const userTimeZone = useOptionalUserSettings()?.timezone;
   const [message, setMessage] = useState('Hola, vi tu perfil en el directorio de TDF y quisiera conversar.');
   const [actionMode, setActionMode] = useState<'contact' | 'invite'>('contact');
   const [selectedProfileId, setSelectedProfileId] = useState('');
@@ -49,6 +51,12 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const detail = useQuery({
     queryKey: ['directory-detail', kind, identifier],
     queryFn: () => loadDetail(kind, identifier),
+  });
+  const agenda = useQuery({
+    queryKey: ['directory', 'venue-upcoming-events', identifier],
+    queryFn: ({ signal }) => Directory.venueUpcomingEvents(identifier, signal),
+    enabled: kind === 'venue' && detail.isSuccess && Boolean(identifier),
+    refetchInterval: 60_000,
   });
   const profiles = useQuery({
     queryKey: ['directory-managed-profiles'],
@@ -92,17 +100,18 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
     if (selectedClassifiedId && !eligibleClassifieds.some((classified) => classified.id === selectedClassifiedId)) setSelectedClassifiedId('');
   }, [eligibleClassifieds, selectedClassifiedId]);
 
+  const eventTimeZone = textValue(data.timezone);
   const facts = useMemo(() => {
     const values: Array<[string, string | undefined]> = [
       ['Ciudad', textValue(location?.city) ?? textValue(locations[0]?.city)],
       ['Experiencia', textValue(data.experience)],
       ['Créditos', textValue(data.creditsSummary)],
-      ['Inicio', dateValue(data.startTime) ?? dateValue(data.startsAt)],
-      ['Fin', dateValue(data.endTime) ?? dateValue(data.endsAt)],
+      ['Inicio', dateValue(data.startTime, eventTimeZone, userTimeZone) ?? dateValue(data.startsAt, eventTimeZone, userTimeZone)],
+      ['Fin', dateValue(data.endTime, eventTimeZone, userTimeZone) ?? dateValue(data.endsAt, eventTimeZone, userTimeZone)],
       ['Vence', textValue(data.expiresAt)],
     ];
     return values.filter((entry): entry is [string, string] => Boolean(entry[1]));
-  }, [data, location?.city, locations]);
+  }, [data, eventTimeZone, location?.city, locations, userTimeZone]);
 
   const contact = useMutation({
     mutationFn: async () => {
@@ -181,8 +190,10 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={{ color: colors.actionPrimary }}>← Volver a buscar</Text></Pressable>
-        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{kind.toUpperCase()}</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8} style={styles.backLink}>
+          <Text style={[styles.backLinkText, { color: colors.actionPrimary }]}>← Volver a buscar</Text>
+        </Pressable>
+        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(kind).toUpperCase()}</Text>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         {previewImageUrl ? <DirectoryPreviewImage kind={kind} imageUrl={previewImageUrl} label={title} /> : null}
         {/* The directory summary has no tickets or attendance; the full event does. */}
@@ -213,6 +224,26 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
         {arrayValue(data.professions).length ? (
           <View style={styles.chips}>{arrayValue(data.professions).map((profession) => <Text key={textValue(profession.id)} style={[styles.chip, { backgroundColor: colors.selected, color: colors.textPrimary }]}>{textValue(profession.name)}</Text>)}</View>
         ) : null}
+        {kind === 'venue' && (
+          <View style={[styles.panel, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Próximos eventos</Text>
+            {agenda.isPending && <ActivityIndicator accessibilityLabel="Cargando eventos" color={colors.actionPrimary} />}
+            {agenda.isError && <>
+              <Text style={{ color: colors.textSecondary }}>No pudimos actualizar la agenda.</Text>
+              <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void agenda.refetch()}>
+                <Text style={{ color: colors.actionPrimary }}>Reintentar</Text>
+              </Pressable>
+            </>}
+            {agenda.isSuccess && agenda.data.length === 0 && <Text style={{ color: colors.textSecondary }}>Por ahora no hay eventos públicos programados.</Text>}
+            {agenda.isSuccess && agenda.data.map((event) => (
+              <Pressable key={event.id} accessibilityRole="link" style={[styles.reviewCard, { borderColor: colors.border }]}
+                onPress={() => router.push(`/directory/event/${encodeURIComponent(event.id)}`)}>
+                <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>{event.title}</Text>
+                <Text style={{ color: colors.textSecondary }}>{formatEventMoment(event.startTime, { locale: 'es', eventTimeZone: event.timezone, userTimeZone })}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {kind !== 'venue' && <InteractionBar kind={kind === 'profile' ? 'directory_profile' : kind} entityKey={id} />}
         {kind === 'profile' ? (
           <ProfileReviewsPanel
@@ -348,6 +379,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   content: { padding: 20, paddingBottom: 48, gap: 16 },
+  backLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 },
+  backLinkText: { fontSize: 15, fontWeight: '600' },
   kind: { fontSize: 12, letterSpacing: 1.5, fontWeight: '900' },
   title: { fontSize: 31, lineHeight: 37, fontWeight: '900' },
   description: { fontSize: 16, lineHeight: 24 },

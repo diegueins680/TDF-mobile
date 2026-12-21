@@ -8,9 +8,12 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/ThemeProvider';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { t } from '../i18n';
+import { useOptionalUserSettings } from './UserSettingsProvider';
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
@@ -92,6 +95,10 @@ export function NetworkBanner() {
   const { colors } = useAppTheme();
   const reduceMotion = useReduceMotion();
   const [opacity] = useState(() => new Animated.Value(0));
+  // Headers are hidden app-wide, so the banner must clear the status bar or notch itself.
+  const insets = useSafeAreaInsets();
+  const locale = useOptionalUserSettings()?.locale ?? 'es';
+  const label = t('common.offline', undefined, locale.toLowerCase().startsWith('en') ? 'en' : 'es');
 
   useEffect(() => {
     Animated.timing(opacity, {
@@ -105,12 +112,17 @@ export function NetworkBanner() {
     <Animated.View
       style={[
         styles.banner,
-        { backgroundColor: colors.dangerAction, opacity },
+        { backgroundColor: colors.dangerAction, opacity, paddingTop: insets.top + 6 },
       ]}
       pointerEvents="none"
+      testID="network-banner"
+      accessibilityRole="alert"
+      accessibilityLiveRegion={isConnected ? 'none' : 'assertive'}
+      accessibilityElementsHidden={isConnected}
+      importantForAccessibility={isConnected ? 'no-hide-descendants' : 'yes'}
     >
       <Text style={[styles.bannerText, { color: colors.dangerActionContrast }]}>
-        Sin conexión
+        {label}
       </Text>
     </Animated.View>
   );

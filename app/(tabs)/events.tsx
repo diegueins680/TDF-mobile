@@ -39,12 +39,16 @@ import {
   type TaxonomyRouteParams,
 } from '../../src/features/taxonomyFilters/taxonomyFilterModel';
 import { useSurfaceTaxonomyFilters, useTaxonomyFilterOptions } from '../../src/features/taxonomyFilters/useTaxonomyFilters';
+import { resolveEventTimeZone } from '../../src/lib/time';
+import { describeApiError } from '../../src/api/client';
 
 type ViewMode = 'calendar' | 'list';
 type EventScope = 'all' | 'saved';
 type DiscoveryScope = 'subscribed' | 'all';
 
-const toLocalDateKey = (value: string | Date, timeZone: string): string => {
+const toLocalDateKey = (value: string | Date, userTimeZone: string, eventTimeZone?: string | null): string => {
+  // Event zone first, then the user's, then the phone's; an invalid stored zone never throws.
+  const timeZone = resolveEventTimeZone(eventTimeZone, userTimeZone);
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     return typeof value === 'string' ? value.split('T')[0] ?? '' : '';
@@ -202,7 +206,7 @@ export default function EventsScreen() {
     onError: (error) => {
       Alert.alert(
         'No pudimos guardar tus ciudades',
-        error instanceof Error ? error.message : 'Inténtalo nuevamente.',
+        describeApiError(error, 'Inténtalo de nuevo.'),
       );
     },
   });
@@ -286,7 +290,7 @@ export default function EventsScreen() {
     
     const grouped: Record<string, SocialEvent[]> = {};
     effectiveEvents.forEach(event => {
-      const date = toLocalDateKey(event.startTime, timezone);
+      const date = toLocalDateKey(event.startTime, timezone, event.timezone);
       if (!date) return;
       if (!grouped[date]) grouped[date] = [];
       grouped[date].push(event);

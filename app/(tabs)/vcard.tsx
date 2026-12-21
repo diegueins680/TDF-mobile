@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, Text, TextInput, Button, StyleSheet, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -176,6 +177,7 @@ export default function VCardScreen() {
   }, [isScanning]);
 
   return (
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.wrap}>
       <Text style={styles.title}>Intercambio de vCard</Text>
       <Text style={styles.subtitle}>
@@ -260,10 +262,12 @@ export default function VCardScreen() {
         )}
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1 },
   wrap: { padding: 16, gap: 12 },
   title: { fontSize: 22, fontWeight: '700' },
   subtitle: { color: '#555', marginBottom: 8 },

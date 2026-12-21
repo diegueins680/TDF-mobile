@@ -4,9 +4,10 @@ import { CommunityReferralPanel } from '../src/components/CommunityReferralPanel
 import { FeedbackEntry } from '../src/feedback/FeedbackEntry';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, SafeAreaView, TouchableOpacity, ActivityIndicator, FlatList, TextInput, Alert, Image, Share, Linking
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList, TextInput, Alert, Image, Share, Linking
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -22,6 +23,7 @@ import {
   unsaveEvent,
 } from '../src/lib/savedEvents';
 import { formatTicketMoney } from '../src/lib/tickets';
+import { deviceTimeZone, formatEventMoment, isValidTimeZone } from '../src/lib/time';
 import { useAppTheme } from '../src/theme/ThemeProvider';
 import { useAuth } from '../src/providers/AuthProvider';
 import { canonicalEventUrl, eventShareMessage } from '../src/lib/eventSharing';
@@ -29,6 +31,14 @@ import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { usePartyOwnership } from '../src/hooks/usePartyOwnership';
 import { useToast } from '../src/hooks/useToast';
 import { Toast } from '../src/components/Toast';
+import {
+  AccountDeletionRequestError,
+  isInAppAccountDeletionEnabled,
+  requestAccountDeletion,
+} from '../src/api/accountDeletion';
+
+const ACCOUNT_DELETION_URL = 'https://www.tdfrecords.net/cuenta/eliminar';
+const TIMEZONE_ERROR = 'No reconocemos esa zona horaria. Ejemplo: America/Guayaquil';
 
 export default function UserProfileScreen() {
   const router = useRouter();
@@ -58,11 +68,14 @@ export default function UserProfileScreen() {
   const [activeTab, setActiveTab] = useState<'artist' | 'events' | 'saved' | 'activity'>('artist');
   const displayName = session?.displayName ?? null;
   const [draftTimezone, setDraftTimezone] = useState(timezone);
+  const [timezoneError, setTimezoneError] = useState<string | null>(null);
+  const [deletionState, setDeletionState] = useState<'idle' | 'sending' | 'received'>('idle');
   const [draftCountryId, setDraftCountryId] = useState(countryId ?? '');
   const [countrySearch, setCountrySearch] = useState(countryCode ?? '');
 
   useEffect(() => {
     setDraftTimezone(timezone);
+    setTimezoneError(null);
     const selectedCountry = countries.find((country) => country.id === countryId)
       ?? countries.find((country) => country.code === countryCode);
     setDraftCountryId(selectedCountry?.id ?? '');
@@ -162,7 +175,7 @@ export default function UserProfileScreen() {
     },
     onError: (_error, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert('Error', 'No pudimos remover el evento guardado.');
+      Alert.alert('No pudimos quitar el evento guardado', 'Inténtalo de nuevo.');
     }
   });
 
@@ -170,10 +183,32 @@ export default function UserProfileScreen() {
     mutationFn: (eventId: ID) => Events.deleteRSVP(eventId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed', partyId] });
-      showToast(locale.startsWith('en') ? 'Your RSVP was removed.' : 'Eliminamos tu RSVP.');
+      showToast(locale.startsWith('en') ? 'Your RSVP was removed.' : 'Quitamos tu asistencia.');
     },
-    onError: () => Alert.alert('Error', locale.startsWith('en') ? 'Could not remove your RSVP.' : 'No pudimos eliminar tu RSVP.'),
+    onError: () => Alert.alert(
+      locale.startsWith('en') ? 'Could not remove your RSVP' : 'No pudimos quitar tu asistencia',
+      locale.startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.',
+    ),
   });
+
+  // Removing attendance is not undoable from here, so it asks first.
+  const confirmDeleteRsvp = useCallback((item: EventRSVPFeedItem) => {
+    const english = locale.startsWith('en');
+    Alert.alert(
+      english ? 'Remove your RSVP?' : '¿Quitar tu asistencia?',
+      english
+        ? `You will no longer appear as attending ${item.title}.`
+        : `Ya no aparecerás como asistente de ${item.title}.`,
+      [
+        { text: english ? 'Cancel' : 'Cancelar', style: 'cancel' },
+        {
+          text: english ? 'Remove' : 'Quitar',
+          style: 'destructive',
+          onPress: () => deleteRsvpMutation.mutate(item.eventId),
+        },
+      ],
+    );
+  }, [deleteRsvpMutation, locale]);
 
   const shareRsvpEvent = useCallback(async (item: EventRSVPFeedItem, copyOnly = false) => {
     const url = canonicalEventUrl(String(item.eventId), {
@@ -220,11 +255,11 @@ export default function UserProfileScreen() {
       qc.invalidateQueries({ queryKey: ['saved-event-ids', ownerPartyId] });
       qc.invalidateQueries({ queryKey: ['saved-events', ownerPartyId] });
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert(
-        'Importación lista',
+      showToast(
         result.pendingCount > 0
           ? `Vinculamos ${result.importedCount} eventos a esta cuenta; ${result.pendingCount} se sincronizarán cuando vuelva la conexión.`
           : `Vinculamos ${result.acknowledgedCount} eventos guardados a esta cuenta.`,
+        5000,
       );
     },
     onError: (_error, { ownerPartyId }) => {
@@ -283,12 +318,68 @@ export default function UserProfileScreen() {
       Alert.alert('Selecciona un país', 'Elige una coincidencia del catálogo o borra la búsqueda para continuar sin país.');
       return;
     }
-    setRegionalPreferences({ timezone: draftTimezone, countryId: draftCountryId || null });
+    // An unknown zone would later break every date on screen, so it is never saved.
+    const nextTimezone = draftTimezone.trim();
+    if (!isValidTimeZone(nextTimezone)) {
+      setTimezoneError(TIMEZONE_ERROR);
+      return;
+    }
+    setTimezoneError(null);
+    setRegionalPreferences({ timezone: nextTimezone, countryId: draftCountryId || null });
     showToast('Actualizamos tus preferencias regionales.');
   }, [countrySearch, draftCountryId, draftTimezone, setRegionalPreferences, showToast]);
 
+  const openAccountDeletionPage = useCallback(() => {
+    void Linking.openURL(ACCOUNT_DELETION_URL).catch(() => {
+      Alert.alert('No pudimos abrir la página', 'Comprueba tu conexión e inténtalo otra vez.');
+    });
+  }, []);
+
+  const submitAccountDeletion = useCallback(async () => {
+    setDeletionState('sending');
+    try {
+      await requestAccountDeletion({ partyId, locale });
+      setDeletionState('received');
+      Alert.alert(
+        'Solicitud recibida',
+        'El equipo verificará que la cuenta es tuya, tramitará la eliminación y te confirmará el resultado por el contacto de tu cuenta. Tu cuenta aún no está eliminada y no necesitas enviar la solicitud otra vez.',
+      );
+    } catch (error) {
+      setDeletionState('idle');
+      const reason = error instanceof AccountDeletionRequestError ? error.reason : 'failed';
+      if (reason === 'session') {
+        Alert.alert('Vuelve a iniciar sesión', 'No pudimos confirmar tu sesión. No se envió ninguna solicitud.');
+        return;
+      }
+      Alert.alert(
+        'No pudimos enviar la solicitud',
+        'No hemos confirmado ninguna eliminación. Inténtalo de nuevo o usa la página de eliminación de cuenta.',
+        [
+          { text: 'Cerrar', style: 'cancel' },
+          { text: 'Abrir la página', onPress: openAccountDeletionPage },
+        ],
+      );
+    }
+  }, [locale, openAccountDeletionPage, partyId]);
+
+  const handleDeleteAccount = useCallback(() => {
+    if (!isInAppAccountDeletionEnabled() || !partyId) {
+      openAccountDeletionPage();
+      return;
+    }
+    Alert.alert(
+      '¿Eliminar tu cuenta?',
+      'Solicitarás eliminar tu cuenta completa y tus datos personales, incluido el contenido que publicaste. El equipo la tramita manualmente en un plazo de hasta 30 días y conserva solo los registros que la ley exige. Una vez tramitada, no se puede deshacer.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Solicitar eliminación', style: 'destructive', onPress: () => void submitAccountDeletion() },
+      ],
+    );
+  }, [openAccountDeletionPage, partyId, submitAccountDeletion]);
+
+  const inAppDeletion = isInAppAccountDeletionEnabled() && Boolean(partyId);
   const headerName = displayName || 'Tu perfil';
-  const headerSubtitle = partyId ? 'Sesión conectada' : 'Inicia sesión para usar RSVP e invitaciones';
+  const headerSubtitle = partyId ? 'Sesión conectada' : 'Inicia sesión para confirmar asistencia y enviar invitaciones';
 
   if (loading) {
     return (
@@ -313,8 +404,7 @@ export default function UserProfileScreen() {
           )}
         </View>
         <Text style={styles.eventDateTime}>
-          {new Date(item.startTime).toLocaleDateString(locale, { timeZone: timezone })}{' '}
-          {new Date(item.startTime).toLocaleTimeString(locale, { timeZone: timezone, hour: '2-digit', minute: '2-digit' })}
+          {formatEventMoment(item.startTime, { locale, eventTimeZone: item.timezone, userTimeZone: timezone })}
         </Text>
         {item.venue && (
           <Text style={styles.eventVenue}>{item.venue.name}</Text>
@@ -355,11 +445,11 @@ export default function UserProfileScreen() {
         </View>
 
         <View style={styles.identityCard}>
-          <Text style={styles.sectionTitle}>Identidad social</Text>
+          <Text style={styles.sectionTitle}>Tu cuenta</Text>
           <Text style={styles.helperText}>
             {partyId
-              ? 'Tu identidad se obtiene de la sesión autenticada y se usará en RSVP, invitaciones y vCard.'
-              : 'Inicia sesión para usar RSVP, invitaciones y vCard.'}
+              ? 'Usamos tu cuenta para confirmar tu asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'
+              : 'Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'}
           </Text>
         </View>
 
@@ -401,7 +491,26 @@ export default function UserProfileScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <TextInput placeholder="Zona horaria IANA, por ejemplo Europe/Berlin" value={draftTimezone} onChangeText={setDraftTimezone} autoCapitalize="none" style={styles.input} />
+          <Text style={styles.helperText}>Zona horaria</Text>
+          <TextInput
+            placeholder="America/Guayaquil"
+            value={draftTimezone}
+            onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
+            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Zona horaria"
+            accessibilityHint="Por ejemplo America/Guayaquil"
+            style={[styles.input, timezoneError ? styles.inputError : null]}
+          />
+          {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
+          <TouchableOpacity
+            style={styles.optionButton}
+            onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
+          </TouchableOpacity>
           <TextInput
             placeholder="Buscar país (opcional)"
             value={countrySearch}
@@ -480,7 +589,7 @@ export default function UserProfileScreen() {
             </View>
             <View style={styles.myTicketsCopy}>
               <Text style={styles.catalogsTitle}>Catálogos</Text>
-              <Text style={styles.myTicketsText}>Consulta y administra datos canónicos según tus permisos</Text>
+              <Text style={styles.myTicketsText}>Consulta y administra los catálogos según tus permisos</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={24} color="#6b7280" />
           </TouchableOpacity>
@@ -526,11 +635,11 @@ export default function UserProfileScreen() {
         {activeTab === 'activity' && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
-              {locale.startsWith('en') ? 'RSVP activity' : 'Actividad de RSVP'}
+              {locale.startsWith('en') ? 'RSVP activity' : 'Tu asistencia a eventos'}
             </Text>
             {!token ? (
               <Text style={styles.noDataText}>
-                {locale.startsWith('en') ? 'Sign in to see your RSVP activity.' : 'Inicia sesión para ver tu actividad de RSVP.'}
+                {locale.startsWith('en') ? 'Sign in to see your RSVP activity.' : 'Inicia sesión para ver tu asistencia a eventos.'}
               </Text>
             ) : activityQuery.isLoading ? (
               <ActivityIndicator color={colors.actionPrimary} />
@@ -545,7 +654,7 @@ export default function UserProfileScreen() {
               </View>
             ) : rsvpFeedItems.length === 0 ? (
               <Text style={styles.noDataText}>
-                {locale.startsWith('en') ? 'Your visible event RSVPs will appear here.' : 'Tus RSVPs visibles de eventos aparecerán aquí.'}
+                {locale.startsWith('en') ? 'Your visible event RSVPs will appear here.' : 'Aquí aparecerán los eventos a los que confirmaste asistencia o interés.'}
               </Text>
             ) : (
               <>
@@ -564,7 +673,7 @@ export default function UserProfileScreen() {
                       </Text>
                       <Text style={styles.eventTitle}>{item.title}</Text>
                       <Text style={styles.eventDateTime}>
-                        {new Date(item.startTime).toLocaleString(locale, { timeZone: item.timezone ?? timezone })}
+                        {formatEventMoment(item.startTime, { locale, eventTimeZone: item.timezone, userTimeZone: timezone })}
                       </Text>
                       {item.venueName || item.city ? <Text style={styles.eventVenue}>{item.venueName ?? item.city}</Text> : null}
                       {item.workflowStateCode === 'cancelled' ? (
@@ -591,9 +700,10 @@ export default function UserProfileScreen() {
                           <TouchableOpacity
                             style={styles.activityAction}
                             disabled={deleteRsvpMutation.isPending}
-                            onPress={() => deleteRsvpMutation.mutate(item.eventId)}
+                            onPress={() => confirmDeleteRsvp(item)}
+                            accessibilityRole="button"
                           >
-                            <Text style={styles.deleteActionText}>{locale.startsWith('en') ? 'Remove RSVP' : 'Eliminar RSVP'}</Text>
+                            <Text style={styles.deleteActionText}>{locale.startsWith('en') ? 'Remove RSVP' : 'Quitar asistencia'}</Text>
                           </TouchableOpacity>
                         ) : null}
                       </View>
@@ -670,7 +780,7 @@ export default function UserProfileScreen() {
               </>
             ) : (
               <Text style={styles.noDataText}>
-                Aún no hay eventos disponibles. Inicia sesión para usar RSVP e invitaciones.
+                Aún no hay eventos disponibles. Inicia sesión para confirmar asistencia y enviar invitaciones.
               </Text>
             )}
           </View>
@@ -754,16 +864,23 @@ export default function UserProfileScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.accountRow}
-              accessibilityRole="link"
-              accessibilityHint="Abre la página de eliminación de cuenta en el navegador"
-              onPress={() => {
-                void Linking.openURL('https://www.tdfrecords.net/cuenta/eliminar').catch(() => {
-                  Alert.alert('No pudimos abrir la página', 'Comprueba tu conexión e inténtalo otra vez.');
-                });
-              }}
+              accessibilityRole={inAppDeletion ? 'button' : 'link'}
+              accessibilityHint={inAppDeletion
+                ? 'Pide confirmación antes de enviar la solicitud de eliminación'
+                : 'Abre la página de eliminación de cuenta en el navegador'}
+              accessibilityState={{ disabled: deletionState !== 'idle', busy: deletionState === 'sending' }}
+              disabled={deletionState !== 'idle'}
+              onPress={handleDeleteAccount}
             >
-              <Text style={[styles.accountRowText, styles.accountRowDanger]}>Eliminar mi cuenta</Text>
+              <Text style={[styles.accountRowText, styles.accountRowDanger]}>
+                {deletionState === 'sending' ? 'Enviando solicitud…' : 'Eliminar mi cuenta'}
+              </Text>
             </TouchableOpacity>
+            {deletionState === 'received' ? (
+              <Text style={styles.helperText} accessibilityLiveRegion="polite">
+                Recibimos tu solicitud de eliminación. Te confirmaremos el resultado por el contacto de tu cuenta.
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -792,6 +909,8 @@ const styles = StyleSheet.create({
   catalogsTitle: { color: '#0c4a6e', fontSize: 15, fontWeight: '800' },
   myTicketsText: { color: '#6b7280', fontSize: 12 },
   input: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, padding: 10 },
+  inputError: { borderColor: '#b91c1c' },
+  fieldError: { color: '#b91c1c', fontSize: 13, lineHeight: 18 },
   identityActions: { flexDirection: 'row', gap: 8 },
   saveButton: { backgroundColor: '#2563eb', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center' },
   saveButtonText: { color: '#fff', fontWeight: '700' },

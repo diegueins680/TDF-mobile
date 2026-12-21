@@ -66,8 +66,14 @@ describe('Isolated native UI smoke', () => {
       ? label.and(by.type('com.facebook.react.views.view.ReactViewGroup'))
       : label);
     // Require the whole touch target to clear the clipped viewport and system bars.
-    await waitFor(login).toBeVisible(100)
-      .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
+    if (device.getPlatform() === 'android') {
+      // The login action is in the footer. Finish the scroll before dispatching the tap.
+      await element(by.id('onboardingScroll')).scrollTo('bottom');
+      await expect(login).toBeVisible(100);
+    } else {
+      await waitFor(login).toBeVisible(100)
+        .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
+    }
     await login.tap();
     await waitFor(element(by.id('usernameInput'))).toBeVisible().withTimeout(15000);
   }

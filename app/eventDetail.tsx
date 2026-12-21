@@ -27,13 +27,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Events } from '../src/api/events';
-import { captureAuthSession, getAuthSessionVersion } from '../src/api/client';
+import { captureAuthSession, describeApiError, getAuthSessionVersion } from '../src/api/client';
 import { Artists } from '../src/api/artists';
 import { connectWithParty } from '../src/api/socialConnect';
 import { resolveSocialMode, socialModeQueryKey, socialV2QueryRoot } from '../src/api/socialV2';
 import { EventLiveBroadcastCard } from '../src/components/EventLiveBroadcastCard';
 import { EventMomentCard } from '../src/components/EventMomentCard';
 import { TicketPurchaseCard } from '../src/components/tickets/TicketPurchaseCard';
+import { TicketDoorCheckInEntry } from '../src/components/tickets/TicketDoorCheckInEntry';
 import { ExperienceReviews } from '../src/components/reviews/ExperienceReviews';
 import { PartySelector, type PartySelectorOption } from '../src/components/PartySelector';
 import { formatTicketMoney, isEventTicketPurchaseEligible } from '../src/lib/tickets';
@@ -67,6 +68,7 @@ import {
   toggleMomentFeedReaction,
 } from '../src/lib/eventMomentsRepository';
 import { normalizeRouteParam } from '../src/lib/routeParams';
+import { formatEventMoment, resolveEventTimeZone } from '../src/lib/time';
 import { canonicalEventUrl, eventShareMessage } from '../src/lib/eventSharing';
 import { clearEventRsvpIntent, readEventRsvpIntent, saveEventRsvpIntent } from '../src/lib/eventRsvpIntent';
 import { useAuth } from '../src/providers/AuthProvider';
@@ -74,6 +76,7 @@ import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useUserSettings } from '../src/providers/UserSettingsProvider';
 import { loadSavedEventSnapshot, toggleSavedEvent } from '../src/lib/savedEvents';
 import { ScreenErrorBoundary } from '../src/components/ScreenErrorBoundary';
+import { useAppTheme } from '../src/theme/ThemeProvider';
 import { recordFirstValueCompletion } from '../src/lib/firstValueCompletion';
 import { recordMomentReactionFirstValue } from '../src/lib/momentReactionFirstValue';
 import { usePartyOwnership } from '../src/hooks/usePartyOwnership';
@@ -150,10 +153,13 @@ function EventDetailContent() {
     eventId?: string | string[];
     utm_source?: string | string[];
     utm_campaign?: string | string[];
+    created?: string | string[];
   }>();
   const rawEventId = params.eventId;
   const router = useRouter();
   const qc = useQueryClient();
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const analytics = useAnalytics();
   const eventId = normalizeRouteParam(rawEventId);
   const { token, partyId: normalizedPartyId, session } = useAuth();
@@ -191,6 +197,14 @@ function EventDetailContent() {
 
   const toast = useToast();
   const showToast = toast.show;
+  // Arriving from "Crear evento": confirm the creation here, without a blocking dialog.
+  const createdParam = Array.isArray(params.created) ? params.created[0] : params.created;
+  const createdToastShown = useRef(false);
+  useEffect(() => {
+    if (createdParam !== '1' || createdToastShown.current) return;
+    createdToastShown.current = true;
+    showToast('Evento creado');
+  }, [createdParam, showToast]);
   const [activeTab, setActiveTab] = useState<EventDetailTab>('details');
   const [showBroadcastStudio, setShowBroadcastStudio] = useState(false);
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>('NONE');
@@ -410,7 +424,7 @@ function EventDetailContent() {
         title: event.title,
         status: status === 'GOING' || status === 'INTERESTED' ? status : null,
         start: event.startTime,
-        timezone,
+        timezone: resolveEventTimeZone(event.timezone, timezone),
         venue: event.venue?.name ?? null,
         locale,
       });
@@ -533,7 +547,7 @@ function EventDetailContent() {
       if (input.status === 'GOING' || input.status === 'INTERESTED') {
         analytics.capture('event_share_prompt_shown', { platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus });
         Alert.alert(
-          locale.toLowerCase().startsWith('en') ? 'RSVP saved' : 'RSVP guardado',
+          locale.toLowerCase().startsWith('en') ? 'RSVP saved' : 'Asistencia guardada',
           locale.toLowerCase().startsWith('en') ? 'Would you like to share this event?' : '¿Quieres compartir este evento?',
           [
             { text: locale.toLowerCase().startsWith('en') ? 'Not now' : savedCopy.later, style: 'cancel' },
@@ -545,8 +559,10 @@ function EventDetailContent() {
       }
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'No pudimos guardar tu RSVP';
-      Alert.alert('Error', msg);
+      Alert.alert(
+        locale.toLowerCase().startsWith('en') ? 'Could not save your RSVP' : 'No pudimos guardar tu asistencia',
+        describeApiError(err, locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.'),
+      );
     },
     onSettled: () => {
       rsvpMutationLock.current = false;
@@ -566,9 +582,12 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-rsvp-summary', eventId] });
       qc.invalidateQueries({ queryKey: ['event-rsvp-feed'] });
       analytics.capture('event_rsvp_deleted', { platform: 'mobile', event_id: eventId });
-      showToast(locale.toLowerCase().startsWith('en') ? 'Your RSVP was removed.' : 'Eliminamos tu RSVP.');
+      showToast(locale.toLowerCase().startsWith('en') ? 'Your RSVP was removed.' : 'Quitamos tu asistencia.');
     },
-    onError: (error) => Alert.alert('Error', error instanceof Error ? error.message : 'No pudimos eliminar tu RSVP.'),
+    onError: (error) => Alert.alert(
+      locale.toLowerCase().startsWith('en') ? 'Could not remove your RSVP' : 'No pudimos quitar tu asistencia',
+      describeApiError(error, locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.'),
+    ),
     onSettled: () => {
       rsvpMutationLock.current = false;
     },
@@ -582,14 +601,14 @@ function EventDetailContent() {
       resumedRsvpNonce.current = intent.nonce;
       if (!event.rsvpEligible) {
         Alert.alert(
-          locale.toLowerCase().startsWith('en') ? 'RSVP unavailable' : 'RSVP no disponible',
+          locale.toLowerCase().startsWith('en') ? 'RSVP unavailable' : 'No pudimos confirmar tu asistencia',
           locale.toLowerCase().startsWith('en')
             ? 'The event changed while you were signing in. Your RSVP was not applied.'
-            : 'El evento cambió mientras iniciabas sesión. No aplicamos tu RSVP.',
+            : 'El evento cambió mientras iniciabas sesión. No registramos tu asistencia.',
           [
             { text: locale.toLowerCase().startsWith('en') ? 'Keep for later' : 'Conservar', style: 'cancel' },
             {
-              text: locale.toLowerCase().startsWith('en') ? 'Discard RSVP' : 'Descartar RSVP',
+              text: locale.toLowerCase().startsWith('en') ? 'Discard RSVP' : 'Descartar',
               style: 'destructive',
               onPress: () => { void clearEventRsvpIntent(); },
             },
@@ -630,8 +649,7 @@ function EventDetailContent() {
       showToast('Invitación enviada');
     },
     onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'No pudimos enviar la invitación';
-      Alert.alert('Error', msg);
+      Alert.alert('No pudimos enviar la invitación', describeApiError(err, 'Elige a quién invitar e inténtalo de nuevo.'));
     },
   });
 
@@ -644,7 +662,7 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-invitations', eventId] });
     },
     onError: () => {
-      Alert.alert('Error', 'No pudimos actualizar la invitación.');
+      Alert.alert('No pudimos actualizar la invitación', 'Inténtalo de nuevo.');
     },
   });
 
@@ -684,7 +702,7 @@ function EventDetailContent() {
     },
     onError: (_error, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert('Error', 'No pudimos actualizar tus eventos guardados.');
+      Alert.alert('No pudimos actualizar tus eventos guardados', 'Inténtalo de nuevo.');
     },
   });
 
@@ -847,8 +865,7 @@ function EventDetailContent() {
       );
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : 'No pudimos registrar tu reacción.';
-      Alert.alert('Error', message);
+      Alert.alert('No pudimos registrar tu reacción', describeApiError(error, 'Inténtalo de nuevo.'));
     },
   });
 
@@ -868,8 +885,7 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-moments', eventId] });
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : 'No pudimos enviar tu comentario.';
-      Alert.alert('Error', message);
+      Alert.alert('No pudimos enviar tu comentario', describeApiError(error, 'Inténtalo de nuevo.'));
     },
   });
 
@@ -895,8 +911,7 @@ function EventDetailContent() {
     },
     onError: (error) => {
       qc.invalidateQueries({ queryKey: socialModeQueryKey(normalizedPartyId) });
-      const message = error instanceof Error ? error.message : 'No pudimos crear la conexión.';
-      Alert.alert('Error', message);
+      Alert.alert('No pudimos crear la conexión', describeApiError(error, 'Inténtalo de nuevo.'));
     },
   });
 
@@ -1131,7 +1146,7 @@ function EventDetailContent() {
     }
 
     Linking.openURL(media.uri).catch(() => {
-      Alert.alert('Error', 'No pudimos abrir este archivo.');
+      Alert.alert('No pudimos abrir este archivo', 'Inténtalo de nuevo.');
     });
   }, []);
 
@@ -1151,7 +1166,7 @@ function EventDetailContent() {
     }
 
     Linking.openURL(broadcast.playbackUrl).catch(() => {
-      Alert.alert('Error', 'No pudimos abrir la transmisión.');
+      Alert.alert('No pudimos abrir la transmisión', 'Comprueba tu conexión e inténtalo otra vez.');
     });
   }, [eventId, qc, shouldPreferRemoteBroadcasts]);
 
@@ -1179,13 +1194,19 @@ function EventDetailContent() {
         analytics.capture('event_rsvp_auth_redirected', {
           platform: 'mobile', event_id: eventId, rsvp_status: canonicalStatus, auth_mode: 'signup', origin: intent.origin,
         });
+        // The lock only covers saving the intent. Released here so the buttons
+        // still work if the person backs out of sign-in without an account.
+        rsvpMutationLock.current = false;
         router.push({
           pathname: '/auth',
           params: { mode: 'signup', intent: 'events', returnTo: intent.returnTo },
         });
       }).catch(() => {
         rsvpMutationLock.current = false;
-        Alert.alert('Error', locale.toLowerCase().startsWith('en') ? 'Could not preserve your RSVP. Try again.' : 'No pudimos conservar tu RSVP. Inténtalo nuevamente.');
+        Alert.alert(
+          locale.toLowerCase().startsWith('en') ? 'Could not keep your RSVP' : 'No pudimos guardar tu asistencia',
+          locale.toLowerCase().startsWith('en') ? 'Please try again.' : 'Inténtalo de nuevo.',
+        );
       });
       return;
     }
@@ -1195,7 +1216,7 @@ function EventDetailContent() {
 
   const handleToggleSaved = useCallback(async () => {
     if (!eventId) {
-      Alert.alert('Error', 'No encontramos este evento.');
+      Alert.alert('No encontramos este evento', 'Vuelve a la lista de eventos e inténtalo de nuevo.');
       return;
     }
     if (!normalizedPartyId) {
@@ -1355,7 +1376,7 @@ function EventDetailContent() {
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
           <Text style={styles.error}>No encontramos este evento</Text>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
             <Text style={styles.backButtonText}>Volver</Text>
           </TouchableOpacity>
         </View>
@@ -1366,7 +1387,7 @@ function EventDetailContent() {
   if (isLoading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={colors.actionPrimary} />
       </View>
     );
   }
@@ -1411,7 +1432,13 @@ function EventDetailContent() {
     <ScreenErrorBoundary>
     <SafeAreaView style={styles.container}>
       <ScrollView testID="eventDetailScroll" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          hitSlop={8}
+        >
           <Text style={styles.backButtonText}>← Volver</Text>
         </TouchableOpacity>
 
@@ -1423,7 +1450,7 @@ function EventDetailContent() {
           />
         ) : (
           <View style={styles.imageFallback}>
-            <MaterialCommunityIcons name="calendar-star" size={42} color="#2563eb" />
+            <MaterialCommunityIcons name="calendar-star" size={42} color={colors.actionPrimary} />
             <Text style={styles.imageFallbackText}>Evento destacado</Text>
           </View>
         )}
@@ -1450,6 +1477,7 @@ function EventDetailContent() {
           onOpenExternal={() => handleOpenTicketUrl(event.ticketUrl)}
           onRetry={() => void ticketTiersQuery.refetch()}
         />
+        <TicketDoorCheckInEntry eventId={event.id} eventTitle={event.title} />
         {externalTicketSources.length > 1 ? (
           <View style={styles.ticketSourcesCard}>
             <Text style={styles.ticketSourcesTitle}>Opciones de compra</Text>
@@ -1474,10 +1502,13 @@ function EventDetailContent() {
             ))}
           </View>
         ) : null}
-        <View style={styles.tabSwitch}>
+        <View style={styles.tabSwitch} accessibilityRole="tablist">
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'details' && styles.tabButtonActive]}
             onPress={() => setActiveTab('details')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'details' }}
+            hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'details' && styles.tabButtonTextActive]}>
               Detalles
@@ -1486,6 +1517,9 @@ function EventDetailContent() {
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'moments' && styles.tabButtonActive]}
             onPress={() => setActiveTab('moments')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'moments' }}
+            hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'moments' && styles.tabButtonTextActive]}>
               {momentCount > 0 ? `Momentos (${momentCount})` : 'Momentos'}
@@ -1494,6 +1528,9 @@ function EventDetailContent() {
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'live' && styles.tabButtonActive]}
             onPress={() => setActiveTab('live')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'live' }}
+            hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'live' && styles.tabButtonTextActive]}>
               {liveBroadcastCount > 0 ? `En Vivo (${liveBroadcastCount})` : 'En Vivo'}
@@ -1506,12 +1543,11 @@ function EventDetailContent() {
             <View style={styles.section}>
               <Text style={styles.label}>Fecha y hora</Text>
               <Text style={styles.text}>
-                {startDate.toLocaleDateString(locale, { timeZone: timezone })} {' '}
-                {startDate.toLocaleTimeString(locale, { timeZone: timezone, hour: '2-digit', minute: '2-digit' })}
+                {formatEventMoment(startDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone })}
               </Text>
               <Text style={styles.text}>
                 {endDate
-                  ? `Hasta el ${endDate.toLocaleDateString(locale, { timeZone: timezone })} ${endDate.toLocaleTimeString(locale, { timeZone: timezone, hour: '2-digit', minute: '2-digit' })}`
+                  ? `Hasta el ${formatEventMoment(endDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone })}`
                   : 'Fin por confirmar'}
               </Text>
             </View>
@@ -1544,7 +1580,7 @@ function EventDetailContent() {
             ) : null}
 
             <View style={styles.section} accessibilityState={{ busy: rsvpBusy }}>
-              <Text style={styles.label}>{english ? 'Your RSVP' : 'Tu RSVP'}</Text>
+              <Text style={styles.label}>{english ? 'Your RSVP' : 'Tu asistencia'}</Text>
               <Text style={styles.helperText} accessibilityLiveRegion="polite">
                 {acceptedCount} {english ? 'going' : 'van'} · {interestedCount} {english ? 'interested' : 'interesadas'}
               </Text>
@@ -1553,13 +1589,13 @@ function EventDetailContent() {
               ) : null}
               {!event.rsvpEligible ? (
                 <Text style={styles.rsvpUnavailable} accessibilityLiveRegion="polite">
-                  {english ? 'This event is not accepting new RSVPs.' : 'Este evento no acepta nuevos RSVPs.'}
+                  {english ? 'This event is not accepting new RSVPs.' : 'Este evento ya no recibe confirmaciones de asistencia.'}
                 </Text>
               ) : null}
-              {rsvpQuery.isLoading ? <Text style={styles.text}>{english ? 'Loading RSVP…' : 'Cargando RSVP…'}</Text> : null}
+              {rsvpQuery.isLoading ? <Text style={styles.text}>{english ? 'Loading RSVP…' : 'Cargando tu asistencia…'}</Text> : null}
               {rsvpQuery.isError ? (
                 <View accessibilityLiveRegion="polite">
-                  <Text style={styles.rsvpUnavailable}>{english ? 'Could not load your RSVP. Check your connection.' : 'No pudimos cargar tu RSVP. Comprueba tu conexión.'}</Text>
+                  <Text style={styles.rsvpUnavailable}>{english ? 'Could not load your RSVP. Check your connection.' : 'No pudimos cargar tu asistencia. Comprueba tu conexión.'}</Text>
                   <TouchableOpacity
                     style={styles.removeRsvpButton}
                     onPress={() => { void rsvpQuery.refetch(); }}
@@ -1606,7 +1642,7 @@ function EventDetailContent() {
               </View>
               <View style={styles.rsvpPrivacyRow}>
                 <View style={styles.rsvpPrivacyCopy}>
-                  <Text style={styles.rsvpPrivacyTitle}>{english ? 'Show this RSVP on my profile' : 'Mostrar este RSVP en mi perfil'}</Text>
+                  <Text style={styles.rsvpPrivacyTitle}>{english ? 'Show this RSVP on my profile' : 'Mostrar mi asistencia en mi perfil'}</Text>
                   <Text style={styles.helperText}>{english ? "Can't go is never published." : '“No iré” nunca se publica.'}</Text>
                 </View>
                 <Switch
@@ -1620,7 +1656,7 @@ function EventDetailContent() {
                     }
                   }}
                   disabled={rsvpBusy}
-                  accessibilityLabel={english ? 'Show this RSVP on my profile' : 'Mostrar este RSVP en mi perfil'}
+                  accessibilityLabel={english ? 'Show this RSVP on my profile' : 'Mostrar mi asistencia en mi perfil'}
                 />
               </View>
               {rsvpStatus !== 'NONE' && token ? (
@@ -1634,7 +1670,7 @@ function EventDetailContent() {
                   disabled={rsvpBusy}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.removeRsvpButtonText}>{english ? 'Remove my RSVP' : 'Eliminar mi RSVP'}</Text>
+                  <Text style={styles.removeRsvpButtonText}>{english ? 'Remove my RSVP' : 'Quitar mi asistencia'}</Text>
                 </TouchableOpacity>
               ) : null}
               <View style={styles.shareRow}>
@@ -1721,7 +1757,7 @@ function EventDetailContent() {
                   <MaterialCommunityIcons
                     name={momentPublishFeedback.tone === 'warning' ? 'alert-circle-outline' : 'check-circle-outline'}
                     size={18}
-                    color={momentPublishFeedback.tone === 'warning' ? '#9a3412' : '#166534'}
+                    color={momentPublishFeedback.tone === 'warning' ? colors.warningBorder : colors.success}
                   />
                   <Text
                     style={[
@@ -1757,10 +1793,10 @@ function EventDetailContent() {
             <View style={styles.section}>
               <Text style={styles.label}>Feed</Text>
               {momentsQuery.isLoading && pendingMoments.length === 0 ? (
-                <ActivityIndicator color="#2563eb" />
+                <ActivityIndicator color={colors.actionPrimary} />
               ) : momentCount === 0 ? (
                 <View style={styles.emptyMomentsCard}>
-                  <MaterialCommunityIcons name="image-multiple-outline" size={32} color="#94a3b8" />
+                  <MaterialCommunityIcons name="image-multiple-outline" size={32} color={colors.textSecondary} />
                   <Text style={styles.emptyMomentsTitle}>Todavía no hay momentos</Text>
                   <Text style={styles.emptyMomentsText}>
                     Sube la primera foto o video corto para activar el lado social de este evento.
@@ -1816,10 +1852,10 @@ function EventDetailContent() {
             <View style={styles.section}>
               <Text style={styles.label}>Transmisiones</Text>
               {liveBroadcastsQuery.isLoading ? (
-                <ActivityIndicator color="#2563eb" />
+                <ActivityIndicator color={colors.actionPrimary} />
               ) : liveBroadcasts.length === 0 ? (
                 <View style={styles.emptyMomentsCard}>
-                  <MaterialCommunityIcons name="broadcast-off" size={32} color="#94a3b8" />
+                  <MaterialCommunityIcons name="broadcast-off" size={32} color={colors.textSecondary} />
                   <Text style={styles.emptyMomentsTitle}>No hay transmisiones</Text>
                   <Text style={styles.emptyMomentsText}>
                     Cuando un fan salga en vivo desde este evento, aparecerá aquí.
@@ -1846,7 +1882,7 @@ function EventDetailContent() {
                 <View style={styles.liveHero}>
                   <View style={styles.liveHeroHeader}>
                     <View style={styles.liveHeroTitleRow}>
-                      <MaterialCommunityIcons name="broadcast" size={20} color="#dc2626" />
+                      <MaterialCommunityIcons name="broadcast" size={20} color={colors.danger} />
                       <Text style={styles.liveHeroTitle}>Fanclub en vivo</Text>
                     </View>
                     {hasLivePublisher ? (
@@ -1888,7 +1924,7 @@ function EventDetailContent() {
                 {eventArtists.length === 0 ? (
                   <Text style={styles.text}>Este evento todavía no tiene artistas asociados.</Text>
                 ) : followedLiveArtistIdsQuery.isLoading ? (
-                  <ActivityIndicator color="#2563eb" />
+                  <ActivityIndicator color={colors.actionPrimary} />
                 ) : followedLiveArtists.length === 0 ? (
                   <Text style={styles.text}>Sigue a un artista del lineup para transmitir a su fanclub.</Text>
                 ) : (
@@ -1916,6 +1952,7 @@ function EventDetailContent() {
                 <Text style={styles.label}>Tu transmisión</Text>
                 <View style={styles.inputGroup}>
                   <TextInput
+                    placeholderTextColor={colors.textSecondary}
                     placeholder="Título"
                     value={broadcastTitle}
                     onChangeText={setBroadcastTitle}
@@ -1924,6 +1961,7 @@ function EventDetailContent() {
                     editable={!hasLivePublisher && !startLiveBroadcastMutation.isPending}
                   />
                   <TextInput
+                    placeholderTextColor={colors.textSecondary}
                     placeholder="Descripción opcional"
                     value={broadcastDescription}
                     onChangeText={setBroadcastDescription}
@@ -2140,6 +2178,7 @@ function EventDetailContent() {
 
             <View style={styles.inputGroup}>
               <TextInput
+                placeholderTextColor={colors.textSecondary}
                 placeholder="Agrega contexto, lineup o una vibra rápida"
                 accessibilityLabel="Descripción del momento"
                 value={momentCaption}
@@ -2183,7 +2222,7 @@ function EventDetailContent() {
             </TouchableOpacity>
           </View>
           <View style={styles.modalContent}>
-            <TextInput value={editedCaption} onChangeText={setEditedCaption} multiline maxLength={280}
+            <TextInput placeholderTextColor={colors.textSecondary} value={editedCaption} onChangeText={setEditedCaption} multiline maxLength={280}
               editable={!authorActionPending} accessibilityLabel={audioCopy.editDescription} style={[styles.input, styles.inputMultiline]} />
             {authorActionError ? <Text accessibilityRole="alert" style={styles.modalMessage}>{authorActionError}</Text> : null}
             <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton,
@@ -2213,7 +2252,7 @@ function EventDetailContent() {
             <TouchableOpacity accessibilityRole="button" disabled={authorActionPending}
               accessibilityState={{ disabled: authorActionPending }} style={[styles.primaryButton, styles.destructiveButton, authorActionPending && styles.buttonDisabled]}
               onPress={() => { void performAuthorAction(activeDelete, 'delete'); }}>
-              <Text style={styles.primaryButtonText}>{authorActionPending ? audioCopy.saving : audioCopy.confirmDeleteMemory}</Text>
+              <Text style={[styles.primaryButtonText, styles.destructiveButtonText]}>{authorActionPending ? audioCopy.saving : audioCopy.confirmDeleteMemory}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -2244,6 +2283,7 @@ function EventDetailContent() {
             <View style={styles.inputGroup}>
               <PartySelector value={invitee} onChange={setInvitee} excludedPartyIds={normalizedPartyId ? [Number(normalizedPartyId)] : []} label="Persona a invitar" context="event_invitation" />
               <TextInput
+                placeholderTextColor={colors.textSecondary}
                 placeholder="Mensaje (opcional)"
                 accessibilityLabel="Mensaje opcional"
                 value={inviteMessage}
@@ -2267,7 +2307,7 @@ function EventDetailContent() {
             <View style={styles.invitationList}>
               <Text style={[styles.label, { marginTop: 12 }]}>Invitaciones</Text>
               {invitationsQuery.isLoading ? (
-                <ActivityIndicator color="#2563eb" />
+                <ActivityIndicator color={colors.actionPrimary} />
               ) : invitations.length === 0 ? (
                 <Text style={styles.text}>Aún no has enviado invitaciones.</Text>
               ) : (
@@ -2311,26 +2351,28 @@ function EventDetailContent() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+type AppColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.canvas },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { paddingBottom: 24 },
-  backButton: { paddingHorizontal: 16, paddingVertical: 12 },
-  backButtonText: { fontSize: 14, color: '#2563eb', fontWeight: '600' },
-  image: { width: '100%', height: 240, backgroundColor: '#f0f0f0' },
+  backButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  backButtonText: { fontSize: 14, color: colors.actionPrimary, fontWeight: '600' },
+  image: { width: '100%', height: 240, backgroundColor: colors.surfaceMuted },
   imageFallback: {
     width: '100%',
     height: 220,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#eff6ff',
+    backgroundColor: colors.selected,
   },
-  imageFallbackText: { color: '#1d4ed8', fontWeight: '700' },
+  imageFallbackText: { color: colors.actionPrimary, fontWeight: '700' },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: colors.textPrimary,
     paddingHorizontal: 16,
     paddingTop: 16,
     marginBottom: 12,
@@ -2340,11 +2382,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 12,
     borderRadius: 999,
-    backgroundColor: '#fee2e2',
+    backgroundColor: colors.dangerSurface,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  cancelledBannerText: { color: '#991b1b', fontWeight: '800' },
+  cancelledBannerText: { color: colors.danger, fontWeight: '800' },
   tabSwitch: {
     flexDirection: 'row',
     gap: 8,
@@ -2355,51 +2397,53 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#dbe1ea',
+    borderColor: colors.borderSubtle,
+    minHeight: 44,
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
   tabButtonActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: colors.selected,
+    borderColor: colors.actionPrimary,
   },
   tabButtonText: {
-    color: '#64748b',
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
   tabButtonTextActive: {
-    color: '#1d4ed8',
+    color: colors.actionPrimary,
   },
   section: { paddingHorizontal: 16, marginBottom: 16, gap: 10 },
-  label: { fontSize: 12, fontWeight: '700', color: '#666', textTransform: 'uppercase', marginBottom: 6 },
-  text: { fontSize: 14, color: '#1a1a1a', lineHeight: 20 },
-  helperText: { fontSize: 12, color: '#6b7280', marginBottom: 6 },
-  price: { fontSize: 18, fontWeight: '700', color: '#2563eb', marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 6 },
+  text: { fontSize: 14, color: colors.textPrimary, lineHeight: 20 },
+  helperText: { fontSize: 12, color: colors.textSecondary, marginBottom: 6 },
+  price: { fontSize: 18, fontWeight: '700', color: colors.actionPrimary, marginBottom: 8 },
   ticketButton: {
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.actionPrimary,
     paddingVertical: 10,
     borderRadius: 6,
     alignItems: 'center',
     marginTop: 8,
   },
-  ticketButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  ticketButtonText: { color: colors.actionPrimaryContrast, fontWeight: '600', fontSize: 14 },
   ticketSourcesCard: {
     gap: 8,
     borderWidth: 1,
-    borderColor: '#ddd6fe',
+    borderColor: colors.borderSubtle,
     borderRadius: 14,
     padding: 14,
-    backgroundColor: '#faf5ff',
+    backgroundColor: colors.surfaceMuted,
   },
   ticketSourcesTitle: {
-    color: '#3b0764',
+    color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '800',
   },
   ticketSourcesSubtitle: {
-    color: '#6b7280',
+    color: colors.textSecondary,
     fontSize: 13,
     marginBottom: 2,
   },
@@ -2411,17 +2455,17 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 10,
     paddingHorizontal: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e9d5ff',
+    borderColor: colors.borderSubtle,
   },
   ticketSourceLabel: {
     flex: 1,
-    color: '#4c1d95',
+    color: colors.actionPrimary,
     fontWeight: '800',
   },
   ticketSourcePrice: {
-    color: '#6d28d9',
+    color: colors.actionPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2430,15 +2474,15 @@ const styles = StyleSheet.create({
   },
   ticketTierCard: {
     borderWidth: 1,
-    borderColor: '#dbe1ea',
+    borderColor: colors.borderSubtle,
     borderRadius: 8,
     padding: 12,
     gap: 6,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   ticketTierCardActive: {
-    borderColor: '#2563eb',
-    backgroundColor: '#eff6ff',
+    borderColor: colors.actionPrimary,
+    backgroundColor: colors.selected,
   },
   ticketTierHeader: {
     flexDirection: 'row',
@@ -2448,19 +2492,19 @@ const styles = StyleSheet.create({
   },
   ticketTierName: {
     flex: 1,
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontWeight: '800',
   },
   ticketTierPrice: {
-    color: '#1d4ed8',
+    color: colors.actionPrimary,
     fontWeight: '800',
   },
   ticketTierDescription: {
-    color: '#475569',
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   ticketTierMeta: {
-    color: '#64748b',
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -2479,18 +2523,18 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.borderSubtle,
     padding: 10,
     justifyContent: 'center',
   },
   ticketFieldLabel: {
-    color: '#64748b',
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   ticketTotalText: {
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontSize: 18,
     fontWeight: '800',
     marginTop: 4,
@@ -2498,11 +2542,11 @@ const styles = StyleSheet.create({
   ticketOrdersBox: {
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    borderTopColor: colors.borderSubtle,
     paddingTop: 12,
   },
   ticketOrdersTitle: {
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontWeight: '800',
   },
   ticketOrderRow: {
@@ -2511,74 +2555,74 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.borderSubtle,
     borderRadius: 8,
     padding: 10,
   },
   ticketOrderTitle: {
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontWeight: '700',
   },
   ticketOrderMeta: {
-    color: '#64748b',
+    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   ticketOrderAmount: {
-    color: '#1d4ed8',
+    color: colors.actionPrimary,
     fontWeight: '800',
   },
   artistItem: {
     marginBottom: 8,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.borderSubtle,
   },
-  artistName: { fontSize: 14, fontWeight: '600', color: '#1a1a1a' },
-  artistGenres: { fontSize: 12, color: '#999', marginTop: 2 },
+  artistName: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  artistGenres: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   rsvpButtons: { flexDirection: 'row', gap: 8, marginTop: 8 },
   rsvpButton: {
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.borderSubtle,
     borderRadius: 6,
     alignItems: 'center',
   },
-  rsvpButtonActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  rsvpButtonText: { fontSize: 12, fontWeight: '600', color: '#666' },
-  rsvpButtonTextActive: { color: '#fff' },
-  rsvpUnavailable: { color: '#991b1b', fontSize: 13, lineHeight: 19 },
+  rsvpButtonActive: { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary },
+  rsvpButtonText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  rsvpButtonTextActive: { color: colors.actionPrimaryContrast },
+  rsvpUnavailable: { color: colors.danger, fontSize: 13, lineHeight: 19 },
   rsvpPrivacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, minHeight: 48 },
   rsvpPrivacyCopy: { flex: 1 },
-  rsvpPrivacyTitle: { color: '#1f2937', fontSize: 14, fontWeight: '700' },
+  rsvpPrivacyTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
   removeRsvpButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  removeRsvpButtonText: { color: '#991b1b', fontSize: 14, fontWeight: '700' },
+  removeRsvpButtonText: { color: colors.danger, fontSize: 14, fontWeight: '700' },
   shareRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  shareButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#2563eb', borderRadius: 8 },
-  shareButtonText: { color: '#1d4ed8', fontSize: 14, fontWeight: '700' },
+  shareButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.actionPrimary, borderRadius: 8 },
+  shareButtonText: { color: colors.actionPrimary, fontSize: 14, fontWeight: '700' },
   actionRow: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginBottom: 8 },
   saveEventButton: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: colors.borderSubtle,
     paddingVertical: 12,
     borderRadius: 6,
     alignItems: 'center',
   },
-  saveEventButtonActive: { backgroundColor: '#e0e7ff', borderColor: '#2563eb' },
-  saveEventButtonText: { fontSize: 14, fontWeight: '600', color: '#374151' },
-  saveEventButtonTextActive: { color: '#1d4ed8' },
+  saveEventButtonActive: { backgroundColor: colors.selected, borderColor: colors.actionPrimary },
+  saveEventButtonText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  saveEventButtonTextActive: { color: colors.actionPrimary },
   inviteButton: {
     flex: 1,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.surfaceMuted,
     paddingVertical: 12,
     borderRadius: 6,
     alignItems: 'center',
   },
-  inviteButtonText: { fontSize: 14, fontWeight: '600', color: '#1a1a1a' },
+  inviteButtonText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
   momentHero: {
     borderRadius: 18,
     backgroundColor: '#0f172a',
@@ -2622,12 +2666,12 @@ const styles = StyleSheet.create({
   },
   liveNowBadge: {
     borderRadius: 999,
-    backgroundColor: '#fee2e2',
+    backgroundColor: colors.dangerSurface,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
   liveNowBadgeText: {
-    color: '#b91c1c',
+    color: colors.danger,
     fontSize: 11,
     fontWeight: '800',
     textTransform: 'uppercase',
@@ -2666,22 +2710,22 @@ const styles = StyleSheet.create({
   liveArtistChip: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.borderSubtle,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   liveArtistChipActive: {
-    borderColor: '#dc2626',
-    backgroundColor: '#fee2e2',
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSurface,
   },
   liveArtistChipText: {
-    color: '#334155',
+    color: colors.textPrimary,
     fontWeight: '800',
     fontSize: 12,
   },
   liveArtistChipTextActive: {
-    color: '#b91c1c',
+    color: colors.danger,
   },
   liveQualityRow: {
     flexDirection: 'row',
@@ -2691,22 +2735,22 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.borderSubtle,
     paddingVertical: 9,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   liveQualityButtonActive: {
-    borderColor: '#dc2626',
-    backgroundColor: '#fee2e2',
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSurface,
   },
   liveQualityText: {
-    color: '#334155',
+    color: colors.textPrimary,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
   liveQualityTextActive: {
-    color: '#b91c1c',
+    color: colors.danger,
   },
   liveStartButton: {
     flexDirection: 'row',
@@ -2714,11 +2758,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderRadius: 8,
-    backgroundColor: '#dc2626',
+    backgroundColor: colors.dangerAction,
     paddingVertical: 12,
   },
   liveStartButtonText: {
-    color: '#fff',
+    color: colors.dangerActionContrast,
     fontWeight: '800',
   },
   liveEndButton: {
@@ -2727,11 +2771,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderRadius: 8,
-    backgroundColor: '#991b1b',
+    backgroundColor: colors.dangerAction,
     paddingVertical: 12,
   },
   liveEndButtonText: {
-    color: '#fff',
+    color: colors.dangerActionContrast,
     fontWeight: '800',
   },
   momentHintRow: {
@@ -2744,33 +2788,33 @@ const styles = StyleSheet.create({
     marginTop: 10,
     padding: 10,
     borderRadius: 12,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: colors.success,
   },
   momentFeedbackWarning: {
-    backgroundColor: '#fff7ed',
-    borderColor: '#fed7aa',
+    backgroundColor: colors.warningSurface,
+    borderColor: colors.warningBorder,
   },
   momentFeedbackText: {
     flex: 1,
-    color: '#166534',
+    color: colors.success,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '600',
   },
   momentFeedbackTextWarning: {
-    color: '#9a3412',
+    color: colors.textPrimary,
   },
   primaryPillButton: {
     alignSelf: 'flex-start',
     borderRadius: 999,
-    backgroundColor: '#2563eb',
+    backgroundColor: colors.actionPrimary,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   primaryPillButtonText: {
-    color: '#fff',
+    color: colors.actionPrimaryContrast,
     fontWeight: '700',
   },
   highlightList: {
@@ -2778,22 +2822,22 @@ const styles = StyleSheet.create({
   },
   highlightCard: {
     borderRadius: 14,
-    backgroundColor: '#f8fafc',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#dbeafe',
+    borderColor: colors.borderSubtle,
     padding: 12,
     gap: 6,
   },
   highlightAuthor: {
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontWeight: '800',
   },
   highlightCaption: {
-    color: '#334155',
+    color: colors.textPrimary,
     lineHeight: 18,
   },
   highlightMeta: {
-    color: '#64748b',
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -2801,18 +2845,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.borderSubtle,
     borderRadius: 18,
     padding: 24,
-    backgroundColor: '#f8fafc',
+    backgroundColor: colors.surfaceMuted,
   },
   emptyMomentsTitle: {
-    color: '#0f172a',
+    color: colors.textPrimary,
     fontWeight: '800',
     fontSize: 16,
   },
   emptyMomentsText: {
-    color: '#64748b',
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -2858,7 +2902,7 @@ const styles = StyleSheet.create({
     color: '#e2e8f0',
     fontWeight: '600',
   },
-  modal: { flex: 1, backgroundColor: '#fff' },
+  modal: { flex: 1, backgroundColor: colors.canvas },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2866,20 +2910,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.borderSubtle,
   },
   modalHeaderAction: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
-  modalClose: { fontSize: 14, color: '#2563eb', fontWeight: '600' },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: '#1a1a1a' },
+  modalClose: { fontSize: 14, color: colors.actionPrimary, fontWeight: '600' },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
   modalContent: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
-  modalMessage: { fontSize: 14, color: '#555', textAlign: 'left', lineHeight: 20 },
+  modalMessage: { fontSize: 14, color: colors.textSecondary, textAlign: 'left', lineHeight: 20 },
   inputGroup: { gap: 10 },
-  input: { borderWidth: 1, borderColor: '#d4d4d4', borderRadius: 10, padding: 10 },
+  input: { borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 10, padding: 10, color: colors.textPrimary, backgroundColor: colors.surface },
   inputMultiline: { minHeight: 70, textAlignVertical: 'top' },
-  primaryButton: { backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
+  primaryButton: { backgroundColor: colors.actionPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
+  primaryButtonText: { color: colors.actionPrimaryContrast, fontWeight: '700' },
   buttonDisabled: { opacity: 0.6 },
-  destructiveButton: { backgroundColor: '#b91c1c' },
+  destructiveButton: { backgroundColor: colors.dangerAction },
+  destructiveButtonText: { color: colors.dangerActionContrast },
   momentMediaActions: {
     flexDirection: 'row',
     gap: 10,
@@ -2888,12 +2933,12 @@ const styles = StyleSheet.create({
   secondaryActionButton: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.borderSubtle,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   secondaryActionButtonText: {
-    color: '#334155',
+    color: colors.textPrimary,
     fontWeight: '700',
     fontSize: 12,
   },
@@ -2901,7 +2946,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   selectedMomentSummary: {
-    color: '#334155',
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -2914,7 +2959,7 @@ const styles = StyleSheet.create({
     height: 104,
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#e2e8f0',
+    backgroundColor: colors.surfaceMuted,
   },
   selectedMomentThumbnail: {
     width: '100%',
@@ -2948,16 +2993,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.borderSubtle,
     borderRadius: 10,
     padding: 10,
   },
-  invitationTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  invitationMeta: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  invitationStatus: { fontWeight: '700', color: '#2563eb' },
+  invitationTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  invitationMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  invitationStatus: { fontWeight: '700', color: colors.actionPrimary },
   invitationActions: { flexDirection: 'row', gap: 6 },
-  secondaryButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#eef2ff' },
-  secondaryButtonText: { color: '#1e3a8a', fontWeight: '700', fontSize: 12 },
+  secondaryButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.selected },
+  secondaryButtonText: { color: colors.actionPrimary, fontWeight: '700', fontSize: 12 },
   broadcastDisclosureText: { fontSize: 15, textAlign: 'center', paddingVertical: 6 },
-  error: { fontSize: 14, color: '#dc2626' },
+  error: { fontSize: 14, color: colors.danger },
 });

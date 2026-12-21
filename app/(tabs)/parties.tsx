@@ -3,6 +3,7 @@ import { listParties, createParty } from '../../src/api/parties';
 import type { Party } from '../../src/types';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, TextInput, View, Text, Button, StyleSheet, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 
@@ -96,7 +97,7 @@ export default function Parties() {
   }, [errorText, hasToken, isError, isFetching, refetch, colors]);
 
   return (
-    <View style={styles.wrap} testID="partiesScreen">
+    <SafeAreaView edges={['top']} style={[styles.wrap, { backgroundColor: colors.canvas }]} testID="partiesScreen">
       {loading && <Text style={{ color: colors.textSecondary }}>Cargando sesión…</Text>}
       {!loading && !hasToken && (
         <View style={[styles.notice, { backgroundColor: colors.infoSurface, borderColor: colors.infoBorder }]}>
@@ -155,7 +156,7 @@ export default function Parties() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.actionPrimary} colors={[colors.actionPrimary]} />
         }
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

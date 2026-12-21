@@ -1,3 +1,4 @@
+import { socialV2QueryRoot, socialModeQueryKey } from '../src/api/socialV2';
 import { discoveryAccountOptions, setDiscoveryVisibility } from '../src/api/musicNeighborhood';
 import { useState } from 'react';
 import { Button, ScrollView, Switch, Text, TextInput, View } from 'react-native';
@@ -23,9 +24,12 @@ function NeighborhoodView({ token, actor }: { token: string; actor: number }) {
   const [selected, select] = useState<number>();
   const [draft, edit] = useState<MusicPreferences>();
   const client = useQueryClient();
-  const root = ['social-v2', actor];
+  const root = socialV2QueryRoot(String(actor));
   const config = () => authSessionRequestConfig(captureAuthSession(token));
-  const refresh = () => client.resetQueries({ queryKey: root });
+  const refresh = () => Promise.all([
+    client.resetQueries({ queryKey: root }),
+    client.invalidateQueries({ queryKey: socialModeQueryKey(String(actor)) }),
+  ]);
   const account = useQuery(discoveryAccountOptions(String(actor), token));
   const visibility = useMutation({
     mutationFn: (visible: boolean) => {

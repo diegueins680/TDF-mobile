@@ -226,8 +226,8 @@ describe('EventDetail persistence and live broadcast lifecycle', () => {
         JSON.stringify([{ eventId: '42', desiredSaved: true }]),
       );
       expect(alertSpy).toHaveBeenCalledWith(
-        'Error',
-        'No pudimos actualizar tus eventos guardados.',
+        'No pudimos actualizar tus eventos guardados',
+        'Inténtalo de nuevo.',
       );
     });
     expect(alertSpy).not.toHaveBeenCalledWith('Listo', expect.any(String));

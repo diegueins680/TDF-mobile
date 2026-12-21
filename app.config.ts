@@ -91,15 +91,15 @@ const plugins: NonNullable<ExpoConfig['plugins']> = [
   [
     'expo-camera',
     {
-      cameraPermission: 'Allow TDF Records to use your camera to scan vCard QR codes, capture inventory images, and broadcast live video.',
+      cameraPermission: 'Allow TDF Records to use your camera to take your profile photo, scan vCard QR codes, capture inventory images, and broadcast live video.',
       microphonePermission: 'Allow TDF Records to use your microphone for fanclub live broadcasts.'
     }
   ],
   [
     'expo-image-picker',
     {
-      photosPermission: 'Allow TDF Records to access your photos so you can share event moments and attach inventory images.',
-      cameraPermission: 'Allow TDF Records to use your camera to scan vCard QR codes, capture inventory images, and broadcast live video.'
+      photosPermission: 'Allow TDF Records to access your photos so you can set your profile photo, share event moments and attach inventory images.',
+      cameraPermission: 'Allow TDF Records to use your camera to take your profile photo, scan vCard QR codes, capture inventory images, and broadcast live video.'
     }
   ],
   [

@@ -57,6 +57,7 @@ type BackendEventDTO = {
   eventDescription?: string | null;
   eventStart: string;
   eventEnd?: string | null;
+  eventTimezone?: string | null;
   eventVenueId?: string | null;
   eventPriceCents?: number | null;
   eventCurrency?: string | null;
@@ -527,6 +528,7 @@ export const Events = {
       description: event.description ?? null,
       startTime: event.startTime,
       endTime: event.endTime ?? null,
+      timezone: normalizeOptionalText(event.timezone) ?? null,
       venueId: event.venue?.id ?? 0,
       venue,
       artistIds: [],
@@ -617,6 +619,12 @@ export const Events = {
     const suffix = query.toString() ? `?${query.toString()}` : '';
     const orders = await get<BackendTicketOrderDTO[]>(`/social-events/events/${eventId}/ticket-orders${suffix}`);
     return orders.map((order) => mapTicketOrderDto(order, eventId));
+  },
+
+  listMyTickets: async (): Promise<EventTicket[]> => {
+    const tickets = await get<components['schemas']['CurrentHolderTicket'][]>('/social-events/tickets');
+    return tickets.filter((ticket) => normalizeOptionalText(ticket.ticketCode) && normalizeOptionalText(ticket.ticketStatus))
+      .map((ticket, index) => mapTicketDto(ticket, '', index));
   },
 
   listMyTicketOrders: async (status?: string): Promise<EventTicketOrder[]> => {
@@ -1108,6 +1116,7 @@ function mapBackendEventToFrontend(
     description: e.eventDescription || null,
     startTime: e.eventStart, // ISO string from backend
     endTime: e.eventEnd ?? null,
+    timezone: normalizeOptionalText(e.eventTimezone) ?? null,
     venueId: normalizeVenueId(e.eventVenueId),
     venue: venueOverride,
     artistIds: artists.map((a) => a.id),

@@ -26,6 +26,16 @@ describe('mobile music directory canonical API', () => {
     expect(mockGet).toHaveBeenLastCalledWith('/directory/profiles/m%C3%BAsica%2Fquito');
   });
 
+  it('validates the anonymous agenda and passes the venue ID and cancellation signal', async () => {
+    const signal = new AbortController().signal;
+    const event = { id: '30', title: 'Jam', startTime: '2030-01-16T10:00:00-05:00', timezone: 'America/Guayaquil' };
+    mockGet.mockResolvedValueOnce('<html/>').mockResolvedValueOnce([{ ...event, startTime: 'invalid' }]).mockResolvedValueOnce([event]);
+    await expect(Directory.venueUpcomingEvents('22', signal)).rejects.toThrow();
+    await expect(Directory.venueUpcomingEvents('22', signal)).rejects.toThrow();
+    await expect(Directory.venueUpcomingEvents('22', signal)).resolves.toEqual([event]);
+    expect(mockGet).toHaveBeenLastCalledWith('/directory/venues/22/upcoming-events', { signal });
+  });
+
   it('sends a caller-provided idempotency key for an application retry', async () => {
     mockPost.mockResolvedValue({});
     await Directory.apply('11111111-1111-4111-8111-111111111111', {

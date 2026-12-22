@@ -4,6 +4,77 @@
  */
 
 export interface paths {
+    "/social-events/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tickets currently held by the signed-in party across events */
+        get: operations["listCurrentHolderTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social/profiles/{partyId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: number;
+            };
+            cookie?: never;
+        };
+        get: operations["listProfilePhotos"];
+        put?: never;
+        post: operations["createProfilePhotoPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social/profiles/{partyId}/photos/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: number;
+                postId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeProfilePhotoPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the Venice assistant using alternating user and assistant turns */
+        post: operations["assistantChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/productions": {
         parameters: {
             query?: never;
@@ -1096,6 +1167,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trials/v1/trial-requests/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAssignedTrialRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trials/v1/trial-requests/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get: operations["getTrialRequestContactDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trials/v1/trial-requests/{id}/follow-up/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveTrialRequestFollowUp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trials/v1/students": {
         parameters: {
             query?: never;
@@ -1107,6 +1231,22 @@ export interface paths {
         put?: never;
         /** @description Requires school authorization. Creates a new student contact and applies the existing student policy. Retries are scoped to the authenticated actor; shared email cannot adopt another person. */
         post: operations["createSchoolStudent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social/v2/neighborhood": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMusicNeighborhood"];
+        put: operations["saveMusicNeighborhoodPreferences"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1486,6 +1626,23 @@ export interface paths {
         post?: never;
         /** Delete the authenticated user's RSVP */
         delete: operations["deleteMyEventRsvp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social-events/events/{eventId}/attendees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List visible attendee profiles for one RSVP status */
+        get: operations["listEventAttendees"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2137,6 +2294,66 @@ export interface paths {
          * @description Revokes every valid bearer token or session cookie presented with the request, then expires the browser session cookie. The operation is idempotent and also succeeds for an anonymous request.
          */
         post: operations["logoutSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/reports/esteban-munoz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the private account statement for its designated readers */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Report inputs for the authorized session */
+                200: {
+                    headers: {
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description A current session is required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Report unavailable to this account */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Private report has not been provisioned */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3199,6 +3416,26 @@ export interface paths {
          */
         put: operations["updateFanProfile"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fans/me/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the fan profile photo
+         * @description Stores a cropped JPEG, PNG or WebP photo (5 MB at most) as a public asset and makes it the profile photo. Creates the profile when the party has none. A previous photo stored by this route for the same party is deleted.
+         */
+        post: operations["uploadFanAvatar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4465,6 +4702,86 @@ export interface paths {
          * @description Sends a message to the thread as the authenticated party.
          */
         post: operations["sendChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/threads/{threadId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the caller read a conversation
+         * @description Stores a recipient read receipt up to a message and marks that conversation's chat notices read. External email/push reminders are not sent for messages already read.
+         */
+        post: operations["markChatThreadRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get chat reminder channels
+         * @description Email and phone reminder preferences for chat notices. The in-app notice is always on.
+         */
+        get: operations["getNotificationChannels"];
+        /** Update chat reminder channels */
+        put: operations["updateNotificationChannels"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register this device for push notifications
+         * @description Registers an Expo push token for the caller. The token is stored encrypted; a token registered by another account moves to the caller.
+         */
+        post: operations["registerPushSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/push-subscriptions/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop push notifications on this device */
+        post: operations["revokePushSubscription"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6803,6 +7120,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/taxonomy/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every country, region, city and published genre a filter can offer
+         * @description Both names are returned so a shared link (taxonomy ids) renders in Spanish or English without another request.
+         */
+        get: operations["getTaxonomyFilterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/genres/suggestions/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Normalize and check a genre suggestion without storing it */
+        post: operations["checkGenreSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/genres/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a new genre or subgenre
+         * @description A suggestion whose words all appear in existing genre names is published at once and added to the artist's profile. One the checks cannot settle waits for an administrator. Duplicates and probable typos are refused with the existing genre unless confirmDistinct is true.
+         */
+        post: operations["submitGenreSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/genres/suggestions/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The artist's own suggestions, newest first */
+        get: operations["listMyGenreSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/genre-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Genre suggestion review queue (strict administrators) */
+        get: operations["listGenreSuggestionQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/genre-suggestions/{suggestionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveGenreSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/genre-suggestions/{suggestionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectGenreSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/genre-suggestions/{suggestionId}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mergeGenreSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/radio/streams/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-value counts for the radio filters
+         * @description Stations carry a country and a genre; a selected region or city narrows to its country.
+         */
+        get: operations["getRadioStreamFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/facets/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Per-value counts for the public release filters */
+        get: operations["getPublicMusicReleaseFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/social-events/events/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-value counts for the event filters
+         * @description Counts the first 500 events the list would return for the same scope, date, type, artist and venue filters, without its own taxonomy selection.
+         */
+        get: operations["getSocialEventFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/directory/profiles/{slug}": {
         parameters: {
             query?: never;
@@ -6892,6 +7405,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPublicDirectoryVenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/directory/venues/{venueId}/upcoming-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPublicVenueUpcomingEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8242,6 +8771,57 @@ export interface paths {
         };
         /** Read a specific notification target with current resource authorization */
         get: operations["getDirectoryNotificationContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/community-referrals/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get the signed-in party's reusable invitation code */
+        post: operations["issueCommunityReferralCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/community-referrals/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attribute the current new account to an inviter */
+        post: operations["claimCommunityReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/community-referrals/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get aggregate referral and activation counts as an administrator */
+        get: operations["getCommunityReferralSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10020,6 +10600,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CurrentHolderTicket: {
+            ticketId: string;
+            ticketEventId: string;
+            ticketTierId: string;
+            ticketOrderId: string;
+            ticketCode: string;
+            ticketStatus: string;
+            ticketHolderName?: string | null;
+            ticketHolderEmail?: string | null;
+            /** Format: date-time */
+            ticketCheckedInAt?: string | null;
+            /** Format: date-time */
+            ticketCreatedAt?: string | null;
+            /** Format: date-time */
+            ticketUpdatedAt?: string | null;
+        };
+        ProfilePhotoPost: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            authorId: number;
+            authorName: string;
+            caption: string;
+            /** Format: date-time */
+            createdAt: string;
+            photos: string[];
+        };
+        ChatThreadReadRequest: {
+            /** Format: int64 */
+            lastMessageId: number;
+        };
+        NotificationChannels: {
+            email: boolean;
+            push: boolean;
+        };
+        PushSubscriptionRegister: {
+            /** @description Push provider; the backend accepts `expo`. */
+            provider: string;
+            token: string;
+            /** @description Device platform; the backend accepts `ios` or `android`. */
+            platform: string;
+        };
+        PushSubscriptionRevoke: {
+            token: string;
+        };
         VideoCampaignWrite: {
             /** Format: int64 */
             expectedRevision: number;
@@ -11892,6 +12517,12 @@ export interface components {
             /** Format: int64 */
             platformFeeMinor: number;
             termsVersion: string;
+            /** @description Tier recorded on the purchased checkout line. */
+            tierName?: string | null;
+            /** @description Terms of the policy accepted for this order. */
+            termsSummary?: string;
+            /** @description Refund policy accepted for this order. */
+            refundPolicy?: string;
         };
         PublicEventTicket: {
             /** Format: int64 */
@@ -12289,6 +12920,8 @@ export interface components {
             mcrIdentityDocumentType?: "cedula" | "passport" | "ruc";
             /** @description Validated for rental handoff and discarded after retaining only its type and last four characters. */
             mcrIdentityDocumentNumber?: string;
+            /** @description Read only by the Datafast route; required for a fresh Dataweb checkout. */
+            mcrDatafastBuyer?: components["schemas"]["DatafastBuyerDetails"];
         };
         MarketplaceOrderItem: {
             /** Format: uuid */
@@ -13024,6 +13657,13 @@ export interface components {
             paymentMethod: "card" | "bank_redirect" | "deuna_qr" | "payphone_wallet";
             buyerPhone?: string;
             buyerCountryCode?: string;
+            buyerGivenName?: string;
+            buyerSurname?: string;
+            /** Format: email */
+            buyerEmail?: string;
+            /** @enum {string} */
+            buyerDocumentType?: "cedula" | "ruc" | "passport";
+            buyerDocument?: string;
         };
         PaymentSession: {
             /** Format: uuid */
@@ -13046,10 +13686,32 @@ export interface components {
             outcomeCertainty: "not_contacted" | "rejected_before_creation" | "confirmed_no_charge" | "ambiguous" | "succeeded";
             /** @description True only when the provider is known not to have created a charge. */
             canRetryOrFallback: boolean;
+            /** @description Merchant reference sent to the provider; present on the authorized status read. */
+            reference?: string | null;
+            /** Format: int64 */
+            amountMinor?: number | null;
+            currency?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
         };
         PayPhoneNotificationAck: {
             Response: boolean;
             ErrorCode: string;
+        };
+        DatafastCheckoutRequest: {
+            buyer?: components["schemas"]["DatafastBuyerDetails"];
+        };
+        /** @description Dataweb phase-two buyer fields. Required for a fresh Datafast checkout; never defaulted. */
+        DatafastBuyerDetails: {
+            /** @enum {string} */
+            documentType: "cedula" | "ruc";
+            /** @description Cédula (10 digits; a dropped leading zero is restored) or 13-digit RUC (first 10 digits sent) */
+            document: string;
+            middleName?: string;
+            street: string;
+            postcode?: string;
+            /** @description ISO 3166-1 alpha-2; defaults to EC */
+            country?: string;
         };
         DatafastCheckout: {
             dcOrderId: string;
@@ -13650,6 +14312,8 @@ export interface components {
             erMaterializationRunId: string;
             /** @description Publish only when the candidate satisfies the approved high-confidence gate. */
             erMaterializationPublish: boolean;
+            /** @description Individually approve the candidate revision identified by erCandidateContentHash. Requires publication, strict admin access and all existing source checks. */
+            erApprovedPublicationHash?: string;
         };
         EventResearchMaterialization: {
             erMaterializationRunId: string;
@@ -16853,6 +17517,48 @@ export interface components {
             agreements: components["schemas"]["EventAgreement"][];
             planComments: components["schemas"]["EventWorkspaceAction"][];
         };
+        MusicNeighborhoodPreferences: {
+            style: string;
+            offers: string;
+            seeks: string;
+            shareEdges: boolean;
+            /** @default false */
+            useListening: boolean;
+        };
+        MusicNeighborhoodNode: {
+            /** Format: int64 */
+            partyId: number;
+            displayName: string;
+            /** @description The center follows this account */
+            edge: boolean;
+            fit: number;
+            mutual: number;
+            genre: boolean;
+            listening: boolean;
+            skill: boolean;
+            /** @description The viewer follows this account */
+            following: boolean;
+            /** Format: int64 */
+            revision: number;
+        };
+        AssignedTrialRequest: {
+            requestId: number;
+            studentId: number | null;
+            studentName: string | null;
+            assignedTeacherId: number | null;
+            subjectId: number;
+            subjectName: string | null;
+            status: string;
+            /** Format: date-time */
+            createdAt: string | null;
+            notes: string | null;
+            preferred: {
+                /** Format: date-time */
+                startAt: string;
+                /** Format: date-time */
+                endAt: string;
+            }[];
+        };
         SocialV2Me: {
             discoverable: boolean;
             personalized: boolean;
@@ -17003,6 +17709,18 @@ export interface components {
                 canonicalUrl: string;
             } | null;
         };
+        TaxonomyFacetCount: {
+            /** Format: uuid */
+            id: string;
+            count: number;
+        };
+        /** @description Each dimension's counts apply every other active filter but not that dimension's own selection. Genre counts include subgenre items. */
+        TaxonomyFacets: {
+            genres?: components["schemas"]["TaxonomyFacetCount"][];
+            countries?: components["schemas"]["TaxonomyFacetCount"][];
+            regions?: components["schemas"]["TaxonomyFacetCount"][];
+            cities?: components["schemas"]["TaxonomyFacetCount"][];
+        };
         DirectoryFacets: {
             entityTypes: {
                 [key: string]: number;
@@ -17014,6 +17732,7 @@ export interface components {
                 count: number;
             }[];
             total: number;
+            taxonomy?: components["schemas"]["TaxonomyFacets"];
         };
         DirectorySearchResponse: {
             items: components["schemas"]["DirectorySearchItem"][];
@@ -17064,6 +17783,127 @@ export interface components {
             genres: components["schemas"]["TaxonomyItem"][];
             languages: components["schemas"]["TaxonomyItem"][];
             cities: components["schemas"]["TaxonomyItem"][];
+        };
+        TaxonomyCountryOption: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameEs: string;
+            nameEn: string;
+        };
+        TaxonomyRegionOption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            countryId: string;
+            code: string;
+            type?: string;
+            nameEs: string;
+            nameEn: string;
+        };
+        TaxonomyCityOption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            countryId: string;
+            /** Format: uuid */
+            regionId?: string | null;
+            code: string;
+            nameEs: string;
+            nameEn: string;
+            latitude?: number | null;
+            longitude?: number | null;
+        };
+        TaxonomyGenreOption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            code: string;
+            slug?: string | null;
+            nameEs: string;
+            nameEn: string;
+        };
+        TaxonomyFilterOptions: {
+            countries: components["schemas"]["TaxonomyCountryOption"][];
+            regions: components["schemas"]["TaxonomyRegionOption"][];
+            cities: components["schemas"]["TaxonomyCityOption"][];
+            genres: components["schemas"]["TaxonomyGenreOption"][];
+        };
+        GenreSuggestionRequest: {
+            nameEs: string;
+            nameEn: string;
+            /** Format: uuid */
+            parentGenreId?: string | null;
+            /** @description The artist saw the near match and confirms the genre is different; the suggestion goes to review. */
+            confirmDistinct?: boolean | null;
+        };
+        GenreSummary: {
+            /** Format: uuid */
+            id: string;
+            nameEs: string;
+            nameEn: string;
+            /** Format: uuid */
+            parentId?: string | null;
+        };
+        GenreSuggestionCheck: {
+            /** @enum {string} */
+            verdict: "duplicate" | "similar" | "review" | "approve";
+            /** @description Cleaned and cased Spanish name that would be stored */
+            nameEs: string;
+            /** @description Cleaned and cased English name that would be stored */
+            nameEn: string;
+            normalizedKey: string;
+            match?: components["schemas"]["GenreSummary"] | null;
+            corrections: {
+                word: string;
+                suggestion: string;
+            }[];
+            reviewReasons: string[];
+        };
+        GenreSuggestion: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "merged";
+            submittedName: string;
+            nameEs: string;
+            nameEn: string;
+            /** Format: uuid */
+            parentGenreId?: string | null;
+            parentGenre?: components["schemas"]["GenreSummary"] | null;
+            reviewReasons: string[];
+            resolvedGenre?: components["schemas"]["GenreSummary"] | null;
+            suggestedBy: {
+                /** Format: int64 */
+                partyId: number;
+                displayName?: string | null;
+            };
+            reviewNote?: string | null;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+            automatic: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GenreSuggestionSubmission: {
+            suggestion: components["schemas"]["GenreSuggestion"];
+            /** @description An identical suggestion was already pending; it is returned instead of a new one. */
+            alreadySuggested: boolean;
+            check: components["schemas"]["GenreSuggestionCheck"];
+        };
+        GenreSuggestionApproval: {
+            approvedNameEs: string;
+            approvedNameEn: string;
+            /** Format: uuid */
+            approvedParentGenreId?: string | null;
+        };
+        GenreSuggestionRejection: {
+            rejectionNote: string;
+        };
+        GenreSuggestionMerge: {
+            /** Format: uuid */
+            mergeIntoGenreId: string;
         };
         /** @enum {string} */
         DirectoryProfileKind: "person" | "artist" | "band" | "project" | "organization" | "company" | "venue" | "studio" | "agency" | "label" | "distributor" | "school";
@@ -18284,10 +19124,19 @@ export interface components {
         OrderLookupToken: string;
         /** @description Stable caller-generated key. Reuse with a different request snapshot is rejected. */
         IdempotencyKey: string;
+        /** @description Repeatable country UUIDs (ORed). At most 50. */
+        TaxonomyCountryIds: string[];
+        /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+        TaxonomyRegionIds: string[];
+        /** @description Repeatable city UUIDs (ORed). At most 50. */
+        TaxonomyCityIds: string[];
+        /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+        TaxonomyGenreIds: string[];
         SearchQuery: string;
         /** @description Opaque stable keyset cursor */
         Cursor: string;
         Limit: number;
+        SuggestionId: string;
         Slug: string;
         "parameters-IdempotencyKey": string;
         ProfileId: string;
@@ -18305,6 +19154,190 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listCurrentHolderTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current holder credentials ordered by descending ticket ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentHolderTicket"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listProfilePhotos: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                partyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 visible photo albums, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePhotoPost"][];
+                };
+            };
+        };
+    };
+    createProfilePhotoPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    caption: string;
+                    fileIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created or replayed post ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Invalid photos or caption */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable profile */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request ID already used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeProfilePhotoPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: number;
+                postId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed by its author or profile owner */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Post unavailable to this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assistantChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @description Start and finish with a user turn. The combined limit is 32000 characters. */
+                "application/json": string[];
+            };
+        };
+        responses: {
+            /** @description Assistant reply */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Invalid conversation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI tooling access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Venice could not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listProductions: {
         parameters: {
             query?: never;
@@ -22861,6 +23894,133 @@ export interface operations {
             };
         };
     };
+    listMyAssignedTrialRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trial requests currently assigned to the signed-in teacher, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedTrialRequest"][];
+                };
+            };
+            /** @description School access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTrialRequestContactDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Student contact information and notes for this request, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        contactEmail: string | null;
+                        contactPhone: string | null;
+                        followUp: {
+                            authorName: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description School access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown request or not assigned to the teacher. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveTrialRequestFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Note recorded or identical note already saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid note. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description School access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown request or not assigned to the teacher. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Note key already used for different text. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     createSchoolStudent: {
         parameters: {
             query?: never;
@@ -22919,6 +24079,73 @@ export interface operations {
             };
             /** @description The accepted request has different details. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMusicNeighborhood: {
+        parameters: {
+            query?: {
+                center?: number;
+                mode?: "artist" | "collaborator";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible outgoing edges of the center and viewer-specific musical fit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        center: string;
+                        preferences: components["schemas"]["MusicNeighborhoodPreferences"] | null;
+                        items: components["schemas"]["MusicNeighborhoodNode"][];
+                    };
+                };
+            };
+            /** @description Unavailable center or disabled social service */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveMusicNeighborhoodPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicNeighborhoodPreferences"];
+            };
+        };
+        responses: {
+            /** @description Preferences saved for the authenticated account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        saved: boolean;
+                    };
+                };
+            };
+            /** @description Invalid preferences */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23773,6 +25000,14 @@ export interface operations {
                 event_type_id?: string;
                 /** @description Stable UUID of an active state in the persisted `social-event-lifecycle` workflow. */
                 workflow_state_id?: string;
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
             };
             header?: never;
             path?: never;
@@ -24165,6 +25400,59 @@ export interface operations {
             };
             /** @description Mutation rate limit exceeded */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listEventAttendees: {
+        parameters: {
+            query: {
+                status: "accepted" | "maybe";
+                after?: number;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 profiles visible to the viewer, ordered by stable RSVP identifier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nextCursor: string | null;
+                        items: {
+                            id: string;
+                            name: string;
+                            avatarUrl: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid status or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Event is missing or inaccessible */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26351,7 +27639,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatafastCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description Hosted Datafast checkout resource */
             200: {
@@ -26361,6 +27654,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatafastCheckout"];
                 };
+            };
+            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Course order not found */
             404: {
@@ -27659,6 +28959,61 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FanProfile"];
                 };
+            };
+        };
+    };
+    uploadFanAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Photo stored and profile updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FanProfile"];
+                };
+            };
+            /** @description Missing, extra or empty upload field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fan or customer access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The photo is larger than 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a JPEG */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30254,6 +31609,153 @@ export interface operations {
             };
         };
     };
+    markChatThreadRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatThreadReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Receipt stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid identifiers */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a participant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current channels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannels"];
+                };
+            };
+        };
+    };
+    updateNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChannels"];
+            };
+        };
+        responses: {
+            /** @description Saved channels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannels"];
+                };
+            };
+        };
+    };
+    registerPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRegister"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported provider, platform or token */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Push notifications are not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRevoke"];
+            };
+        };
+        responses: {
+            /** @description Revoked (or already inactive) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid token */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exchangeDriveToken: {
         parameters: {
             query?: never;
@@ -30378,6 +31880,14 @@ export interface operations {
                 countryId?: string;
                 /** @description Canonical persisted genre UUID; copied labels and slugs are not accepted. */
                 genreId?: string;
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
             };
             header?: never;
             path?: never;
@@ -33508,7 +35018,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatafastCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description Bound Datafast hosted checkout resource */
             200: {
@@ -33518,6 +35033,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatafastCheckout"];
                 };
+            };
+            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Order not found or lookup token invalid */
             404: {
@@ -35170,7 +36692,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatafastCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description Bound Datafast hosted-checkout resource */
             200: {
@@ -35180,6 +36707,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatafastCheckout"];
                 };
+            };
+            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Booking order not found */
             404: {
@@ -35563,6 +37097,14 @@ export interface operations {
                 /** @description Opaque stable keyset cursor */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
             };
             header?: never;
             path?: never;
@@ -35629,6 +37171,362 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DirectoryTaxonomies"];
+                };
+            };
+        };
+    };
+    getTaxonomyFilterOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filter options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyFilterOptions"];
+                };
+            };
+        };
+    };
+    checkGenreSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenreSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Normalized names and the verdict */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestionCheck"];
+                };
+            };
+            /** @description Unsafe or out-of-range name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only artists can suggest genres */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitGenreSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenreSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored or shared suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestionSubmission"];
+                };
+            };
+            /** @description Unsafe or out-of-range name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only artists can suggest genres */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or probable typo of an existing genre (body is a GenreSuggestionCheck) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestionCheck"];
+                };
+            };
+            /** @description Ten pending or twenty suggestions in the last day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyGenreSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestion"][];
+                };
+            };
+        };
+    };
+    listGenreSuggestionQueue: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "merged" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestion"][];
+                };
+            };
+            /** @description Administrator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveGenreSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenreSuggestionApproval"];
+            };
+        };
+        responses: {
+            /** @description Approved suggestion with its new genre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestion"];
+                };
+            };
+            /** @description Already decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rejectGenreSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenreSuggestionRejection"];
+            };
+        };
+        responses: {
+            /** @description Rejected suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestion"];
+                };
+            };
+            /** @description Already decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mergeGenreSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenreSuggestionMerge"];
+            };
+        };
+        responses: {
+            /** @description Suggestion resolved to an existing genre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreSuggestion"];
+                };
+            };
+            /** @description Already decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRadioStreamFacets: {
+        parameters: {
+            query?: {
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyFacets"];
+                };
+            };
+        };
+    };
+    getPublicMusicReleaseFacets: {
+        parameters: {
+            query?: {
+                q?: string;
+                artistPartyId?: number;
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyFacets"];
+                };
+            };
+        };
+    };
+    getSocialEventFacets: {
+        parameters: {
+            query?: {
+                city?: string;
+                scope?: string;
+                start_after?: string;
+                event_type_id?: string;
+                workflow_state_id?: string;
+                artistId?: string;
+                venueId?: string;
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyFacets"];
                 };
             };
         };
@@ -35773,6 +37671,35 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    listPublicVenueUpcomingEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upcoming and ongoing public events at this venue, ordered by start time and ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        /** Format: date-time */
+                        startTime: string;
+                        /** @description Event time zone when supplied by the organizer. */
+                        timezone?: string | null;
+                    }[];
+                };
+            };
         };
     };
     setDirectoryAgeAssurance: {
@@ -37527,7 +39454,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatafastCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description Bound Datafast hosted checkout */
             200: {
@@ -37537,6 +39469,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatafastCheckout"];
                 };
+            };
+            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Order not found or lookup token does not match */
             404: {
@@ -37964,7 +39903,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatafastCheckoutRequest"];
+            };
+        };
         responses: {
             /** @description Bound Datafast hosted checkout */
             200: {
@@ -37974,6 +39918,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatafastCheckout"];
                 };
+            };
+            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Quote not found or lookup token does not match */
             404: {
@@ -38920,6 +40871,119 @@ export interface operations {
             };
             /** @description Resource unavailable to this account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    issueCommunityReferralCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Referral code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimCommunityReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    referralToken: string;
+                    consentToAttribution: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted or previously accepted for the same inviter */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request or missing consent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ineligible account or code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCommunityReferralSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All-time totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        referredAccounts: number;
+                        /** Format: int64 */
+                        activatedAccounts: number;
+                    };
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administrator required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41765,6 +43829,14 @@ export interface operations {
                 q?: string;
                 limit?: number;
                 offset?: number;
+                /** @description Repeatable country UUIDs (ORed). At most 50. */
+                countryIds?: components["parameters"]["TaxonomyCountryIds"];
+                /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
+                regionIds?: components["parameters"]["TaxonomyRegionIds"];
+                /** @description Repeatable city UUIDs (ORed). At most 50. */
+                cityIds?: components["parameters"]["TaxonomyCityIds"];
+                /** @description Repeatable genre UUIDs (ORed); each includes its subgenres. At most 50. */
+                genreIds?: components["parameters"]["TaxonomyGenreIds"];
             };
             header?: {
                 /** @description Accepted only through the existing trusted-edge configuration. Absent, ignored or invalid values use the existing unknown-territory policy; the browser does not choose this value. */

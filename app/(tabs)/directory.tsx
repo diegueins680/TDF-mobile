@@ -1,8 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
-import { useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +10,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -25,13 +23,27 @@ import {
   type DirectorySearchItem,
 } from '../../src/api/directory';
 import { useAnalytics } from '../../src/analytics/AnalyticsProvider';
+import { shareDirectoryEntry } from '../../src/lib/directorySharing';
 import { useDebouncedValue } from '../../src/hooks/useDebouncedValue';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
+import { formatEventMoment } from '../../src/lib/time';
+import { directoryKindLabel, directoryResultCountLabel } from '../../src/lib/directoryLabels';
+import { describeApiError } from '../../src/api/client';
+import { useToast } from '../../src/hooks/useToast';
+import { Toast } from '../../src/components/Toast';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 import { DirectoryPreviewImage } from '../../src/components/DirectoryPreviewImage';
+import { TaxonomyFilterBar } from '../../src/features/taxonomyFilters/TaxonomyFilterBar';
+import {
+  resolveTaxonomyLanguage,
+  taxonomyName,
+  taxonomySelectionKey,
+  type TaxonomyRouteParams,
+} from '../../src/features/taxonomyFilters/taxonomyFilterModel';
+import { useSharedCityDefault } from '../../src/features/taxonomyFilters/useSharedCityDefault';
+import { useSurfaceTaxonomyFilters, useTaxonomyFilterOptions } from '../../src/features/taxonomyFilters/useTaxonomyFilters';
 
-const CITY_STORAGE_KEY = 'tdf-mobile/directory-city-id';
 type ViewMode = 'list' | 'grid' | 'map';
 type EntityFilter = 'all' | DirectoryEntityType;
 
@@ -49,11 +61,11 @@ const MODE_OPTIONS: ReadonlyArray<{ id: ViewMode; label: string }> = [
   { id: 'map', label: 'Mapa' },
 ];
 
-const detailHref = (item: DirectorySearchItem): Href => {
+const directoryTarget = (item: DirectorySearchItem) => {
   // Listings derived from an artist profile open that canonical profile.
-  if (item.sourceProfile) return `/directory/profile/${encodeURIComponent(item.sourceProfile.slug)}` as Href;
-  const resource = item.type === 'profile' || item.type === 'classified' ? item.slug : item.id;
-  return `/directory/${item.type}/${encodeURIComponent(resource)}` as Href;
+  if (item.sourceProfile) return { kind: 'profile' as const, identifier: item.sourceProfile.slug };
+  const identifier = item.type === 'profile' || item.type === 'classified' ? item.slug : item.id;
+  return { kind: item.type, identifier, canonicalPath: item.canonicalPath };
 };
 
 export default function DirectoryScreen() {
@@ -61,21 +73,22 @@ export default function DirectoryScreen() {
   const analytics = useAnalytics();
   const { token } = useAuth();
   const { locale } = useUserSettings();
+  const toast = useToast();
+  const showToast = toast.show;
+  const language = resolveTaxonomyLanguage(locale);
   const { colors } = useAppTheme();
+  const routeParams = useLocalSearchParams() as TaxonomyRouteParams;
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 300);
   const [entityType, setEntityType] = useState<EntityFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [cityId, setCityId] = useState<string | undefined>();
   const [location, setLocation] = useState<{ latitude: number; longitude: number }>();
   const [radiusKm, setRadiusKm] = useState(25);
   const [professionId, setProfessionId] = useState<string>();
   const [serviceId, setServiceId] = useState<string>();
   const [instrumentId, setInstrumentId] = useState<string>();
-  const [genreId, setGenreId] = useState<string>();
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [availableOnly, setAvailableOnly] = useState(false);
-  const cityInitialized = useRef(false);
 
   const taxonomies = useQuery({
     queryKey: ['directory-taxonomies', locale],
@@ -83,36 +96,37 @@ export default function DirectoryScreen() {
     staleTime: 30 * 60 * 1000,
   });
 
-  useEffect(() => {
-    if (!taxonomies.data || cityInitialized.current) return;
-    cityInitialized.current = true;
-    void AsyncStorage.getItem(CITY_STORAGE_KEY).then((stored) => {
-      const available = taxonomies.data?.cities ?? [];
-      const selected = available.find((city) => city.id === stored)
-        ?? available.find((city) => city.code === 'quito-ec-p')
-        ?? available.find((city) => city.name.trim().toLocaleLowerCase().includes('quito'))
-        ?? available[0];
-      if (selected) setCityId(selected.id);
-    });
-  }, [taxonomies.data]);
+  // TAX-FILTER-001: country, region, city and genre come from the shared
+  // filter set (or this section's own override, e.g. from a deep link).
+  const taxonomyOptions = useTaxonomyFilterOptions();
+  useSharedCityDefault(taxonomyOptions.data);
+  const taxonomyFilters = useSurfaceTaxonomyFilters({ routeParams });
+  const taxonomySelection = taxonomyFilters.selection;
+  const cityIds = taxonomySelection.cityIds;
+  const firstCityId = cityIds[0];
 
   const search = useInfiniteQuery({
     queryKey: [
-      'directory-search', debouncedQuery, entityType, cityId,
+      'directory-search', debouncedQuery, entityType, taxonomySelectionKey(taxonomySelection),
       location?.latitude, location?.longitude, radiusKm, professionId, serviceId,
-      instrumentId, genreId, remoteOnly, availableOnly,
+      instrumentId, remoteOnly, availableOnly,
     ],
+    enabled: taxonomyFilters.ready,
+    // Keep the current results (and the open filter sheet) while new filters load.
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam }) => Directory.search({
       q: debouncedQuery.trim() || undefined,
       entityType: entityType === 'all' ? undefined : entityType,
-      cityId,
+      countryIds: taxonomySelection.countryIds,
+      regionIds: taxonomySelection.regionIds,
+      cityIds: taxonomySelection.cityIds,
+      genreIds: taxonomySelection.genreIds,
       latitude: location?.latitude,
       longitude: location?.longitude,
       radiusKm: location ? radiusKm : undefined,
       professionId,
       serviceId,
       instrumentId,
-      genreId,
       remote: remoteOnly || undefined,
       available: availableOnly || undefined,
       cursor: pageParam,
@@ -124,7 +138,8 @@ export default function DirectoryScreen() {
 
   const items = useMemo(() => search.data?.pages.flatMap((page) => page.items) ?? [], [search.data]);
   const sponsored = search.data?.pages[0]?.sponsoredItems ?? [];
-  const selectedCity = taxonomies.data?.cities.find((city) => city.id === cityId);
+  const firstCity = taxonomyOptions.data?.cities.find((city) => city.id === firstCityId);
+  const selectedCityName = firstCity ? taxonomyName(firstCity, language) : undefined;
 
   useEffect(() => {
     if (!search.isFetched || items.length || !debouncedQuery.trim()) return;
@@ -132,26 +147,27 @@ export default function DirectoryScreen() {
       platform: 'mobile',
       query_length: debouncedQuery.trim().length,
       entity_type: entityType,
-      city_id: cityId,
+      city_id: firstCityId,
     });
-  }, [analytics, cityId, debouncedQuery, entityType, items.length, search.isFetched]);
-
-  const chooseCity = useCallback((nextCityId: string) => {
-    setCityId(nextCityId);
-    setLocation(undefined);
-    void AsyncStorage.setItem(CITY_STORAGE_KEY, nextCityId);
-    analytics.capture('directory_city_selected', { platform: 'mobile', city_id: nextCityId });
-  }, [analytics]);
+  }, [analytics, firstCityId, debouncedQuery, entityType, items.length, search.isFetched]);
 
   const requestLocation = useCallback(async () => {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== Location.PermissionStatus.GRANTED) {
-      Alert.alert('Ubicación no compartida', 'Puedes seguir buscando por la ciudad elegida.');
-      return;
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        Alert.alert('Ubicación no compartida', 'Puedes seguir buscando por la ciudad elegida.');
+        return;
+      }
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLocation({ latitude: current.coords.latitude, longitude: current.coords.longitude });
+      analytics.capture('directory_location_consent_granted', { platform: 'mobile' });
+    } catch {
+      // Location services off, no GPS fix or a timeout: searching by city still works.
+      Alert.alert(
+        'No pudimos obtener tu ubicación',
+        'Revisa que la ubicación del teléfono esté activada e inténtalo de nuevo. Puedes seguir buscando por ciudad.',
+      );
     }
-    const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    setLocation({ latitude: current.coords.latitude, longitude: current.coords.longitude });
-    analytics.capture('directory_location_consent_granted', { platform: 'mobile' });
   }, [analytics]);
 
   const saveSearch = useCallback(async () => {
@@ -161,26 +177,29 @@ export default function DirectoryScreen() {
     }
     try {
       await Directory.saveSearch({
-        name: debouncedQuery.trim() || `Oportunidades en ${selectedCity?.name ?? 'mi ciudad'}`,
+        name: debouncedQuery.trim() || `Oportunidades en ${selectedCityName ?? 'mi ciudad'}`,
         canonicalQuery: {
-          q: debouncedQuery.trim(), entityType, cityId, radiusKm: location ? radiusKm : undefined,
-          professionId, serviceId, instrumentId, genreId,
+          q: debouncedQuery.trim(), entityType, radiusKm: location ? radiusKm : undefined,
+          professionId, serviceId, instrumentId,
+          countryIds: taxonomySelection.countryIds, regionIds: taxonomySelection.regionIds,
+          cityIds: taxonomySelection.cityIds, genreIds: taxonomySelection.genreIds,
           remote: remoteOnly, available: availableOnly,
         },
         alertsEnabled: true,
         alertFrequency: 'daily',
       });
-      Alert.alert('Búsqueda guardada', 'Te avisaremos una sola vez por cada coincidencia nueva.');
+      showToast('Búsqueda guardada. Te avisaremos una sola vez por cada coincidencia nueva.', 5000);
     } catch (error) {
-      Alert.alert('No pudimos guardarla', error instanceof Error ? error.message : 'Inténtalo nuevamente.');
+      Alert.alert('No pudimos guardar la búsqueda', describeApiError(error, 'Inténtalo de nuevo.'));
     }
-  }, [availableOnly, cityId, debouncedQuery, entityType, genreId, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCity?.name, serviceId, token]);
+  }, [showToast, availableOnly, debouncedQuery, entityType, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCityName, serviceId, taxonomySelection, token]);
 
   const openItem = useCallback((item: DirectorySearchItem) => {
     analytics.capture('directory_result_opened', {
       platform: 'mobile', entity_type: item.type, entity_id: item.id, sponsored: item.sponsored,
     });
-    router.push(detailHref(item));
+    const { kind, identifier } = directoryTarget(item);
+    router.push(`/directory/${kind}/${encodeURIComponent(identifier)}` as Href);
   }, [analytics, router]);
 
   const renderResult = useCallback(({ item }: { item: DirectorySearchItem }) => (
@@ -200,12 +219,14 @@ export default function DirectoryScreen() {
         returnKeyType="search"
         style={[styles.searchInput, { color: colors.textPrimary, backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
       />
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Ciudad</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {(taxonomies.data?.cities ?? []).map((city) => (
-          <FilterChip key={city.id} label={city.name} selected={city.id === cityId} onPress={() => chooseCity(city.id)} />
-        ))}
-      </ScrollView>
+      <TaxonomyFilterBar
+        filters={taxonomyFilters}
+        options={taxonomyOptions.data}
+        optionsLoading={taxonomyOptions.isLoading}
+        optionsError={taxonomyOptions.isError}
+        facets={search.data?.pages[0]?.facets.taxonomy}
+        language={language}
+      />
       <View style={styles.actionsRow}>
         <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void requestLocation()}>
           <Text style={{ color: colors.textPrimary }}>{location ? 'Ubicación activa' : 'Usar mi ubicación'}</Text>
@@ -237,7 +258,6 @@ export default function DirectoryScreen() {
       <TaxonomyFilterRow label="Profesión" items={taxonomies.data?.professions ?? []} selectedId={professionId} onSelect={setProfessionId} />
       <TaxonomyFilterRow label="Servicio" items={taxonomies.data?.serviceOfferings ?? []} selectedId={serviceId} onSelect={setServiceId} />
       <TaxonomyFilterRow label="Instrumento" items={taxonomies.data?.instruments ?? []} selectedId={instrumentId} onSelect={setInstrumentId} />
-      <TaxonomyFilterRow label="Género" items={taxonomies.data?.genres ?? []} selectedId={genreId} onSelect={setGenreId} />
       <View style={styles.chipRow}>
         <FilterChip label="Remoto" selected={remoteOnly} onPress={() => setRemoteOnly((value) => !value)} />
         <FilterChip label="Disponible" selected={availableOnly} onPress={() => setAvailableOnly((value) => !value)} />
@@ -253,18 +273,25 @@ export default function DirectoryScreen() {
           {sponsored.map((item) => <ResultCard key={`${item.type}:${item.id}`} item={item} onOpen={() => openItem(item)} />)}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>Resultados orgánicos · {search.data?.pages[0]?.facets.total ?? 0}</Text>
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? 'Resultados' : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0)}</Text>
     </View>
   );
 
-  if (search.isLoading || taxonomies.isLoading) {
+  // A failed search is not "no matches": say so and offer to retry.
+  const searchFailed = search.isError && items.length === 0;
+
+  if (!taxonomyFilters.ready || search.isLoading || taxonomies.isLoading) {
     return <SafeAreaView style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel="Buscando" color={colors.actionPrimary} /></SafeAreaView>;
   }
 
   if (viewMode === 'map') {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
-        <ScrollView contentContainerStyle={styles.listContent}>{header}<MapResults items={items} /></ScrollView>
+        <ScrollView contentContainerStyle={styles.listContent}>
+          {header}
+          {searchFailed ? <SearchErrorState onRetry={() => void search.refetch()} retrying={search.isRefetching} /> : <MapResults items={items} />}
+        </ScrollView>
+        <Toast opacity={toast.opacity} message={toast.message} />
       </SafeAreaView>
     );
   }
@@ -272,6 +299,7 @@ export default function DirectoryScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
       <FlatList
+        testID="directoryResults"
         key={viewMode}
         data={items}
         keyExtractor={(item) => `${item.type}:${item.id}`}
@@ -280,11 +308,14 @@ export default function DirectoryScreen() {
         columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState hasQuery={Boolean(debouncedQuery.trim())} />}
+        ListEmptyComponent={searchFailed
+          ? <SearchErrorState onRetry={() => void search.refetch()} retrying={search.isRefetching} />
+          : <EmptyState hasQuery={Boolean(debouncedQuery.trim())} />}
         ListFooterComponent={search.hasNextPage ? <ActivityIndicator color={colors.actionPrimary} /> : null}
         onEndReached={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }}
         refreshControl={<RefreshControl refreshing={search.isRefetching} onRefresh={() => void search.refetch()} />}
       />
+      <Toast opacity={toast.opacity} message={toast.message} />
     </SafeAreaView>
   );
 }
@@ -330,16 +361,17 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
 }
 
 // Event cards show when the event starts (the search item's effectiveAt).
-const formatEventDate = (value: string | null | undefined) => {
+// Search items carry no zone of their own, so they use the user's zone, then the phone's.
+const formatEventDate = (value: string | null | undefined, userTimeZone?: string | null) => {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
+  return formatEventMoment(value, { locale: 'es-EC', userTimeZone, fallback: '' }) || null;
 };
 
 function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchItem; compact?: boolean; onOpen: () => void }) {
   const { colors } = useAppTheme();
-  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt) : null;
+  const target = directoryTarget(item);
+  const { timezone } = useUserSettings();
+  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt, timezone) : null;
   return (
     <View style={[styles.card, compact && styles.cardCompact, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
       <Pressable
@@ -349,7 +381,7 @@ function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchIt
         style={styles.cardLink}
       >
         <DirectoryPreviewImage kind={item.type} imageUrl={item.imageUrl} label={item.title} aspectRatio={compact ? 4 / 3 : 16 / 9} />
-        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{item.type.toUpperCase()}</Text>
+        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(item.type).toUpperCase()}</Text>
         <Text numberOfLines={2} style={[styles.cardTitle, { color: colors.textPrimary }]}>{item.title}</Text>
         {item.subtitle ? <Text numberOfLines={2} style={{ color: colors.textSecondary }}>{item.subtitle}</Text> : null}
         {eventDate ? <Text accessibilityLabel={`Fecha del evento: ${eventDate}`} style={[styles.badge, { color: colors.actionPrimary }]}>{eventDate}</Text> : null}
@@ -362,7 +394,7 @@ function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchIt
       <View style={styles.actionsRow}>
         {item.modality?.remote ? <Text style={[styles.badge, { color: colors.success }]}>Remoto</Text> : null}
         {item.modality?.travel ? <Text style={[styles.badge, { color: colors.success }]}>Viaja</Text> : null}
-        <Pressable accessibilityRole="button" style={styles.cardAction} onPress={() => void Share.share({ message: `${item.title} — TDF`, url: String(detailHref(item)) })}>
+        <Pressable accessibilityRole="button" style={styles.cardAction} onPress={() => void shareDirectoryEntry(item.title, target.kind, target.identifier, target.canonicalPath)}>
           <Text style={{ color: colors.actionPrimary }}>Compartir</Text>
         </Pressable>
       </View>
@@ -388,6 +420,25 @@ function MapResults({ items }: { items: DirectorySearchItem[] }) {
           <Text style={{ color: colors.actionPrimary }}>Abrir ubicación aproximada en OSM</Text>
         </Pressable>
       )) : <Text style={{ color: colors.textSecondary }}>No hay resultados con ubicación pública aproximada. Prueba otra ciudad o resultados remotos.</Text>}
+    </View>
+  );
+}
+
+function SearchErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.empty} accessibilityRole="alert">
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>No pudimos cargar los resultados</Text>
+      <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>Comprueba tu conexión e inténtalo de nuevo.</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: retrying, busy: retrying }}
+        disabled={retrying}
+        style={[styles.secondaryButton, { borderColor: colors.actionPrimary }]}
+        onPress={onRetry}
+      >
+        <Text style={{ color: colors.actionPrimary, fontWeight: '800' }}>{retrying ? 'Reintentando…' : 'Reintentar'}</Text>
+      </Pressable>
     </View>
   );
 }

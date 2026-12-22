@@ -1,4 +1,5 @@
 import { del, get, post, put } from './client';
+import { appendTaxonomyParams, type TaxonomySelection } from './taxonomy';
 import { Platform } from 'react-native';
 import type { components } from './generated/types';
 import type {
@@ -56,6 +57,7 @@ type BackendEventDTO = {
   eventDescription?: string | null;
   eventStart: string;
   eventEnd?: string | null;
+  eventTimezone?: string | null;
   eventVenueId?: string | null;
   eventPriceCents?: number | null;
   eventCurrency?: string | null;
@@ -223,6 +225,13 @@ type BackendTicketDTO = {
   ticketCreatedAt?: string | null;
   ticketUpdatedAt?: string | null;
 };
+
+type BackendEventAdminAccessDTO = {
+  eaaEventId?: ID | null;
+  eaaAccess?: string | null;
+};
+
+export type EventAdminAccess = 'owner' | 'admin' | 'none';
 
 type BackendTicketOrderDTO = {
   ticketOrderId?: ID | null;
@@ -445,6 +454,8 @@ export const Events = {
     venueId?: ID;
     eventTypeId?: string;
     scope?: 'subscribed' | 'all';
+    /** TAX-FILTER-001: venue place and lineup genre filters. */
+    taxonomy?: Partial<TaxonomySelection> | null;
   }): Promise<SocialEvent[]> => {
     const query = new URLSearchParams();
     const city = filters?.city?.trim();
@@ -473,6 +484,7 @@ export const Events = {
     if (artistId) query.append('artistId', artistId);
     if (venueId) query.append('venueId', venueId);
     if (eventTypeId) query.append('event_type_id', eventTypeId);
+    appendTaxonomyParams(query, filters?.taxonomy);
 
     const url = `/social-events/events${query.toString() ? `?${query.toString()}` : ''}`;
     const events = await get<BackendEventDTO[]>(url);
@@ -516,6 +528,7 @@ export const Events = {
       description: event.description ?? null,
       startTime: event.startTime,
       endTime: event.endTime ?? null,
+      timezone: normalizeOptionalText(event.timezone) ?? null,
       venueId: event.venue?.id ?? 0,
       venue,
       artistIds: [],
@@ -606,6 +619,12 @@ export const Events = {
     const suffix = query.toString() ? `?${query.toString()}` : '';
     const orders = await get<BackendTicketOrderDTO[]>(`/social-events/events/${eventId}/ticket-orders${suffix}`);
     return orders.map((order) => mapTicketOrderDto(order, eventId));
+  },
+
+  listMyTickets: async (): Promise<EventTicket[]> => {
+    const tickets = await get<components['schemas']['CurrentHolderTicket'][]>('/social-events/tickets');
+    return tickets.filter((ticket) => normalizeOptionalText(ticket.ticketCode) && normalizeOptionalText(ticket.ticketStatus))
+      .map((ticket, index) => mapTicketDto(ticket, '', index));
   },
 
   listMyTicketOrders: async (status?: string): Promise<EventTicketOrder[]> => {
@@ -699,6 +718,36 @@ export const Events = {
       { ticketOrderStatus: status },
     );
     return mapTicketOrderDto(dto, eventId);
+  },
+
+  /**
+   * The signed-in party's administration level for one event: 'owner' for the
+   * organizer, 'admin' for a delegated event administrator, otherwise 'none'.
+   */
+  getAdminAccess: async (eventId: ID): Promise<EventAdminAccess> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) return 'none';
+    const dto = await get<BackendEventAdminAccessDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/admin-access`,
+    );
+    const access = normalizeOptionalText(dto?.eaaAccess)?.toLowerCase();
+    return access === 'owner' || access === 'admin' ? access : 'none';
+  },
+
+  /**
+   * Door check-in of one ticket by its code. Online only: the server decides
+   * whether the ticket is admitted, and the code is sent exactly as read (trimmed).
+   */
+  checkInTicket: async (eventId: ID, ticketCode: string): Promise<EventTicket> => {
+    const normalizedEventId = normalizePositiveIntegerIdParam(eventId);
+    if (!normalizedEventId) throw new Error('Evento inválido.');
+    const code = ticketCode.trim();
+    if (!code) throw new Error('Escribe el código de la entrada.');
+    const dto = await post<BackendTicketDTO>(
+      `/social-events/events/${encodeURIComponent(normalizedEventId)}/tickets/check-in`,
+      { ticketCheckInTicketCode: code },
+    );
+    return mapTicketDto(dto, '');
   },
 
   // RSVP management
@@ -1067,6 +1116,7 @@ function mapBackendEventToFrontend(
     description: e.eventDescription || null,
     startTime: e.eventStart, // ISO string from backend
     endTime: e.eventEnd ?? null,
+    timezone: normalizeOptionalText(e.eventTimezone) ?? null,
     venueId: normalizeVenueId(e.eventVenueId),
     venue: venueOverride,
     artistIds: artists.map((a) => a.id),

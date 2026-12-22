@@ -1,4 +1,5 @@
-import type { components } from './generated/types';
+import { z } from 'zod';
+import type { components, operations } from './generated/types';
 import type { AxiosRequestConfig } from 'axios';
 import { del, get, patch, post, put } from './client';
 
@@ -36,14 +37,24 @@ export interface DirectorySearchQuery {
   dateTo?: string;
   cursor?: string;
   limit?: number;
+  /** TAX-FILTER-001: repeatable taxonomy filters (`cityIds=a&cityIds=b`). */
+  countryIds?: string[];
+  regionIds?: string[];
+  cityIds?: string[];
+  genreIds?: string[];
 }
 
-const queryString = (query: DirectorySearchQuery): string => {
-  const entries = Object.entries(query).flatMap(([key, value]) => (
-    value === undefined || value === null || value === ''
-      ? []
-      : [`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`]
-  ));
+type QueryValue = string | number | boolean | null | undefined | ReadonlyArray<string>;
+
+const queryString = (query: Record<string, QueryValue>): string => {
+  const entries = Object.entries(query).flatMap(([key, value]) => {
+    const values = Array.isArray(value) ? value : [value];
+    return values.flatMap((item) => (
+      item === undefined || item === null || item === ''
+        ? []
+        : [`${encodeURIComponent(key)}=${encodeURIComponent(String(item))}`]
+    ));
+  });
   return entries.length ? `?${entries.join('&')}` : '';
 };
 
@@ -53,9 +64,17 @@ const idempotencyConfig = (key?: string) => ({
   },
 });
 
+type VenueAgenda = operations['listPublicVenueUpcomingEvents']['responses'][200]['content']['application/json'];
+const venueAgendaSchema = z.array(z.object({
+  id: z.string(),
+  title: z.string(),
+  startTime: z.string().datetime({ offset: true }),
+  timezone: z.string().nullish(),
+}).transform(({ id, title, startTime, timezone }) => ({ id, title, startTime, timezone })));
+
 export const Directory = {
   search: (query: DirectorySearchQuery = {}) =>
-    get<DirectorySearchResponse>(`/directory/search${queryString(query)}`),
+    get<DirectorySearchResponse>(`/directory/search${queryString({ ...query })}`),
   taxonomies: (locale = 'es') =>
     get<DirectoryTaxonomies>(`/directory/taxonomies?locale=${encodeURIComponent(locale)}`),
   profile: (slug: string) =>
@@ -68,6 +87,10 @@ export const Directory = {
     get<components['schemas']['PublicDirectoryEvent']>(`/directory/events/${encodeURIComponent(id)}`),
   venue: (id: string) =>
     get<components['schemas']['PublicDirectoryVenue']>(`/directory/venues/${encodeURIComponent(id)}`),
+  venueUpcomingEvents: async (id: string, signal?: AbortSignal): Promise<VenueAgenda> => {
+    const response = await get<unknown>(`/directory/venues/${encodeURIComponent(id)}/upcoming-events`, { signal });
+    return venueAgendaSchema.parse(response);
+  },
   managedProfiles: () => get<ManagedDirectoryProfile[]>('/directory/profiles'),
   managedClassifieds: () => get<ManagedClassified[]>('/directory/classifieds'),
   setAgeAssurance: (body: components['schemas']['AgeAssuranceRequest']) =>

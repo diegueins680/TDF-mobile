@@ -1,6 +1,7 @@
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { clearTicketWallet } from '../lib/ticketWalletCache';
 import axios from 'axios';
 import { AppState, Platform } from 'react-native';
 
@@ -25,6 +26,7 @@ type AuthContextValue = {
   modules: string[];
   featureFlags: string[];
   loading: boolean;
+  logoutState: 'idle' | 'pending' | 'failed' | 'complete';
   setToken: (
     next: string | null,
     nextPartyId?: string | number | null,
@@ -169,6 +171,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [partyId, setPartyIdState] = useState<string | null>(null);
   const [session, setSessionState] = useState<AuthSessionSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  // This provider survives the query/account boundary that remounts screens.
+  const [logoutState, setLogoutState] = useState<AuthContextValue['logoutState']>('idle');
   const isMountedRef = useRef(true);
   const profileLookupIdRef = useRef(0);
   const authVersionRef = useRef(0);
@@ -406,6 +410,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     const persistence = persistStoredToken(normalized);
+    // Offline ticket codes belong to the account that just signed out.
+    if (normalized === null) void clearTicketWallet();
 
     if (normalized && normalizedPartyId === null) {
       void refreshPartyId(normalized);
@@ -414,6 +420,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [applyAuthState, persistStoredToken, refreshPartyId]);
 
   const setToken = useCallback<AuthContextValue['setToken']>((next, nextPartyId, nextSession) => {
+    setLogoutState('idle');
     void updateToken(next, nextPartyId, nextSession);
   }, [updateToken]);
   // Logout revokes this device's push token with the still-valid session first.
@@ -425,9 +432,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setToken(null);
   }, [setToken]);
   const clearTokenPersisted = useCallback(async () => {
+    setLogoutState('pending');
+    // The revoke carries the captured credential, so clearing can start at once
+    // and a login made while it runs is never replaced by this logout.
     const current = appliedTokenRef.current;
-    if (current) await revokePushRegistration(current).catch(() => undefined);
-    return updateToken(null);
+    const revoke = current ? revokePushRegistration(current).catch(() => undefined) : Promise.resolve();
+    const persistence = updateToken(null);
+    const logoutVersion = authVersionRef.current;
+    try {
+      const durable = await persistence;
+      await revoke;
+      if (isMountedRef.current && authVersionRef.current === logoutVersion) {
+        setLogoutState(durable ? 'complete' : 'failed');
+      }
+      return durable;
+    } catch (error) {
+      if (isMountedRef.current && authVersionRef.current === logoutVersion) setLogoutState('failed');
+      throw error;
+    }
   }, [updateToken]);
 
   const value = useMemo<AuthContextValue>(
@@ -440,12 +462,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       modules: session?.modules ?? [],
       featureFlags: session?.featureFlags ?? [],
       loading,
+      logoutState,
       setToken,
       clearToken,
       clearTokenPersisted,
       refreshSession,
     }),
-    [sessionEpoch, token, partyId, session, loading, setToken, clearToken, clearTokenPersisted, refreshSession]
+    [sessionEpoch, token, partyId, session, loading, logoutState, setToken, clearToken, clearTokenPersisted, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

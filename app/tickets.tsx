@@ -1,6 +1,7 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,13 +17,34 @@ import { Events } from '../src/api/events';
 import { TicketCredential, TicketOrderCard } from '../src/components/tickets/TicketOrderCard';
 import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useAuth } from '../src/providers/AuthProvider';
-import type { SocialEvent } from '../src/types';
+import { useAppTheme } from '../src/theme/ThemeProvider';
+import {
+  buildTicketWalletSnapshot,
+  loadTicketWallet,
+  saveTicketWallet,
+  type TicketWalletEvent,
+  type TicketWalletSnapshot,
+} from '../src/lib/ticketWalletCache';
+import type { EventTicket, SocialEvent } from '../src/types';
+
+const eventSummary = (event: SocialEvent | undefined): TicketWalletEvent | null => (event ? {
+  title: event.title,
+  startTime: event.startTime,
+  timezone: event.timezone ?? null,
+  venueName: event.venue?.name ?? null,
+} : null);
+
+const NO_HELD_TICKETS: EventTicket[] = [];
 
 export default function MyTicketsScreen() {
   const router = useRouter();
   const analytics = useAnalytics();
-  const { token, sessionEpoch, loading: authLoading } = useAuth();
+  const { colors } = useAppTheme();
+  const { token, partyId, sessionEpoch, loading: authLoading } = useAuth();
   const pendingPollStartedAt = useRef<number | null>(null);
+  const [savedWallet, setSavedWallet] = useState<TicketWalletSnapshot | null>(null);
+  const [savedWalletRead, setSavedWalletRead] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const ordersQuery = useQuery({
     queryKey: ['my-ticket-orders', sessionEpoch],
@@ -56,15 +78,63 @@ export default function MyTicketsScreen() {
     queryFn: () => Events.list({ limit: 500 }),
   });
 
-  const eventById = useMemo(
+  // The wallet saved on this phone belongs to one account; it is re-read whenever the session changes.
+  useEffect(() => {
+    let active = true;
+    setSavedWallet(null);
+    setSavedWalletRead(false);
+    if (!token?.trim()) return undefined;
+    // Without signal the account cannot be looked up; the session that saved the wallet may still open it.
+    void loadTicketWallet(partyId, token).then((wallet) => {
+      if (!active) return;
+      setSavedWallet(wallet);
+      setSavedWalletRead(true);
+    });
+    return () => { active = false; };
+  }, [partyId, sessionEpoch, token]);
+
+  const liveEventById = useMemo(
     () => new Map<string, SocialEvent>((eventsQuery.data ?? []).map((event) => [String(event.id), event])),
     [eventsQuery.data],
   );
-  const orders = ordersQuery.data ?? [];
+
+  // Without a fresh answer from the server, fall back to what was saved on the phone.
+  const showingSaved = !ordersQuery.data && Boolean(savedWallet);
+  const hasAnyOrders = Boolean(ordersQuery.data) || Boolean(savedWallet);
+  const offline = ordersQuery.isError && hasAnyOrders;
+  const orders = ordersQuery.data ?? savedWallet?.orders ?? [];
+  const heldTickets = heldQuery.data ?? (heldQuery.isError || showingSaved ? savedWallet?.heldTickets : undefined) ?? [];
+  const eventFor = (eventId: string): TicketWalletEvent | null =>
+    eventSummary(liveEventById.get(String(eventId))) ?? savedWallet?.events[String(eventId)] ?? null;
   const purchaseTicketIds = new Set(orders.flatMap((order) => order.tickets.map((ticket) => ticket.id)));
-  const additionalTickets = (heldQuery.isError ? [] : heldQuery.data ?? []).filter((ticket) =>
+  const additionalTickets = heldTickets.filter((ticket) =>
     !purchaseTicketIds.has(ticket.id) && ['issued', 'checked_in', 'checkedin'].includes(ticket.status),
   );
+  const heldUnavailable = heldQuery.isError && !savedWallet;
+
+  // Event details already saved seed the next save without retriggering it.
+  const savedEventsRef = useRef<Record<string, TicketWalletEvent>>({});
+  useEffect(() => {
+    savedEventsRef.current = savedWallet?.events ?? {};
+  }, [savedWallet]);
+
+  // Keep the last good answer on the phone so the codes open at the door without signal.
+  // The purchases are what open the door. When the list of tickets held in the
+  // person's name cannot be read, save the purchases anyway and keep the held
+  // tickets already on the phone; that needs the saved wallet to be read first.
+  const ordersData = ordersQuery.data;
+  const heldData = heldQuery.data ?? (heldQuery.isError && savedWalletRead ? savedWallet?.heldTickets ?? NO_HELD_TICKETS : undefined);
+  const eventsSettled = !eventsQuery.isLoading;
+  useEffect(() => {
+    if (!partyId || !ordersData || !heldData || !eventsSettled) return;
+    const events: Record<string, TicketWalletEvent> = { ...savedEventsRef.current };
+    liveEventById.forEach((event, id) => {
+      const summary = eventSummary(event);
+      if (summary) events[id] = summary;
+    });
+    const snapshot = buildTicketWalletSnapshot(ordersData, heldData, events);
+    void saveTicketWallet(partyId, snapshot, token);
+  }, [eventsSettled, heldData, liveEventById, ordersData, partyId, token]);
 
   React.useEffect(() => {
     analytics.screen('My tickets');
@@ -76,19 +146,28 @@ export default function MyTicketsScreen() {
     }
   }, [authLoading, router, token]);
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([ordersQuery.refetch(), heldQuery.refetch(), eventsQuery.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   if (authLoading || !token?.trim()) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.stateBox}>
-          <ActivityIndicator size="large" color="#7c3aed" accessibilityLabel="Abriendo inicio de sesión" />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.canvas }]}>
+        <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
+          <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Abriendo inicio de sesión" />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.canvas }]}>
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.borderSubtle }]}>
         <TouchableOpacity
           style={styles.headerButton}
           onPress={() => router.back()}
@@ -96,84 +175,130 @@ export default function MyTicketsScreen() {
           accessibilityLabel="Volver"
           hitSlop={8}
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#111827" />
+          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Mis entradas</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header">Mis entradas</Text>
         <View style={styles.headerButton} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={(
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={colors.actionPrimary}
+            colors={colors.actionPrimary ? [colors.actionPrimary] : undefined}
+          />
+        )}
+      >
         <View style={styles.contentColumn}>
-          <View style={styles.intro}>
-            <View style={styles.introIcon}>
-              <MaterialCommunityIcons name="ticket-confirmation" size={30} color="#7c3aed" />
+          <View style={[styles.intro, { backgroundColor: colors.selected, borderColor: colors.borderSubtle }]}>
+            <View style={[styles.introIcon, { backgroundColor: colors.surface }]}>
+              <MaterialCommunityIcons name="ticket-confirmation" size={30} color={colors.actionPrimary} />
             </View>
             <View style={styles.introCopy}>
-              <Text style={styles.introTitle}>Tus entradas, siempre a mano</Text>
-              <Text style={styles.introText}>Presenta el código QR al llegar al evento.</Text>
+              <Text style={[styles.introTitle, { color: colors.textPrimary }]}>Tus entradas, siempre a mano</Text>
+              <Text style={[styles.introText, { color: colors.textSecondary }]}>Presenta el código QR al llegar al evento.</Text>
             </View>
           </View>
 
-          {additionalTickets.map((ticket) => (
-            <TicketCredential
-              key={ticket.id}
-              ticket={ticket}
-              title={eventById.get(String(ticket.eventId))?.title ?? `Entrada para el evento ${ticket.eventId}`}
-            />
-          ))}
-          {heldQuery.isError ? (
-            <TouchableOpacity style={styles.retryButton} accessibilityRole="button" onPress={() => void heldQuery.refetch()}>
-              <Text style={styles.retryButtonText}>Reintentar cargar entradas a tu nombre</Text>
+          {offline ? (
+            <View
+              style={[styles.offlineBanner, { backgroundColor: colors.warningSurface, borderColor: colors.warningBorder }]}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <MaterialCommunityIcons name="wifi-off" size={20} color={colors.warningBorder} />
+              <View style={styles.introCopy}>
+                <Text style={[styles.offlineText, { color: colors.textPrimary }]}>Sin conexión: mostrando tus entradas guardadas</Text>
+                <TouchableOpacity
+                  style={styles.inlineAction}
+                  onPress={() => void handleRefresh()}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                >
+                  <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : showingSaved ? (
+            <Text style={[styles.stateText, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
+              Actualizando tus entradas…
+            </Text>
+          ) : null}
+
+          {additionalTickets.map((ticket) => {
+            const event = eventFor(ticket.eventId);
+            return (
+              <TicketCredential
+                key={ticket.id}
+                ticket={ticket}
+                title={event?.title ?? 'Entrada a tu nombre'}
+                event={event}
+              />
+            );
+          })}
+          {heldUnavailable ? (
+            <TouchableOpacity
+              style={[styles.retryButton, { borderColor: colors.actionPrimary }]}
+              accessibilityRole="button"
+              onPress={() => void heldQuery.refetch()}
+            >
+              <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar cargar entradas a tu nombre</Text>
             </TouchableOpacity>
           ) : null}
 
-          {ordersQuery.isLoading || (heldQuery.isLoading && orders.length === 0) ? (
-            <View style={styles.stateBox}>
-              <ActivityIndicator size="large" color="#7c3aed" accessibilityLabel="Cargando mis entradas" />
-              <Text style={styles.stateText}>Cargando tus entradas…</Text>
+          {!showingSaved && (ordersQuery.isLoading || (heldQuery.isLoading && orders.length === 0)) ? (
+            <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
+              <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Cargando mis entradas" />
+              <Text style={[styles.stateText, { color: colors.textSecondary }]}>Cargando tus entradas…</Text>
             </View>
-          ) : ordersQuery.isError ? (
-            <View style={styles.stateBox} accessibilityRole="alert">
-              <MaterialCommunityIcons name="alert-circle-outline" size={34} color="#b91c1c" />
-              <Text style={styles.stateTitle}>No pudimos cargar tus entradas</Text>
-              <Text style={styles.stateText}>Comprueba tu conexión y vuelve a intentarlo.</Text>
+          ) : ordersQuery.isError && !hasAnyOrders ? (
+            <View style={[styles.stateBox, { backgroundColor: colors.surface }]} accessibilityRole="alert">
+              <MaterialCommunityIcons name="alert-circle-outline" size={34} color={colors.danger} />
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>No pudimos cargar tus entradas</Text>
+              <Text style={[styles.stateText, { color: colors.textSecondary }]}>
+                Comprueba tu conexión y vuelve a intentarlo. Cuando carguen, las guardaremos en este teléfono para mostrarlas sin conexión.
+              </Text>
               <TouchableOpacity
-                style={styles.retryButton}
+                style={[styles.retryButton, { borderColor: colors.actionPrimary }]}
                 onPress={() => void ordersQuery.refetch()}
                 accessibilityRole="button"
               >
-                <Text style={styles.retryButtonText}>Reintentar</Text>
+                <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar</Text>
               </TouchableOpacity>
             </View>
-          ) : orders.length === 0 && additionalTickets.length === 0 && !heldQuery.isError ? (
-            <View style={styles.stateBox}>
-              <MaterialCommunityIcons name="ticket-outline" size={42} color="#9ca3af" />
-              <Text style={styles.stateTitle}>Aún no tienes entradas</Text>
-              <Text style={styles.stateText}>Explora los próximos eventos y encuentra tu siguiente plan.</Text>
+          ) : orders.length === 0 && additionalTickets.length === 0 && !heldUnavailable ? (
+            <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
+              <MaterialCommunityIcons name="ticket-outline" size={42} color={colors.textSecondary} />
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>Aún no tienes entradas</Text>
+              <Text style={[styles.stateText, { color: colors.textSecondary }]}>Explora los próximos eventos y encuentra tu siguiente plan.</Text>
               <TouchableOpacity
-                style={styles.primaryButton}
+                style={[styles.primaryButton, { backgroundColor: colors.actionPrimary }]}
                 onPress={() => router.replace('/(tabs)/events')}
                 accessibilityRole="button"
               >
-                <Text style={styles.primaryButtonText}>Explorar eventos</Text>
+                <Text style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>Explorar eventos</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.orderList}>
               {orders.map((order) => {
-                const event = eventById.get(String(order.eventId));
+                const event = eventFor(order.eventId);
+                const liveEvent = liveEventById.get(String(order.eventId));
                 return (
-                  <View key={order.id} style={styles.orderGroup}>
-                    <TicketOrderCard order={order} eventTitle={event?.title ?? 'Evento TDF'} />
-                    {event ? (
+                  <View key={order.id} style={[styles.orderGroup, { backgroundColor: colors.surface }]}>
+                    <TicketOrderCard order={order} eventTitle={event?.title ?? 'Evento TDF'} event={event} />
+                    {liveEvent ? (
                       <TouchableOpacity
-                        style={styles.eventButton}
-                        onPress={() => router.push({ pathname: '/eventDetail', params: { eventId: String(event.id) } })}
+                        style={[styles.eventButton, { borderTopColor: colors.borderSubtle }]}
+                        onPress={() => router.push({ pathname: '/eventDetail', params: { eventId: String(liveEvent.id) } })}
                         accessibilityRole="button"
-                        accessibilityLabel={`Ver detalles de ${event.title}`}
+                        accessibilityLabel={`Ver detalles de ${liveEvent.title}`}
                       >
-                        <Text style={styles.eventButtonText}>Ver evento</Text>
-                        <MaterialCommunityIcons name="arrow-right" size={18} color="#6d28d9" />
+                        <Text style={[styles.eventButtonText, { color: colors.actionPrimary }]}>Ver evento</Text>
+                        <MaterialCommunityIcons name="arrow-right" size={18} color={colors.actionPrimary} />
                       </TouchableOpacity>
                     ) : null}
                   </View>
@@ -187,28 +312,25 @@ export default function MyTicketsScreen() {
   );
 }
 
+// Colours come from the theme at render time; these are layout only.
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8f7f5' },
+  container: { flex: 1 },
   header: {
     minHeight: 58,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-    backgroundColor: '#fff',
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#111827', fontSize: 17, fontWeight: '900' },
+  headerTitle: { fontSize: 17, fontWeight: '900' },
   scrollContent: { padding: 16, paddingBottom: 32 },
   contentColumn: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 },
   intro: {
     borderRadius: 18,
     padding: 16,
-    backgroundColor: '#faf5ff',
     borderWidth: 1,
-    borderColor: '#ddd6fe',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
@@ -217,56 +339,61 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 17,
-    backgroundColor: '#ede9fe',
     alignItems: 'center',
     justifyContent: 'center',
   },
   introCopy: { flex: 1, gap: 3 },
-  introTitle: { color: '#2e1065', fontSize: 18, fontWeight: '900' },
-  introText: { color: '#6b7280', fontSize: 12, lineHeight: 18 },
+  introTitle: { fontSize: 18, fontWeight: '900' },
+  introText: { fontSize: 12, lineHeight: 18 },
+  offlineBanner: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  offlineText: { fontSize: 14, fontWeight: '800', lineHeight: 20 },
+  inlineAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   stateBox: {
     minHeight: 300,
     borderRadius: 16,
-    backgroundColor: '#fff',
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
-  stateTitle: { color: '#111827', fontSize: 17, fontWeight: '900', textAlign: 'center' },
-  stateText: { color: '#6b7280', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  stateTitle: { fontSize: 17, fontWeight: '900', textAlign: 'center' },
+  stateText: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
   orderList: { gap: 16 },
-  orderGroup: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#fff' },
+  orderGroup: { borderRadius: 16, overflow: 'hidden' },
   eventButton: {
     minHeight: 48,
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
-  eventButtonText: { color: '#6d28d9', fontSize: 13, fontWeight: '900' },
+  eventButtonText: { fontSize: 13, fontWeight: '900' },
   retryButton: {
     minHeight: 44,
     borderWidth: 1,
-    borderColor: '#c4b5fd',
     borderRadius: 12,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
   },
-  retryButtonText: { color: '#6d28d9', fontWeight: '900' },
+  retryButtonText: { fontWeight: '900' },
   primaryButton: {
     minHeight: 48,
     borderRadius: 13,
-    backgroundColor: '#7c3aed',
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 5,
   },
-  primaryButtonText: { color: '#fff', fontWeight: '900' },
+  primaryButtonText: { fontWeight: '900' },
 });

@@ -65,6 +65,16 @@ describe('mobile feature registry', () => {
     expect(searchFeatures('borrar mis datos').map(item => item.id)).toContain('account.deletion');
     expect(searchFeatures('delete my account').map(item => item.id)).toContain('account.deletion');
   });
+  it('withholds the donations destination on iOS and keeps it elsewhere', () => {
+    const donations = getFeatureById('public.donations')!;
+    expect(resolveMobileDestination(donations, undefined, 'ios')).toBeNull();
+    expect(resolveMobileDestination(donations, undefined, 'android')).toEqual({
+      kind: 'web',
+      value: 'https://www.tdfrecords.net/donar',
+    });
+    const marketplace = getFeatureById('marketplace')!;
+    expect(resolveMobileDestination(marketplace, undefined, 'ios')).not.toBeNull();
+  });
   it('keeps the legacy DJ booth destination out of search', () => {
     expect(getFeatureById('bookings.dj-booth')?.searchable).toBe(false);
     for (const query of ['dj booth', 'cabina dj']) {
@@ -149,6 +159,7 @@ describe('mobile feature registry', () => {
       return getFeaturesByMobilePath(route).length > 0 ? [] : [route];
     });
     expect(unregistered).toEqual([]);
+    expect(getFeaturesByMobilePath('/musicNeighborhood').map(feature => feature.id)).toContain('social');
     expect(getFeaturesByMobilePath('/ddex/document/42').map((feature) => feature.id)).toContain('label.ddex.document');
     expect(getFeaturesByMobilePath('/contracts/NewContractScreen')[0]?.maturity).toBe('incomplete');
   });
@@ -158,7 +169,8 @@ describe('mobile feature registry', () => {
       const kind = feature.mobilePresentation.kind;
       if (kind === 'web-only' || kind === 'external-web') {
         expect(feature.mobilePresentation.documentedException || feature.mobilePresentation.destination).toBeTruthy();
-        expect(resolveMobileDestination(feature)).not.toBeNull();
+        // Android carries every web link; iOS withholds the store-policy set, tested above.
+        expect(resolveMobileDestination(feature, undefined, 'android')).not.toBeNull();
       }
     }
   });

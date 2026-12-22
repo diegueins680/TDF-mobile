@@ -5,6 +5,8 @@ import { ActivityIndicator, Platform, Text, View, useWindowDimensions } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NewUserOnboardingGate } from '../../src/experiments/NewUserOnboardingGate';
+import { AccountNameBar, AccountNameDialog, useAccountNamePrompt } from '../../src/features/accountName/AccountNamePrompt';
+import { ProfilePhotoBar, ProfilePhotoSheet, useProfilePhotoPrompt } from '../../src/features/profilePhoto/ProfilePhotoPrompt';
 import { HIDDEN_INTERNAL_TABS, NEW_USER_VISIBLE_TABS, getVisibleMobileTabs, mobileTabAccessibilityLabel } from '../../src/navigation/mobileSurface';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
 import { onboardingLanguage } from '../../src/localization/onboardingCopy';
@@ -40,6 +42,9 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
   const { colors } = useAppTheme();
   const { locale } = useUserSettings();
   const language = onboardingLanguage(locale);
+  const namePrompt = useAccountNamePrompt();
+  // One request at a time: the photo waits until the account has a name.
+  const photoPrompt = useProfilePhotoPrompt({ blocked: namePrompt.partyId !== null });
   const visibleTabs = getVisibleMobileTabs(language, authenticated);
   const { width, fontScale } = useWindowDimensions();
   const { bottom, left, right } = useSafeAreaInsets();
@@ -82,6 +87,15 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
       ))}
     </View>}
     <Tabs
+      // Below each screen, so the prompt never covers content or the tab bar.
+      // The wrappers stay mounted: dismissing must not reset the screen.
+      screenLayout={({ children }) => (
+        <View style={{ flex: 1 }}>
+          <View style={{ flex: 1 }}>{children}</View>
+          <AccountNameBar prompt={namePrompt} />
+          <ProfilePhotoBar prompt={photoPrompt} />
+        </View>
+      )}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.actionPrimary,
@@ -134,6 +148,8 @@ function TabsInner({ authenticated }: { authenticated: boolean }) {
         <Tabs.Screen key={name} name={name} options={{ href: null }} />
       ))}
     </Tabs>
+    <AccountNameDialog prompt={namePrompt} />
+    <ProfilePhotoSheet prompt={photoPrompt} />
     </>
   );
 }

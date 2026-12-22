@@ -42,3 +42,6 @@ yarn-error.*
 __pycache__/
 
 app-example
+
+# Backend contract fetched by Mobile Validate
+.backend-contract/

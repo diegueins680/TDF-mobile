@@ -1,6 +1,7 @@
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { clearTicketWallet } from '../lib/ticketWalletCache';
 import axios from 'axios';
 import { AppState, Platform } from 'react-native';
 
@@ -408,6 +409,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     const persistence = persistStoredToken(normalized);
+    // Offline ticket codes belong to the account that just signed out.
+    if (normalized === null) void clearTicketWallet();
 
     if (normalized && normalizedPartyId === null) {
       void refreshPartyId(normalized);

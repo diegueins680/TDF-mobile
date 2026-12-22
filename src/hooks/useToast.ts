@@ -6,7 +6,8 @@ import { AccessibilityInfo, Animated } from 'react-native';
 // Errors and decisions still belong in Alert: a toast disappears on its own.
 
 export function useToast() {
-  const opacity = useRef(new Animated.Value(0)).current;
+  // Held in state, not a ref: the value is read while rendering <Toast />.
+  const [opacity] = useState(() => new Animated.Value(0));
   const [message, setMessage] = useState('');
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);

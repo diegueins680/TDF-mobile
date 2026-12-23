@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, RefreshControl, Linking } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,25 @@ import { normalizeRouteParam } from '../src/lib/routeParams';
 import { Reviews } from '../src/api/reviews';
 import { DirectoryProfileReviews } from '../src/components/reviews/DirectoryProfileReviews';
 import { ArtistMerchStores } from '../src/components/merch/MerchStoreReputation';
+import { useOptionalUserSettings } from '../src/providers/UserSettingsProvider';
+import { formatEventMoment } from '../src/lib/time';
+import { formatTicketMoney } from '../src/lib/tickets';
+import { useToast } from '../src/hooks/useToast';
+import { Toast } from '../src/components/Toast';
+
+const WEB_URL = /^https?:\/\//i;
+const HANDLE = /^@?([A-Za-z0-9._-]{1,60})$/;
+
+// A stored link opens as is; a bare handle opens the profile on its network.
+export const artistSocialUrl = (label: string, value: string): string | null => {
+  const text = value.trim();
+  if (WEB_URL.test(text)) return text;
+  const handle = HANDLE.exec(text)?.[1];
+  if (!handle) return null;
+  if (label === 'Instagram') return `https://www.instagram.com/${handle}`;
+  if (label === 'Twitter') return `https://x.com/${handle}`;
+  return null;
+};
 
 export default function ArtistDetailScreen() {
   const { colors } = useAppTheme();
@@ -22,6 +41,10 @@ export default function ArtistDetailScreen() {
   const qc = useQueryClient();
   const artistId = normalizeRouteParam(rawArtistId);
   const [refreshing, setRefreshing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const settings = useOptionalUserSettings();
+  const toast = useToast();
+  const showToast = toast.show;
 
   const artistQuery = useQuery({
     queryKey: ['artist', artistId],
@@ -52,7 +75,10 @@ export default function ArtistDetailScreen() {
       { label: 'YouTube', value: links.youtube },
       { label: 'SoundCloud', value: links.soundcloud }
     ];
-    return rows.filter((row) => row.value && `${row.value}`.trim().length > 0);
+    return rows.flatMap((row) => {
+      const value = row.value ? `${row.value}`.trim() : '';
+      return value ? [{ label: row.label, value, url: artistSocialUrl(row.label, value) }] : [];
+    });
   }, [artist]);
   const upcomingEvents = useMemo(() => {
     if (!eventsQuery.data) return [];
@@ -92,7 +118,16 @@ export default function ArtistDetailScreen() {
   }, [followersQuery.data, partyId]);
 
   const handleToggleFollow = useCallback(async () => {
-    if (!artistId || !partyId) return;
+    if (!artistId || followBusy) return;
+    if (!partyId) {
+      // Guests can tap Seguir: sign in and come back to this artist.
+      router.push({
+        pathname: '/auth',
+        params: { returnTo: `/artistDetail?artistId=${encodeURIComponent(artistId)}` },
+      });
+      return;
+    }
+    setFollowBusy(true);
     try {
       if (isFollowing) {
         await Artists.unfollow(artistId, partyId);
@@ -100,10 +135,22 @@ export default function ArtistDetailScreen() {
         await Artists.follow(artistId, partyId);
       }
       void qc.invalidateQueries({ queryKey: ['artist-followers', artistId] });
-    } catch (err) {
-      console.warn('follow action failed', err);
+    } catch {
+      showToast(isFollowing
+        ? 'No pudimos dejar de seguir a este artista. Inténtalo de nuevo.'
+        : 'No pudimos seguir a este artista. Inténtalo de nuevo.');
+    } finally {
+      setFollowBusy(false);
     }
-  }, [artistId, partyId, isFollowing, qc]);
+  }, [artistId, followBusy, partyId, isFollowing, qc, router, showToast]);
+
+  const handleOpenSocial = useCallback((url: string) => {
+    if (!WEB_URL.test(url)) return;
+    void Linking.openURL(url).catch(() => showToast('No pudimos abrir el enlace.'));
+  }, [showToast]);
+
+  // Only the artist's own account edits the profile; the server enforces it too.
+  const canEditProfile = Boolean(partyId) && artist?.partyId != null && String(artist.partyId) === String(partyId);
 
   const handleEventPress = useCallback((eventId: string) => {
     router.push({ pathname: '/eventDetail', params: { eventId } });
@@ -151,6 +198,16 @@ export default function ArtistDetailScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.actionPrimary} colors={[colors.actionPrimary]} />
         }
       >
+        <TouchableOpacity
+          style={styles.backLink}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          hitSlop={8}
+        >
+          <Text style={[styles.backLinkText, { color: colors.actionPrimary }]}>← Volver</Text>
+        </TouchableOpacity>
+
         {artist.imageUrl && (
           <Image source={{ uri: artist.imageUrl }} style={styles.artistImage} />
         )}
@@ -173,23 +230,48 @@ export default function ArtistDetailScreen() {
 
         {socialRows.length > 0 && (
           <View style={styles.socialContainer}>
-            {socialRows.map((row) => (
+            {socialRows.map((row) => (row.url ? (
+              <TouchableOpacity
+                key={row.label}
+                style={styles.socialButton}
+                onPress={() => handleOpenSocial(row.url as string)}
+                accessibilityRole="link"
+                accessibilityLabel={`Abrir ${row.label} de ${artist.name}`}
+              >
+                <Text style={[styles.socialLink, styles.socialLinkActive, { color: colors.actionPrimary }]}>{row.label}</Text>
+              </TouchableOpacity>
+            ) : (
               <Text key={row.label} style={[styles.socialLink, { color: colors.textSecondary }]}>{row.label}: {row.value}</Text>
-            ))}
+            )))}
           </View>
         )}
 
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
-          <TouchableOpacity style={[styles.editButton, { backgroundColor: colors.actionPrimary }]} onPress={handleEditProfile}>
-            <Text style={[styles.editButtonText, { color: colors.actionPrimaryContrast }]}>Editar perfil</Text>
-          </TouchableOpacity>
+          {canEditProfile ? (
+            <TouchableOpacity
+              style={[styles.editButton, { backgroundColor: colors.actionPrimary }]}
+              onPress={handleEditProfile}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.editButtonText, { color: colors.actionPrimaryContrast }]}>Editar perfil</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
-            style={[styles.followButton, isFollowing ? { backgroundColor: colors.infoSurface } : { backgroundColor: colors.actionPrimary }]}
-            onPress={handleToggleFollow}
-            disabled={!partyId}
+            style={[
+              styles.followButton,
+              isFollowing ? { backgroundColor: colors.infoSurface } : { backgroundColor: colors.actionPrimary },
+              followBusy && styles.followButtonBusy,
+            ]}
+            onPress={() => void handleToggleFollow()}
+            disabled={followBusy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: followBusy, busy: followBusy, selected: isFollowing }}
+            accessibilityHint={partyId ? undefined : 'Te pediremos iniciar sesión y volverás a este artista'}
           >
-            <Text style={[styles.followButtonText, { color: isFollowing ? colors.textPrimary : colors.actionPrimaryContrast }]}>{partyId ? (isFollowing ? 'Siguiendo' : 'Seguir') : 'Inicia sesión para seguir'}</Text>
+            <Text style={[styles.followButtonText, { color: isFollowing ? colors.textPrimary : colors.actionPrimaryContrast }]}>
+              {isFollowing ? 'Siguiendo' : 'Seguir'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -204,13 +286,20 @@ export default function ArtistDetailScreen() {
               >
                 <View style={styles.eventHeader}>
                   <Text style={[styles.eventTitle, { color: colors.textPrimary }]}>{event.title}</Text>
-                  {event.ticketPrice && (
-                    <Text style={[styles.eventPrice, { color: colors.actionPrimary }]}>${event.ticketPrice.toFixed(2)}</Text>
+                  {typeof event.ticketPrice === 'number' && (
+                    <Text style={[styles.eventPrice, { color: colors.actionPrimary }]}>
+                      {event.ticketPrice === 0
+                        ? 'Gratis'
+                        : formatTicketMoney(Math.round(event.ticketPrice * 100), event.currency ?? 'USD')}
+                    </Text>
                   )}
                 </View>
                 <Text style={[styles.eventDateTime, { color: colors.textSecondary }]}>
-                  {new Date(event.startTime).toLocaleDateString()} a las{' '}
-                  {new Date(event.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {formatEventMoment(event.startTime, {
+                    locale: settings?.locale,
+                    eventTimeZone: event.timezone,
+                    userTimeZone: settings?.timezone,
+                  })}
                 </Text>
                 {event.venue && (
                   <Text style={[styles.eventVenue, { color: colors.textSecondary }]}>{event.venue.name}</Text>
@@ -233,6 +322,7 @@ export default function ArtistDetailScreen() {
           />
         ) : null}
       </ScrollView>
+      <Toast opacity={toast.opacity} message={toast.message} />
     </SafeAreaView>
   );
 }
@@ -249,6 +339,11 @@ const styles = StyleSheet.create({
   genreText: { fontSize: 12, fontWeight: '600' },
   socialContainer: { marginBottom: 16 },
   socialLink: { fontSize: 13, marginBottom: 6 },
+  socialButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 },
+  socialLinkActive: { fontSize: 15, fontWeight: '700', marginBottom: 0, textDecorationLine: 'underline' },
+  backLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12, marginBottom: 4 },
+  backLinkText: { fontSize: 15, fontWeight: '600' },
+  followButtonBusy: { opacity: 0.6 },
   editButton: { paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginBottom: 24 },
   editButtonText: { fontSize: 14, fontWeight: '700' },
   eventsSection: { marginTop: 8 },
@@ -263,6 +358,6 @@ const styles = StyleSheet.create({
   error: { fontSize: 14, marginBottom: 12 },
   backButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
   backButtonText: { fontSize: 14, fontWeight: '700' },
-  followButton: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  followButton: { minHeight: 44, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   followButtonText: { fontSize: 14, fontWeight: '700' }
 });

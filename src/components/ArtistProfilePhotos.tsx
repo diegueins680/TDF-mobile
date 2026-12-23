@@ -5,12 +5,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ArtistPhotos, type ArtistProfilePhoto } from '../api/artistPhotos';
+import { assertAuthSession, captureAuthSession, type AuthSessionBinding } from '../api/client';
 import { prepareArtistPhoto, sharedPhotoUris, uploadArtistPhotoBatch } from '../lib/artistPhotoUpload';
 import { MAX_SHARED_PHOTOS, type SharedPhotoBatch } from '../lib/sharedPhotoBatch';
 import { useAppTheme } from '../theme/ThemeProvider';
 
 type Props = {
   partyId: string;
+  // Session of the account this gallery was opened for; uploads are bound to it.
+  token: string | null | undefined;
   english: boolean;
   // Photos handed over by the Android share sheet, waiting for confirmation.
   sharedBatch: SharedPhotoBatch | null;
@@ -21,7 +24,7 @@ type Progress = { done: number; total: number };
 
 // Gallery of the artist's public profile: review what is published, add
 // photos from the phone, and confirm photos shared from another app.
-export function ArtistProfilePhotos({ partyId, english, sharedBatch, onSharedBatchHandled }: Props) {
+export function ArtistProfilePhotos({ partyId, token, english, sharedBatch, onSharedBatchHandled }: Props) {
   const { colors } = useAppTheme();
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => ['artist-profile-photos', partyId], [partyId]);
@@ -37,21 +40,35 @@ export function ArtistProfilePhotos({ partyId, english, sharedBatch, onSharedBat
 
   const upload = useCallback(async (uris: string[], fromShare: boolean) => {
     if (uris.length === 0 || busy) return;
+    const sessionExpired = t('Tu sesión expiró. Inicia sesión y vuelve a intentarlo.', 'Your session expired. Sign in and try again.');
+    // One binding for the whole batch: every photo goes to the account that
+    // pressed the button, and the batch stops if another account takes over.
+    let session: AuthSessionBinding;
+    try {
+      session = captureAuthSession(token);
+    } catch {
+      setNotice(sessionExpired);
+      return;
+    }
     setNotice(null);
     setProgress({ done: 0, total: uris.length });
     try {
       const result = await uploadArtistPhotoBatch(uris, {
         prepare: prepareArtistPhoto,
-        upload: ArtistPhotos.upload,
+        upload: (photo) => ArtistPhotos.upload(photo, session),
+        assertSession: () => assertAuthSession(session),
         onProgress: (done, total) => setProgress({ done, total }),
       });
+      // This screen now belongs to another account (or to nobody): the
+      // unsent photos and the shared batch are not offered to it.
+      if (result.sessionChanged) return;
       setRetryUris(result.failedUris);
       if (result.blocked) {
         setNotice(result.blocked.status === 409
           ? t('Tu galería está llena. Quita fotos para agregar más.', 'Your gallery is full. Remove photos to add more.')
           : result.blocked.status === 403
             ? t('Tu cuenta necesita el rol de artista para publicar fotos en un perfil de artista.', 'Your account needs the artist role to publish photos on an artist profile.')
-            : t('Tu sesión expiró. Inicia sesión y vuelve a intentarlo.', 'Your session expired. Sign in and try again.'));
+            : sessionExpired);
       } else if (result.failedUris.length > 0) {
         setNotice(t(
           `Se agregaron ${result.uploaded.length} de ${uris.length} fotos. ${result.failedUris.length} no se pudieron subir.`,
@@ -69,7 +86,7 @@ export function ArtistProfilePhotos({ partyId, english, sharedBatch, onSharedBat
     } finally {
       setProgress(null);
     }
-  }, [busy, onSharedBatchHandled, queryClient, queryKey, t]);
+  }, [busy, onSharedBatchHandled, queryClient, queryKey, t, token]);
 
   const pickFromLibrary = useCallback(async () => {
     const picked = await ImagePicker.launchImageLibraryAsync({

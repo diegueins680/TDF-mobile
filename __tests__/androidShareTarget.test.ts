@@ -37,7 +37,26 @@ describe('Android share target for artist profile photos', () => {
     expect(intake).toContain('if (uri.scheme != "content") return false');
     expect(intake).toContain('authority.startsWith(context.packageName + ".")');
     const activity = read('android/app/src/main/java/com/tdf/records/MainActivity.kt');
-    expect(activity).toContain('intent = SharedPhotoIntake.rewrite(this, intent)');
+    expect(activity).toContain('intent = SharedPhotoIntake.rewrite(this, intent, ::deliverSharedPhotos)');
     expect(activity).toContain('override fun onNewIntent(intent: Intent)');
+  });
+
+  it('copies shared images on a worker and delivers the link on the main thread', () => {
+    const intake = read('android/app/src/main/java/com/tdf/records/SharedPhotoIntake.kt');
+    const rewrite = intake.slice(intake.indexOf('fun rewrite('), intake.indexOf('private fun copyBatch('));
+    // The activity thread only reads the intent; providers are opened by the worker.
+    expect(rewrite).toContain('worker.execute {');
+    expect(rewrite).toContain('mainThread.post {');
+    expect(rewrite).not.toContain('copyImage(');
+    expect(rewrite).not.toContain('isAcceptedSource(');
+    expect(rewrite).not.toContain('contentResolver');
+    expect(rewrite.indexOf('copyBatch(')).toBeGreaterThan(rewrite.indexOf('worker.execute {'));
+    // A batch nobody can receive is removed instead of waiting for the daily sweep.
+    expect(rewrite).toContain('target.isFinishing || target.isDestroyed');
+    expect(rewrite).toContain('batch.directory.deleteRecursively()');
+    const activity = read('android/app/src/main/java/com/tdf/records/MainActivity.kt');
+    const deliver = activity.slice(activity.indexOf('private fun deliverSharedPhotos('));
+    expect(deliver).toContain('setIntent(link)');
+    expect(deliver).toContain('super.onNewIntent(link)');
   });
 });

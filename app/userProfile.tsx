@@ -777,6 +777,7 @@ export default function UserProfileScreen() {
             {partyId ? (
               <ArtistProfilePhotos
                 partyId={String(partyId)}
+                token={token}
                 english={locale.startsWith('en')}
                 sharedBatch={sharedBatch}
                 onSharedBatchHandled={clearSharedBatch}

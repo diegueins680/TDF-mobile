@@ -3,6 +3,7 @@ import { Image } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 import { ArtistPhotoUploadError, type ArtistProfilePhoto } from '../api/artistPhotos';
+import { AuthSessionChangedError } from '../api/client';
 import { SHARED_PHOTOS_FOLDER, type SharedPhotoBatch } from './sharedPhotoBatch';
 
 export const MAX_ARTIST_PHOTO_EDGE = 2048;
@@ -50,32 +51,48 @@ export function sharedPhotoUris(batch: SharedPhotoBatch, cacheDirectory = getApp
   );
 }
 
-export type ArtistPhotoBatchResult = { uploaded: ArtistProfilePhoto[]; failedUris: string[]; blocked: ArtistPhotoUploadError | null };
+export type ArtistPhotoBatchResult = {
+  uploaded: ArtistProfilePhoto[];
+  failedUris: string[];
+  blocked: ArtistPhotoUploadError | null;
+  // The account that started the batch is no longer the active one.
+  sessionChanged: boolean;
+};
 
 // Uploads one photo at a time so a slow connection is not split nine ways and
 // progress is exact. Sign-in, permission and gallery-full answers stop the
-// batch: the remaining photos would get the same answer.
+// batch: the remaining photos would get the same answer. The whole batch
+// belongs to the account that started it: `assertSession` throws once that
+// account is no longer the active one, and nothing more is prepared or sent.
 export async function uploadArtistPhotoBatch(
   uris: string[],
   deps: {
     prepare: (uri: string, index: number) => Promise<PreparedArtistPhoto>;
     upload: (photo: PreparedArtistPhoto) => Promise<ArtistProfilePhoto>;
+    assertSession: () => void;
     onProgress?: (done: number, total: number) => void;
   },
 ): Promise<ArtistPhotoBatchResult> {
   const uploaded: ArtistProfilePhoto[] = [];
   const failedUris: string[] = [];
   for (let index = 0; index < uris.length; index += 1) {
-    deps.onProgress?.(index, uris.length);
     try {
-      uploaded.push(await deps.upload(await deps.prepare(uris[index], index)));
+      deps.assertSession();
+      deps.onProgress?.(index, uris.length);
+      const prepared = await deps.prepare(uris[index], index);
+      deps.assertSession();
+      uploaded.push(await deps.upload(prepared));
     } catch (error) {
+      const remaining = [...failedUris, ...uris.slice(index)];
+      if (error instanceof AuthSessionChangedError) {
+        return { uploaded, failedUris: remaining, blocked: null, sessionChanged: true };
+      }
       if (error instanceof ArtistPhotoUploadError && [401, 403, 409].includes(error.status)) {
-        return { uploaded, failedUris: [...failedUris, ...uris.slice(index)], blocked: error };
+        return { uploaded, failedUris: remaining, blocked: error, sessionChanged: false };
       }
       failedUris.push(uris[index]);
     }
   }
   deps.onProgress?.(uris.length, uris.length);
-  return { uploaded, failedUris, blocked: null };
+  return { uploaded, failedUris, blocked: null, sessionChanged: false };
 }

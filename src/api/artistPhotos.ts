@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 import { API_BASE } from '../lib/api';
-import { del, get, getAuthToken } from './client';
+import { assertAuthSession, del, get, type AuthSessionBinding } from './client';
 
 // Photo gallery of the signed-in artist's public profile (/artista/:slug on the web).
 export type ArtistProfilePhoto = {
@@ -39,21 +39,43 @@ export const ArtistPhotos = {
 
   // The server keeps one copy per artist and file content, so retrying a
   // failed batch never duplicates photos that already arrived.
-  upload: async (photo: { uri: string; mimeType: string; fileName: string }): Promise<ArtistProfilePhoto> => {
-    const token = getAuthToken();
-    if (!token) throw new ArtistPhotoUploadError(401, 'Inicia sesión para subir fotos.');
+  // The request carries the account that started the batch (`session`), never
+  // whichever account is signed in when it runs: signing out or switching
+  // accounts cancels it instead of publishing into another artist's gallery.
+  upload: async (
+    photo: { uri: string; mimeType: string; fileName: string },
+    session: AuthSessionBinding,
+  ): Promise<ArtistProfilePhoto> => {
+    assertAuthSession(session);
     const data = new FormData();
-    data.append('file', {
-      uri: Platform.OS === 'ios' ? photo.uri.replace('file://', '') : photo.uri,
-      name: photo.fileName,
-      type: photo.mimeType,
-    } as unknown as Blob);
+    if (Platform.OS === 'web') {
+      // Browser FormData needs a real file; { uri, name, type } would be sent
+      // as the text "[object Object]". The prepared photo is a blob: or data: URI.
+      const blob = await (await fetch(photo.uri)).blob();
+      assertAuthSession(session);
+      data.append('file', new Blob([blob], { type: photo.mimeType }), photo.fileName);
+    } else {
+      data.append('file', {
+        uri: Platform.OS === 'ios' ? photo.uri.replace('file://', '') : photo.uri,
+        name: photo.fileName,
+        type: photo.mimeType,
+      } as unknown as Blob);
+    }
 
-    const response = await fetch(`${API_BASE}/artists/me/photos`, {
-      method: 'POST',
-      headers: { Authorization: token },
-      body: data,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/artists/me/photos`, {
+        method: 'POST',
+        headers: { Authorization: session.authorization },
+        body: data,
+        signal: session.signal,
+      });
+    } catch (error) {
+      // A cancelled request after an account change is reported as that change.
+      assertAuthSession(session);
+      throw error;
+    }
+    assertAuthSession(session);
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).trim();
       throw new ArtistPhotoUploadError(response.status, detail.slice(0, 200) || 'No se pudo subir la foto.');

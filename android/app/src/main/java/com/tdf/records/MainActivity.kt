@@ -17,16 +17,25 @@ class MainActivity : ReactActivity() {
     // coloring the background, status bar, and navigation bar.
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
-    // Images shared from other apps become an internal tdf://share-photos link
-    // before React Native reads the launch intent.
-    intent = SharedPhotoIntake.rewrite(this, intent)
+    // Images shared from other apps never reach React Native as a share: the
+    // app starts from the plain launcher intent while they are copied in the
+    // background, and deliverSharedPhotos hands over the internal link.
+    intent = SharedPhotoIntake.rewrite(this, intent, ::deliverSharedPhotos)
     super.onCreate(null)
   }
 
   override fun onNewIntent(intent: Intent) {
-    val handled = SharedPhotoIntake.rewrite(this, intent) ?: intent
+    val handled = SharedPhotoIntake.rewrite(this, intent, ::deliverSharedPhotos) ?: intent
     setIntent(handled)
     super.onNewIntent(handled)
+  }
+
+  // Main thread, once the shared images are copied. Keeping the link as the
+  // activity intent lets a JavaScript runtime that is still starting read it
+  // as its initial URL; one already running receives it as a new link.
+  private fun deliverSharedPhotos(link: Intent) {
+    setIntent(link)
+    super.onNewIntent(link)
   }
 
   /**

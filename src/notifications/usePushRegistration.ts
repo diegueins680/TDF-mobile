@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useAuth } from '../providers/AuthProvider';
 import { loadNativeNotifications } from '../navigation/nativeNotifications';
@@ -7,7 +7,9 @@ import { syncPushRegistration } from './pushSubscriptions';
 
 /**
  * Silently registers the signed-in party's Expo push token once a session is
- * known, and again whenever the OS rotates the device token. Never prompts:
+ * known, again whenever the OS rotates the device token, and whenever the app
+ * returns to the foreground, so a sync that failed offline or before the user
+ * allowed notifications in device settings is retried. Never prompts:
  * the permission request lives in PushPermissionPrompt.
  */
 export function usePushRegistration() {
@@ -20,6 +22,10 @@ export function usePushRegistration() {
       if (active) void syncPushRegistration({ partyId, authorization: token });
     };
     sync();
+    // The stored token/party comparison keeps these retries from re-registering.
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
     void loadNativeNotifications().then((Notifications) => {
       if (!active) return;
       // The listener receives the native token; re-deriving the Expo token
@@ -28,6 +34,7 @@ export function usePushRegistration() {
     }).catch(() => { /* Unsupported runtime. */ });
     return () => {
       active = false;
+      appState.remove();
       subscription?.remove();
     };
   }, [token, partyId]);

@@ -136,9 +136,21 @@ export function syncPushRegistration(options: {
         { provider: 'expo', token, platform: Platform.OS === 'ios' ? 'ios' : 'android' },
         { headers: { Authorization: normalizeAuthToken(options.authorization) } },
       );
-      // If the session ended meanwhile, keep no record so the next sign-in
-      // registers again instead of trusting a possibly revoked binding.
-      if (!isCurrentAuthToken(options.authorization)) return 'stale-session';
+      // If the session ended while the request was on the wire, a logout may
+      // already have looked for a record and found none. Revoke this binding
+      // with the captured credential and keep no record, so the signed-out
+      // account stops receiving pushes and the next sign-in registers again.
+      if (!isCurrentAuthToken(options.authorization)) {
+        try {
+          await revokePushSubscription(token, {
+            headers: { Authorization: normalizeAuthToken(options.authorization) },
+            timeout: PUSH_REVOKE_TIMEOUT_MS,
+          });
+        } catch {
+          // The backend also drops tokens that Expo reports as unregistered.
+        }
+        return 'stale-session';
+      }
       await writeStoredSubscription({ token, partyId: options.partyId });
       return 'registered';
     } catch {

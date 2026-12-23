@@ -140,6 +140,21 @@ describe('Expo push registration', () => {
     await expect(syncPushRegistration(session)).resolves.toBe('stale-session');
     expect(register).not.toHaveBeenCalled();
   });
+
+  it('revokes a registration that finishes after the session ended, with its own credential', async () => {
+    jest.mocked(isCurrentAuthToken).mockReturnValueOnce(true).mockReturnValue(false);
+    await expect(syncPushRegistration(session)).resolves.toBe('stale-session');
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledWith(TOKEN, expect.objectContaining({ headers: { Authorization: 'Bearer synthetic-session' } }));
+    expect(await AsyncStorage.getItem(PUSH_SUBSCRIPTION_RECORD_KEY)).toBeNull();
+  });
+
+  it('still reports a stale session when revoking the late registration fails', async () => {
+    jest.mocked(isCurrentAuthToken).mockReturnValueOnce(true).mockReturnValue(false);
+    revoke.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncPushRegistration(session)).resolves.toBe('stale-session');
+    expect(await AsyncStorage.getItem(PUSH_SUBSCRIPTION_RECORD_KEY)).toBeNull();
+  });
 });
 
 describe('Expo push revocation', () => {

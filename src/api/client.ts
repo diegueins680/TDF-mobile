@@ -197,6 +197,16 @@ export function normalizeApiError(error: unknown): Error {
   return withApiErrorMessage(error, serverMessage ?? 'No pudimos completar la solicitud.');
 }
 
+/**
+ * Text that is safe to show a person for a failed request. Network and server
+ * failures use the Spanish wording above; anything else (a parsing or internal
+ * error whose raw message could leak implementation detail) shows `fallback`.
+ */
+export function describeApiError(error: unknown, fallback = 'No pudimos completar la solicitud.'): string {
+  if (!axios.isAxiosError(error)) return fallback;
+  return normalizeApiError(error).message.trim() || fallback;
+}
+
 const requestData = async <T>(request: Promise<{ data: T }>): Promise<T> => {
   try {
     const response = await request;

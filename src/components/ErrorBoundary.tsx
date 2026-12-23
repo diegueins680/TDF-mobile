@@ -45,7 +45,7 @@ class ErrorBoundaryInner extends Component<ErrorBoundaryProps, ErrorBoundaryStat
             Algo salió mal
           </Text>
           <Text style={[styles.description, { color: colors.textSecondary }]}>
-            Ocurrió un error inesperado. Por favor, recargá la aplicación para volver a intentar.
+            Ocurrió un error inesperado. Toca Recargar; si no se soluciona, vuelve a abrir la app.
           </Text>
           <TouchableOpacity
             accessibilityRole="button"

@@ -1,6 +1,7 @@
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normalizePartyId } from '../lib/identity';
+import { buildTimeZoneOverride, isValidTimeZone, resolveEventTimeZone } from '../lib/time';
 import { getLocalePreferences, updateLocalePreferences } from '../api/preferences';
 import type { RecordsFeed } from '../api/records';
 import { useOptionalAuth } from './AuthProvider';
@@ -85,7 +86,7 @@ const EMPTY_SETTINGS: UserSettings = {
   locale: emergencyLocale?.code ?? 'es',
   currencyId: emergencyCurrency?.id ?? '',
   currency: emergencyCurrency?.code ?? 'USD',
-  timezone: process.env.EXPO_PUBLIC_TZ?.trim() || resolvedIntl.timeZone || 'UTC',
+  timezone: resolveEventTimeZone(null, buildTimeZoneOverride(process.env.EXPO_PUBLIC_TZ) || resolvedIntl.timeZone),
   countryId: null,
   countryCode: detectedLocaleParts[1]?.toUpperCase() ?? null,
   showEventRsvpsOnProfile: true,
@@ -128,7 +129,10 @@ export const parseUserSettings = (
       currency: supportedCurrencies.includes(normalizeStoredString(value.currency)?.toUpperCase() ?? '')
         ? normalizeStoredString(value.currency)?.toUpperCase() ?? EMPTY_SETTINGS.currency
         : EMPTY_SETTINGS.currency,
-      timezone: normalizeStoredString(value.timezone) ?? EMPTY_SETTINGS.timezone,
+      // A zone the runtime cannot format with must never reach a date formatter.
+      timezone: isValidTimeZone(normalizeStoredString(value.timezone))
+        ? normalizeStoredString(value.timezone) ?? EMPTY_SETTINGS.timezone
+        : EMPTY_SETTINGS.timezone,
       countryId: normalizeStoredString(value.countryId),
       countryCode: normalizeStoredString(value.countryCode)?.toUpperCase() ?? EMPTY_SETTINGS.countryCode,
       showEventRsvpsOnProfile: typeof value.showEventRsvpsOnProfile === 'boolean'
@@ -333,7 +337,7 @@ export function UserSettingsProvider({ children }: PropsWithChildren) {
           locale: remote.locale,
           currencyId: remote.currencyId,
           currency: remote.currency,
-          timezone: remote.timezone,
+          timezone: isValidTimeZone(remote.timezone) ? remote.timezone.trim() : current.timezone,
           countryId: remote.countryId ?? null,
           countryCode: remote.countryCode ?? null,
           showEventRsvpsOnProfile: remote.showEventRsvpsOnProfile,
@@ -376,7 +380,7 @@ export function UserSettingsProvider({ children }: PropsWithChildren) {
       locale: selectedLocale?.code ?? current.locale,
       currencyId: selectedCurrency?.id ?? current.currencyId,
       currency: selectedCurrency?.code ?? current.currency,
-      timezone: update.timezone?.trim() || current.timezone,
+      timezone: isValidTimeZone(update.timezone) ? update.timezone.trim() : current.timezone,
       countryId: update.countryId === undefined ? current.countryId : selectedCountry?.id ?? null,
       countryCode: update.countryId === undefined ? current.countryCode : selectedCountry?.code ?? null,
     };
@@ -440,6 +444,11 @@ export function UserSettingsProvider({ children }: PropsWithChildren) {
       {children}
     </UserSettingsContext.Provider>
   );
+}
+
+/** For components that also render outside the provider (isolated screens, previews). */
+export function useOptionalUserSettings(): UserSettingsContextValue | undefined {
+  return useContext(UserSettingsContext);
 }
 
 export function useUserSettings(): UserSettingsContextValue {

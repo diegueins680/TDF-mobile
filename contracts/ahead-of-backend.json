@@ -1,5 +1,7 @@
 {
   "aheadOfBackend": {
+    "/artists/me/photos": "Artist profile photo gallery; typed before tdf-app #974 reaches main.",
+    "/artists/me/photos/{photoId}": "Artist profile photo gallery; typed before tdf-app #974 reaches main.",
     "/cms/admin/studio-submissions/{action}": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/community-referrals/claim": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/community-referrals/code": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
@@ -10,6 +12,7 @@
     "/event-crm/events/{eventId}/commands": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/event-crm/events/{eventId}/export": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/event-crm/invitations": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
+    "/fans/artists/{artistId}/photos": "Artist profile photo gallery; typed before tdf-app #974 reaches main.",
     "/fans/me/profile/avatar": "Profile photo upload (PROFILE-PHOTO-001); typed before tdf-app #947 reaches main.",
     "/integrations/event-watch/candidates": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/integrations/event-watch/import": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",

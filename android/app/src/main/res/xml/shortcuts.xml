@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Direct Share: lets Android offer "Perfil de artista" in the top row of the
+  share sheet for images. The matching dynamic shortcut is published by
+  SharedPhotoIntake.publishShareShortcut.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <share-target android:targetClass="com.tdf.records.MainActivity">
+    <data android:mimeType="image/*"/>
+    <category android:name="com.tdf.records.category.ARTIST_PROFILE_PHOTOS"/>
+  </share-target>
+</shortcuts>

@@ -6,6 +6,7 @@ import axios from 'axios';
 import { AppState, Platform } from 'react-native';
 
 import { setAuthToken, getAuthToken, get, normalizeAuthToken } from '../api/client';
+import { revokePushRegistration } from '../notifications/pushSubscriptions';
 
 export type AuthSessionSnapshot = {
   partyId: string | null;
@@ -422,13 +423,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setLogoutState('idle');
     void updateToken(next, nextPartyId, nextSession);
   }, [updateToken]);
-  const clearToken = useCallback(() => setToken(null), [setToken]);
+  // Logout revokes this device's push token with the still-valid session first.
+  // The revoke is bounded and never throws, so logout always proceeds.
+  const clearToken = useCallback(() => {
+    const current = appliedTokenRef.current;
+    // The request is started with the captured credential before clearing.
+    if (current) void revokePushRegistration(current).catch(() => undefined);
+    setToken(null);
+  }, [setToken]);
   const clearTokenPersisted = useCallback(async () => {
     setLogoutState('pending');
+    // The revoke carries the captured credential, so clearing can start at once
+    // and a login made while it runs is never replaced by this logout.
+    const current = appliedTokenRef.current;
+    const revoke = current ? revokePushRegistration(current).catch(() => undefined) : Promise.resolve();
     const persistence = updateToken(null);
     const logoutVersion = authVersionRef.current;
     try {
       const durable = await persistence;
+      await revoke;
       if (isMountedRef.current && authVersionRef.current === logoutVersion) {
         setLogoutState(durable ? 'complete' : 'failed');
       }

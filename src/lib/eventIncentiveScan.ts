@@ -5,7 +5,6 @@
  *
  * A voucher QR encodes the bare code: `TDFV-` and 32 hexadecimal digits.
  */
-import type { ScannerWording } from '../components/tickets/TicketCheckInScanner';
 import {
   isConnectionFailure,
   scanErrorStatus,
@@ -15,10 +14,17 @@ import {
 
 const VOUCHER_CODE = /^TDFV-[0-9A-F]{32}$/;
 
+/** True for anything that claims to be a voucher, well formed or not. */
+export const looksLikeVoucher = (raw: string): boolean => /^TDFV-/i.test(raw.trim());
+
 /** The voucher code in a scanned or typed value, in the form the server stores. */
 export function extractVoucherCode(raw: string): string | null {
   const text = raw.trim().toUpperCase();
   return VOUCHER_CODE.test(text) ? text : null;
+}
+
+export function voucherPendingOutcome(code: string): ScanOutcome {
+  return { severity: 'info', title: 'Verificando voucher…', detail: code };
 }
 
 export function incentiveActionLabel(action: string, followName?: string | null): string {
@@ -89,20 +95,3 @@ export function voucherRejectedOutcome(code: string, err: unknown, afterUnconfir
   }
   return { severity: 'error', title: 'No se pudo canjear el voucher', detail: 'Intenta de nuevo o escribe el código.' };
 }
-
-export const voucherScannerWording = (incentiveText?: string | null): ScannerWording => ({
-  title: 'Canje de vouchers',
-  hint: 'Apunta la cámara al QR del voucher. Se canjea solo y puedes seguir con el siguiente. Necesitas conexión a internet.',
-  counter: 'Vouchers canjeados en esta sesión',
-  closeLabel: 'Cerrar el canje de vouchers',
-  manualLabel: 'Código del voucher',
-  manualPlaceholder: 'TDFV-…',
-  manualInvalid: 'Escribe el código tal como aparece en el voucher: TDFV- y 32 caracteres.',
-  manualSubmit: 'Canjear',
-  noPermission: 'No tenemos permiso para usar la cámara. Actívalo para escanear, o escribe el código del voucher abajo.',
-  extractCode: extractVoucherCode,
-  pending: (code) => ({ severity: 'info', title: 'Verificando voucher…', detail: code }),
-  accepted: (code, holderName) => voucherAcceptedOutcome(code, holderName, incentiveText),
-  rejected: voucherRejectedOutcome,
-  unreadable: () => ({ severity: 'error', title: 'Este QR no es un voucher', detail: 'Escanea el QR del voucher o escribe el código.' }),
-});

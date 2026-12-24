@@ -1,22 +1,42 @@
+import { get } from '../api/client';
 import { InteractionBar } from '../features/interactions/InteractionBar';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Linking from 'expo-linking';
+import { shareDirectoryEntry } from '../lib/directorySharing';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Linking from 'expo-linking';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Directory, type DirectoryEntityType } from '../api/directory';
 import { useAnalytics } from '../analytics/AnalyticsProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
-import { formatEventDate } from '../lib/eventSharing';
+import { formatEventMoment } from '../lib/time';
+import { directoryKindLabel } from '../lib/directoryLabels';
+import { useOptionalUserSettings } from '../providers/UserSettingsProvider';
 import { DirectoryPreviewImage } from './DirectoryPreviewImage';
 
 type DetailValue = Record<string, unknown>;
 
 const textValue = (value: unknown): string | undefined => typeof value === 'string' ? value : undefined;
+// Event times arrive as ISO text; show them the way a person reads a date.
+// They render in the event's own zone (then the user's, then the phone's).
+const dateValue = (value: unknown, eventTimeZone?: string, userTimeZone?: string): string | undefined => {
+  const text = textValue(value);
+  if (!text) return undefined;
+  return formatEventMoment(text, { locale: 'es', eventTimeZone, userTimeZone, style: 'longDateTime', fallback: text });
+};
 const arrayValue = (value: unknown): DetailValue[] => Array.isArray(value) ? value.filter((item): item is DetailValue => Boolean(item) && typeof item === 'object') : [];
+
+function FeedImage({ slug, file, label }: { slug: string; file: string; label: string }) {
+  const photo = useQuery({
+    queryKey: ['directory-feed-image', slug, file],
+    queryFn: () => get<string>('/directory/profiles/' + encodeURIComponent(slug) + '/feed/' + encodeURIComponent(file)),
+    gcTime: 0,
+  });
+  return photo.data ? <Image accessibilityLabel={label} source={{ uri: photo.data }} resizeMode="contain" style={{ width: '100%', height: 240 }} /> : null;
+}
 
 const loadDetail = async (kind: DirectoryEntityType, identifier: string): Promise<DetailValue> => {
   if (kind === 'profile') return await Directory.profile(identifier) as unknown as DetailValue;
@@ -31,6 +51,7 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const analytics = useAnalytics();
   const { token } = useAuth();
   const { colors } = useAppTheme();
+  const userTimeZone = useOptionalUserSettings()?.timezone;
   const [message, setMessage] = useState('Hola, vi tu perfil en el directorio de TDF y quisiera conversar.');
   const [actionMode, setActionMode] = useState<'contact' | 'invite'>('contact');
   const [selectedProfileId, setSelectedProfileId] = useState('');
@@ -81,10 +102,6 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   const sourceProfileSlug = textValue(sourceProfile?.slug);
   const location = data.location && typeof data.location === 'object' ? data.location as DetailValue : undefined;
   const locations = useMemo(() => arrayValue(data.locations), [data.locations]);
-  const shareUrl = useMemo(
-    () => Linking.createURL(`/directory/${kind}/${encodeURIComponent(identifier)}`),
-    [identifier, kind],
-  );
   const selectedProfile = profiles.data?.find((profile) => profile.id === selectedProfileId);
   const profileChoiceRequired = Boolean(token?.trim()) && Boolean(profiles.data?.length) && !selectedProfile;
   const eligibleClassifieds = (classifieds.data ?? []).filter((classified) => classified.authorProfileId === selectedProfileId && classified.status === 'published');
@@ -94,17 +111,18 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
     if (selectedClassifiedId && !eligibleClassifieds.some((classified) => classified.id === selectedClassifiedId)) setSelectedClassifiedId('');
   }, [eligibleClassifieds, selectedClassifiedId]);
 
+  const eventTimeZone = textValue(data.timezone);
   const facts = useMemo(() => {
     const values: Array<[string, string | undefined]> = [
       ['Ciudad', textValue(location?.city) ?? textValue(locations[0]?.city)],
       ['Experiencia', textValue(data.experience)],
       ['Créditos', textValue(data.creditsSummary)],
-      ['Inicio', textValue(data.startTime) ?? textValue(data.startsAt)],
-      ['Fin', textValue(data.endTime) ?? textValue(data.endsAt)],
+      ['Inicio', dateValue(data.startTime, eventTimeZone, userTimeZone) ?? dateValue(data.startsAt, eventTimeZone, userTimeZone)],
+      ['Fin', dateValue(data.endTime, eventTimeZone, userTimeZone) ?? dateValue(data.endsAt, eventTimeZone, userTimeZone)],
       ['Vence', textValue(data.expiresAt)],
     ];
     return values.filter((entry): entry is [string, string] => Boolean(entry[1]));
-  }, [data, location?.city, locations]);
+  }, [data, eventTimeZone, location?.city, locations, userTimeZone]);
 
   const contact = useMutation({
     mutationFn: async () => {
@@ -183,10 +201,34 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={{ color: colors.actionPrimary }}>← Volver a buscar</Text></Pressable>
-        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{kind.toUpperCase()}</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8} style={styles.backLink}>
+          <Text style={[styles.backLinkText, { color: colors.actionPrimary }]}>← Volver a buscar</Text>
+        </Pressable>
+        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(kind).toUpperCase()}</Text>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         {previewImageUrl ? <DirectoryPreviewImage kind={kind} imageUrl={previewImageUrl} label={title} /> : null}
+        {/* The directory summary has no tickets or attendance; the full event does. */}
+        {kind === 'event' && /^[1-9]\d*$/.test(id) ? (
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.primaryButton, { backgroundColor: colors.actionPrimary }]}
+            onPress={() => router.push({ pathname: '/eventos/[eventId]', params: { eventId: id } })}
+          >
+            <Text style={{ color: colors.actionPrimaryContrast, fontWeight: '800' }}>Ver evento y entradas</Text>
+          </Pressable>
+        ) : null}
+        {kind === 'profile' && data.kind === 'studio' && Array.isArray(data.feed) && <View>
+          <Text accessibilityRole="header" style={{ color: colors.textPrimary }}>Feed</Text>
+          {arrayValue(data.feed).map(post => <View key={textValue(post.id)}>
+            <Text style={{ color: colors.textPrimary }}>{textValue(post.caption)}</Text>
+            {Array.isArray(post.images) && post.images.filter((file): file is string => typeof file === 'string').map((file, index) =>
+              <FeedImage key={file} slug={identifier} file={file} label={`Foto ${index + 1} de ${title}`} />)}
+          </View>)}
+          {token && profiles.data?.some(p => p.id === id && p.capabilities.edit && p.capabilities.publish) &&
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.tdfrecords.net/directorio/' + encodeURIComponent(identifier))}>
+              <Text style={{ color: colors.actionPrimary }}>Administrar el Feed en la web</Text>
+            </Pressable>}
+        </View>}
         {sourceProfileSlug ? (
           <Pressable
             accessibilityRole="link"
@@ -220,7 +262,7 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
               <Pressable key={event.id} accessibilityRole="link" style={[styles.reviewCard, { borderColor: colors.border }]}
                 onPress={() => router.push(`/directory/event/${encodeURIComponent(event.id)}`)}>
                 <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>{event.title}</Text>
-                <Text style={{ color: colors.textSecondary }}>{formatEventDate(event.startTime, 'es', event.timezone)}</Text>
+                <Text style={{ color: colors.textSecondary }}>{formatEventMoment(event.startTime, { locale: 'es', eventTimeZone: event.timezone, userTimeZone })}</Text>
               </Pressable>
             ))}
           </View>
@@ -250,7 +292,9 @@ export function DirectoryPublicDetailScreen({ kind, identifier }: { kind: Direct
         <Pressable
           accessibilityRole="button"
           style={[styles.secondaryButton, { borderColor: colors.border }]}
-          onPress={() => void Share.share({ message: `${title} — TDF\n${shareUrl}`, url: shareUrl })}
+          onPress={() => void shareDirectoryEntry(
+            title, sourceProfileSlug ? 'profile' : kind, sourceProfileSlug ?? identifier, textValue(data.canonicalUrl),
+          )}
         >
           <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Compartir</Text>
         </Pressable>
@@ -358,6 +402,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   content: { padding: 20, paddingBottom: 48, gap: 16 },
+  backLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 },
+  backLinkText: { fontSize: 15, fontWeight: '600' },
   kind: { fontSize: 12, letterSpacing: 1.5, fontWeight: '900' },
   title: { fontSize: 31, lineHeight: 37, fontWeight: '900' },
   description: { fontSize: 16, lineHeight: 24 },

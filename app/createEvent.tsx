@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator,
-  FlatList, Modal
+  FlatList, Modal, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { usePreventRemove, useNavigation } from '@react-navigation/native';
 
 import { Events } from '../src/api/events';
 import { Venues } from '../src/api/venues';
@@ -13,6 +14,28 @@ import { Artists } from '../src/api/artists';
 import type { ID, ArtistProfile, Venue } from '../src/types';
 import { normalizeRouteParam } from '../src/lib/routeParams';
 import { useUserSettings } from '../src/providers/UserSettingsProvider';
+import { describeApiError } from '../src/api/client';
+import { deviceTimeZone } from '../src/lib/time';
+import {
+  LOCAL_DATE_ERROR,
+  LOCAL_TIME_ERROR,
+  formatLocalDateInput,
+  formatLocalTimeInput,
+  parseLocalDateTime,
+} from '../src/lib/localDateTime';
+
+type FieldErrors = Partial<Record<
+  'title' | 'eventType' | 'startDate' | 'startClock' | 'endDate' | 'endClock' | 'venue' | 'artists' | 'ticketPrice',
+  string
+>>;
+
+const HOUR_MS = 60 * 60 * 1000;
+// A new event starts at the next full hour, in the phone's local time.
+const nextFullHour = (): Date => {
+  const next = new Date(Date.now() + HOUR_MS);
+  next.setMinutes(0, 0, 0);
+  return next;
+};
 
 const hasSameId = (left: ID | null | undefined, right: ID | null | undefined): boolean =>
   left != null && right != null && String(left) === String(right);
@@ -34,10 +57,17 @@ export default function CreateEventScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [eventTypeId, setEventTypeId] = useState('');
-  const [startTime, setStartTime] = useState(new Date());
-  const [endTime, setEndTime] = useState(new Date(new Date().getTime() + 2 * 60 * 60 * 1000));
-  const [startInput, setStartInput] = useState(startTime.toISOString());
-  const [endInput, setEndInput] = useState(endTime.toISOString());
+  // Date and time are typed in the phone's local time and converted to ISO only on submit.
+  const [initialStart] = useState(nextFullHour);
+  const [startDateInput, setStartDateInput] = useState(() => formatLocalDateInput(initialStart));
+  const [startClockInput, setStartClockInput] = useState(() => formatLocalTimeInput(initialStart));
+  const [endDateInput, setEndDateInput] = useState(() => formatLocalDateInput(new Date(initialStart.getTime() + 2 * HOUR_MS)));
+  const [endClockInput, setEndClockInput] = useState(() => formatLocalTimeInput(new Date(initialStart.getTime() + 2 * HOUR_MS)));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [isDirty, setIsDirty] = useState(false);
+  const [createdEventId, setCreatedEventId] = useState<ID | null | undefined>(undefined);
+  const navigation = useNavigation();
+  const localZone = useMemo(() => deviceTimeZone(), []);
   const [venueId, setVenueId] = useState<ID | null>(null);
   const [artistIds, setArtistIds] = useState<ID[]>([]);
   const [ticketPrice, setTicketPrice] = useState('');
@@ -86,15 +116,46 @@ export default function CreateEventScreen() {
 
   const createMutation = useMutation({
     mutationFn: (body: Parameters<typeof Events.create>[0]) => Events.create(body),
-    onSuccess: () => {
+    onSuccess: (created) => {
       qc.invalidateQueries({ queryKey: ['events'] });
-      Alert.alert('Éxito', '¡Evento creado!');
-      router.back();
+      // Leaving happens in the effect below, once the unsaved-changes guard is released.
+      setIsDirty(false);
+      setCreatedEventId(created?.id ?? null);
     },
-    onError: (err: Error) => {
-      Alert.alert('Error', err.message || 'No se pudo crear el evento');
+    onError: (err: unknown) => {
+      Alert.alert('No pudimos crear el evento', describeApiError(err, 'Revisa los datos e inténtalo de nuevo.'));
     }
   });
+
+  usePreventRemove(isDirty, ({ data }) => {
+    Alert.alert(
+      'Cambios sin guardar',
+      '¿Quieres descartar los cambios?',
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => {} },
+        { text: 'Descartar', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      ],
+    );
+  });
+
+  useEffect(() => {
+    if (createdEventId === undefined || isDirty) return;
+    if (createdEventId === null) {
+      router.back();
+      return;
+    }
+    // Open the new event; it confirms the creation with a toast.
+    router.replace({ pathname: '/eventDetail', params: { eventId: String(createdEventId), created: '1' } });
+  }, [createdEventId, isDirty, router]);
+
+  const clearError = useCallback((field: keyof FieldErrors) => {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (routeVenueId && !venueId) {
@@ -164,27 +225,51 @@ export default function CreateEventScreen() {
     [artistById, artistIds]
   );
 
-  const parseDateInput = useCallback((text: string) => {
-    const parsed = new Date(text);
-    if (isNaN(parsed.getTime())) {
-      Alert.alert('Formato de fecha', 'Usa un formato válido, por ejemplo 2025-12-15T15:00:00Z');
-      return null;
+  const endProvided = endDateInput.trim() !== '' || endClockInput.trim() !== '';
+
+  // Inline check when leaving a field: reports the problem, never rewrites the text.
+  const validateStartFields = useCallback(() => {
+    const parsed = parseLocalDateTime(startDateInput, startClockInput);
+    setErrors((current) => ({
+      ...current,
+      startDate: !parsed.ok && parsed.dateInvalid ? LOCAL_DATE_ERROR : undefined,
+      startClock: !parsed.ok && parsed.timeInvalid ? LOCAL_TIME_ERROR : undefined,
+    }));
+  }, [startClockInput, startDateInput]);
+
+  const validateEndFields = useCallback(() => {
+    if (!endProvided) {
+      setErrors((current) => ({ ...current, endDate: undefined, endClock: undefined }));
+      return;
     }
-    return parsed;
+    const parsed = parseLocalDateTime(endDateInput, endClockInput);
+    setErrors((current) => ({
+      ...current,
+      endDate: !parsed.ok && parsed.dateInvalid ? LOCAL_DATE_ERROR : undefined,
+      endClock: !parsed.ok && parsed.timeInvalid ? LOCAL_TIME_ERROR : undefined,
+    }));
+  }, [endClockInput, endDateInput, endProvided]);
+
+  const applyStart = useCallback((date: Date) => {
+    setStartDateInput(formatLocalDateInput(date));
+    setStartClockInput(formatLocalTimeInput(date));
+    setErrors((current) => ({ ...current, startDate: undefined, startClock: undefined }));
+    setIsDirty(true);
   }, []);
 
-  useEffect(() => {
-    setStartInput(startTime.toISOString());
-  }, [startTime]);
-
-  useEffect(() => {
-    setEndInput(endTime.toISOString());
-  }, [endTime]);
+  const applyEnd = useCallback((date: Date | null) => {
+    setEndDateInput(date ? formatLocalDateInput(date) : '');
+    setEndClockInput(date ? formatLocalTimeInput(date) : '');
+    setErrors((current) => ({ ...current, endDate: undefined, endClock: undefined }));
+    setIsDirty(true);
+  }, []);
 
   const toggleArtist = useCallback((artistId: ID) => {
     const artistKey = String(artistId);
     const selectedArtist = (artists ?? []).find((artist) => hasSameId(artist.id, artistId));
 
+    setIsDirty(true);
+    clearError('artists');
     setArtistIds((current) => (
       current.some((id) => String(id) === artistKey)
         ? current.filter((id) => String(id) !== artistKey)
@@ -201,7 +286,7 @@ export default function CreateEventScreen() {
       }
       return next;
     });
-  }, [artists]);
+  }, [artists, clearError]);
 
   const handleCreateVenue = useCallback(() => {
     setShowVenueModal(false);
@@ -213,58 +298,48 @@ export default function CreateEventScreen() {
     router.push('/createArtistProfile');
   }, [router]);
 
-  const handleCreateEvent = useCallback(async () => {
-    const parsedStart = parseDateInput(startInput);
-    const parsedEnd = endInput.trim() ? parseDateInput(endInput) : null;
-
-    if (!parsedStart || (endInput.trim() && !parsedEnd)) return;
-
-    setStartTime(parsedStart);
-    if (parsedEnd) setEndTime(parsedEnd);
-
-    if (!title.trim()) {
-      Alert.alert('Validación', 'El nombre del evento es obligatorio');
-      return;
+  const handleCreateEvent = useCallback(() => {
+    const nextErrors: FieldErrors = {};
+    const parsedStart = parseLocalDateTime(startDateInput, startClockInput);
+    if (!parsedStart.ok) {
+      if (parsedStart.dateInvalid) nextErrors.startDate = LOCAL_DATE_ERROR;
+      if (parsedStart.timeInvalid) nextErrors.startClock = LOCAL_TIME_ERROR;
     }
+    const parsedEnd = endProvided ? parseLocalDateTime(endDateInput, endClockInput) : null;
+    if (parsedEnd && !parsedEnd.ok) {
+      if (parsedEnd.dateInvalid) nextErrors.endDate = LOCAL_DATE_ERROR;
+      if (parsedEnd.timeInvalid) nextErrors.endClock = LOCAL_TIME_ERROR;
+    }
+    if (parsedStart.date && parsedEnd?.date && parsedStart.date >= parsedEnd.date) {
+      nextErrors.endClock = 'El fin debe ser posterior al inicio.';
+    }
+
+    if (!title.trim()) nextErrors.title = 'Escribe el nombre del evento.';
     if (!eventTypeSelectionValid) {
-      Alert.alert(
-        'Tipo de evento no disponible',
-        catalogSource === 'emergency'
-          ? 'Conéctate y sincroniza los catálogos antes de crear el evento.'
-          : 'El tipo seleccionado ya no está disponible. Sincroniza y elige otro tipo.',
-      );
-      return;
+      nextErrors.eventType = catalogSource === 'emergency'
+        ? 'Conéctate y sincroniza los catálogos antes de crear el evento.'
+        : 'El tipo seleccionado ya no está disponible. Sincroniza y elige otro tipo.';
     }
-    if (!venueId) {
-      Alert.alert('Validación', 'Selecciona un lugar');
-      return;
-    }
-    if (artistIds.length === 0) {
-      Alert.alert('Validation', 'Please select at least one artist');
-      return;
-    }
-    if (parsedEnd && parsedStart >= parsedEnd) {
-      Alert.alert('Validation', 'End time must be after start time');
-      return;
-    }
+    if (!venueId) nextErrors.venue = 'Selecciona un lugar.';
+    if (artistIds.length === 0) nextErrors.artists = 'Selecciona al menos un artista.';
 
-    const trimmedPrice = ticketPrice.trim();
+    const trimmedPrice = ticketPrice.trim().replace(',', '.');
     const parsedPrice = trimmedPrice ? Number(trimmedPrice) : undefined;
     if (trimmedPrice && !Number.isFinite(parsedPrice)) {
-      Alert.alert('Validation', 'Ticket price must be a valid number');
-      return;
+      nextErrors.ticketPrice = 'El precio de entrada debe ser un número.';
+    } else if (typeof parsedPrice === 'number' && parsedPrice < 0) {
+      nextErrors.ticketPrice = 'El precio de entrada debe ser cero o mayor.';
     }
-    if (typeof parsedPrice === 'number' && parsedPrice < 0) {
-      Alert.alert('Validación', 'El precio de entrada debe ser cero o mayor');
-      return;
-    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || !parsedStart.ok || !parsedStart.date || !venueId || (parsedEnd && !parsedEnd.ok)) return;
 
     createMutation.mutate({
       eventTypeId,
       title: title.trim(),
       description: description.trim(),
-      startTime: parsedStart.toISOString(),
-      endTime: parsedEnd?.toISOString() ?? null,
+      startTime: parsedStart.date.toISOString(),
+      endTime: parsedEnd?.date?.toISOString() ?? null,
       venueId,
       artistIds,
       ticketPrice: parsedPrice,
@@ -272,7 +347,7 @@ export default function CreateEventScreen() {
       ticketUrl: ticketUrl.trim() || undefined,
       isPublic
     });
-  }, [title, description, eventTypeId, eventTypeSelectionValid, venueId, artistIds, startInput, endInput, ticketPrice, ticketUrl, isPublic, currency, catalogSource, createMutation, parseDateInput]);
+  }, [title, description, eventTypeId, eventTypeSelectionValid, venueId, artistIds, startDateInput, startClockInput, endDateInput, endClockInput, endProvided, ticketPrice, ticketUrl, isPublic, currency, catalogSource, createMutation]);
 
   const renderVenueItem = useCallback(({ item }: { item: Venue }) => (
     <TouchableOpacity
@@ -283,12 +358,14 @@ export default function CreateEventScreen() {
         setVenueId(item.id);
         setSelectedVenueSnapshot(item);
         setShowVenueModal(false);
+        setIsDirty(true);
+        clearError('venue');
       }}
     >
       <Text style={styles.modalItemTitle}>{item.name}</Text>
       <Text style={styles.modalItemSubtitle}>{item.city}</Text>
     </TouchableOpacity>
-  ), []);
+  ), [clearError]);
 
   const renderArtistItem = useCallback(({ item }: { item: ArtistProfile }) => (
     <TouchableOpacity
@@ -305,26 +382,43 @@ export default function CreateEventScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.sectionTitle}>Event Details</Text>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.screenHeader}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            hitSlop={8}
+          >
+            <Text style={styles.backButtonText}>← Volver</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle} accessibilityRole="header">Nuevo evento</Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>Datos del evento</Text>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Title *</Text>
+          <Text style={styles.label}>Nombre *</Text>
           <TextInput
             placeholder="Nombre del evento"
+            accessibilityLabel="Nombre del evento"
             value={title}
-            onChangeText={setTitle}
-            style={styles.input}
+            onChangeText={(text) => { setTitle(text); setIsDirty(true); clearError('title'); }}
+            style={[styles.input, errors.title ? styles.inputError : null]}
             placeholderTextColor="#999"
           />
+          {errors.title ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.title}</Text> : null}
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Description</Text>
+          <Text style={styles.label}>Descripción</Text>
           <TextInput
             placeholder="¿De qué trata este evento?"
+            accessibilityLabel="Descripción del evento"
             value={description}
-            onChangeText={setDescription}
+            onChangeText={(text) => { setDescription(text); setIsDirty(true); }}
             style={[styles.input, styles.inputMultiline]}
             multiline
             numberOfLines={3}
@@ -347,7 +441,7 @@ export default function CreateEventScreen() {
                   <TouchableOpacity
                     key={item.id}
                     style={[styles.catalogOption, selected && styles.catalogOptionSelected]}
-                    onPress={() => setEventTypeId(item.id)}
+                    onPress={() => { setEventTypeId(item.id); setIsDirty(true); clearError('eventType'); }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     accessibilityLabel={`Tipo de evento: ${item.name}`}
@@ -383,94 +477,103 @@ export default function CreateEventScreen() {
               El tipo elegido dejó de estar disponible. Selecciona uno vigente para continuar.
             </Text>
           )}
+          {errors.eventType ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.eventType}</Text> : null}
         </View>
 
         <Text style={styles.sectionTitle}>Fecha y hora</Text>
+        <Text style={styles.helper}>Usa la hora local de este teléfono ({localZone}).</Text>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Hora de inicio *</Text>
-          <TextInput
-            placeholder="YYYY-MM-DDTHH:mm:ssZ"
-            value={startInput}
-            onChangeText={setStartInput}
-            onBlur={() => {
-              const parsed = parseDateInput(startInput);
-              if (parsed) {
-                setStartTime(parsed);
-              } else {
-                setStartInput(startTime.toISOString());
-              }
-            }}
-            style={styles.input}
-            placeholderTextColor="#999"
-          />
+          <Text style={styles.label}>Inicio *</Text>
+          <View style={styles.dateTimeRow}>
+            <View style={styles.dateColumn}>
+              <TextInput
+                placeholder="DD/MM/AAAA"
+                accessibilityLabel="Fecha de inicio, día, mes y año"
+                value={startDateInput}
+                onChangeText={(text) => { setStartDateInput(text); setIsDirty(true); clearError('startDate'); }}
+                onBlur={validateStartFields}
+                style={[styles.input, errors.startDate ? styles.inputError : null]}
+                placeholderTextColor="#999"
+                keyboardType="numbers-and-punctuation"
+                autoCorrect={false}
+                maxLength={12}
+              />
+            </View>
+            <View style={styles.timeColumn}>
+              <TextInput
+                placeholder="HH:mm"
+                accessibilityLabel="Hora de inicio, formato de 24 horas"
+                value={startClockInput}
+                onChangeText={(text) => { setStartClockInput(text); setIsDirty(true); clearError('startClock'); }}
+                onBlur={validateStartFields}
+                style={[styles.input, errors.startClock ? styles.inputError : null]}
+                placeholderTextColor="#999"
+                keyboardType="numbers-and-punctuation"
+                autoCorrect={false}
+                maxLength={5}
+              />
+            </View>
+          </View>
+          {errors.startDate ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.startDate}</Text> : null}
+          {errors.startClock ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.startClock}</Text> : null}
           <View style={styles.row}>
-            <TouchableOpacity
-              style={styles.smallButton}
-              onPress={() => {
-                const now = new Date();
-                setStartTime(now);
-                setStartInput(now.toISOString());
-              }}
-            >
+            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => applyStart(new Date())}>
               <Text style={styles.smallButtonText}>Ahora</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.smallButton}
-              onPress={() => {
-                const nextHour = new Date(Date.now() + 60 * 60 * 1000);
-                setStartTime(nextHour);
-                setStartInput(nextHour.toISOString());
-              }}
-            >
-              <Text style={styles.smallButtonText}>+1h</Text>
+            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => applyStart(new Date(Date.now() + HOUR_MS))}>
+              <Text style={styles.smallButtonText}>En 1 hora</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Hora de fin (opcional)</Text>
-          <TextInput
-            placeholder="YYYY-MM-DDTHH:mm:ssZ"
-            value={endInput}
-            onChangeText={setEndInput}
-            onBlur={() => {
-              if (!endInput.trim()) return;
-              const parsed = parseDateInput(endInput);
-              if (parsed) {
-                setEndTime(parsed);
-              } else {
-                setEndInput(endTime.toISOString());
-              }
-            }}
-            style={styles.input}
-            placeholderTextColor="#999"
-          />
+          <Text style={styles.label}>Fin (opcional)</Text>
+          <View style={styles.dateTimeRow}>
+            <View style={styles.dateColumn}>
+              <TextInput
+                placeholder="DD/MM/AAAA"
+                accessibilityLabel="Fecha de fin, día, mes y año"
+                value={endDateInput}
+                onChangeText={(text) => { setEndDateInput(text); setIsDirty(true); clearError('endDate'); }}
+                onBlur={validateEndFields}
+                style={[styles.input, errors.endDate ? styles.inputError : null]}
+                placeholderTextColor="#999"
+                keyboardType="numbers-and-punctuation"
+                autoCorrect={false}
+                maxLength={12}
+              />
+            </View>
+            <View style={styles.timeColumn}>
+              <TextInput
+                placeholder="HH:mm"
+                accessibilityLabel="Hora de fin, formato de 24 horas"
+                value={endClockInput}
+                onChangeText={(text) => { setEndClockInput(text); setIsDirty(true); clearError('endClock'); }}
+                onBlur={validateEndFields}
+                style={[styles.input, errors.endClock ? styles.inputError : null]}
+                placeholderTextColor="#999"
+                keyboardType="numbers-and-punctuation"
+                autoCorrect={false}
+                maxLength={5}
+              />
+            </View>
+          </View>
+          {errors.endDate ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.endDate}</Text> : null}
+          {errors.endClock ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.endClock}</Text> : null}
+          {!endProvided ? <Text style={styles.helper}>Sin hora de fin: el evento mostrará “Fin por confirmar”.</Text> : null}
           <View style={styles.row}>
             <TouchableOpacity
               style={styles.smallButton}
+              accessibilityRole="button"
               onPress={() => {
-                const plusTwo = new Date(Date.now() + 2 * 60 * 60 * 1000);
-                setEndTime(plusTwo);
-                setEndInput(plusTwo.toISOString());
+                const start = parseLocalDateTime(startDateInput, startClockInput);
+                applyEnd(new Date((start.date ? start.date.getTime() : Date.now()) + 2 * HOUR_MS));
               }}
             >
-              <Text style={styles.smallButtonText}>+2h</Text>
+              <Text style={styles.smallButtonText}>2 h después del inicio</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.smallButton}
-              onPress={() => {
-                const plusOne = new Date(endTime.getTime() + 60 * 60 * 1000);
-                setEndTime(plusOne);
-                setEndInput(plusOne.toISOString());
-              }}
-            >
-              <Text style={styles.smallButtonText}>+1h desde la actual</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.smallButton}
-              onPress={() => setEndInput('')}
-            >
+            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => applyEnd(null)}>
               <Text style={styles.smallButtonText}>Fin por confirmar</Text>
             </TouchableOpacity>
           </View>
@@ -478,16 +581,17 @@ export default function CreateEventScreen() {
 
         <Text style={styles.sectionTitle}>Lugar y artistas</Text>
 
-        <TouchableOpacity style={styles.field} onPress={() => setShowVenueModal(true)}>
+        <TouchableOpacity style={styles.field} onPress={() => setShowVenueModal(true)} accessibilityRole="button">
           <Text style={styles.label}>Lugar *</Text>
-          <View style={styles.selectedBox}>
+          <View style={[styles.selectedBox, errors.venue ? styles.inputError : null]}>
             <Text style={selectedVenue ? styles.selectedText : styles.placeholder}>
               {selectedVenue?.name || (routeVenueQuery.isLoading && venueId ? 'Cargando lugar…' : 'Selecciona un lugar')}
             </Text>
           </View>
+          {errors.venue ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.venue}</Text> : null}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.field} onPress={() => setShowArtistModal(true)}>
+        <TouchableOpacity style={styles.field} onPress={() => setShowArtistModal(true)} accessibilityRole="button">
           <Text style={styles.label}>Artistas *</Text>
           {artistIds.length > 0 ? (
             <View style={styles.selectedBox}>
@@ -502,10 +606,11 @@ export default function CreateEventScreen() {
               )}
             </View>
           ) : (
-            <View style={styles.selectedBox}>
+            <View style={[styles.selectedBox, errors.artists ? styles.inputError : null]}>
               <Text style={styles.placeholder}>Selecciona artistas</Text>
             </View>
           )}
+          {errors.artists ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.artists}</Text> : null}
         </TouchableOpacity>
 
         <Text style={styles.sectionTitle}>Entradas</Text>
@@ -515,11 +620,13 @@ export default function CreateEventScreen() {
           <TextInput
             placeholder="0.00"
             value={ticketPrice}
-            onChangeText={setTicketPrice}
-            style={styles.input}
+            onChangeText={(text) => { setTicketPrice(text); setIsDirty(true); clearError('ticketPrice'); }}
+            style={[styles.input, errors.ticketPrice ? styles.inputError : null]}
             keyboardType="decimal-pad"
+            accessibilityLabel={`Precio de entrada en ${currency}`}
             placeholderTextColor="#999"
           />
+          {errors.ticketPrice ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.ticketPrice}</Text> : null}
         </View>
 
         <View style={styles.field}>
@@ -528,7 +635,7 @@ export default function CreateEventScreen() {
             placeholder="https://..."
             accessibilityLabel="URL de entradas"
             value={ticketUrl}
-            onChangeText={setTicketUrl}
+            onChangeText={(text) => { setTicketUrl(text); setIsDirty(true); }}
             style={styles.input}
             placeholderTextColor="#999"
             keyboardType="url"
@@ -540,7 +647,7 @@ export default function CreateEventScreen() {
         <View style={styles.field}>
           <TouchableOpacity
             style={styles.checkbox}
-            onPress={() => setIsPublic(!isPublic)}
+            onPress={() => { setIsPublic(!isPublic); setIsDirty(true); }}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: isPublic }}
             accessibilityLabel="Hacer evento público"
@@ -564,6 +671,7 @@ export default function CreateEventScreen() {
           )}
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Venue Modal */}
       <Modal
@@ -676,6 +784,17 @@ export default function CreateEventScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fafafa' },
+  flex: { flex: 1 },
+  screenHeader: { gap: 4 },
+  backButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 },
+  backButtonText: { color: '#1d4ed8', fontSize: 15, fontWeight: '600' },
+  screenTitle: { fontSize: 22, fontWeight: '800', color: '#1a1a1a' },
+  helper: { fontSize: 12, lineHeight: 17, color: '#4b5563', marginBottom: 8 },
+  dateTimeRow: { flexDirection: 'row', gap: 8 },
+  dateColumn: { flex: 3 },
+  timeColumn: { flex: 2 },
+  inputError: { borderColor: '#b91c1c' },
+  fieldError: { color: '#b91c1c', fontSize: 13, lineHeight: 18, marginTop: 6 },
   content: { paddingHorizontal: 16, paddingVertical: 12, paddingBottom: 24 },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: '#1a1a1a', marginTop: 16, marginBottom: 12, textTransform: 'uppercase' },
   field: { marginBottom: 12 },
@@ -717,6 +836,6 @@ const styles = StyleSheet.create({
   modalItemTitle: { fontSize: 14, fontWeight: '600', color: '#1a1a1a' },
   modalItemSubtitle: { fontSize: 12, color: '#999', marginTop: 4 },
   modalLoading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  smallButton: { backgroundColor: '#111827', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
+  smallButton: { backgroundColor: '#111827', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8 },
   smallButtonText: { color: '#fff', fontWeight: '700' }
 });

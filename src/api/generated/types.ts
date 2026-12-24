@@ -4,64 +4,6 @@
  */
 
 export interface paths {
-    "/contests/{edition}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-            };
-            cookie?: never;
-        };
-        /** Public edition, official entries and per-genre ranking */
-        get: operations["getMusicContest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contests/{edition}/desk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-            };
-            cookie?: never;
-        };
-        /** Actor's application and observations, or organizer's reconciliation desk */
-        get: operations["getMusicContestDesk"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contests/{edition}/{action}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-                action: "configure" | "apply" | "receipt" | "renew" | "approve" | "react" | "observe" | "resolve" | "withdraw" | "exclude" | "restore" | "winner" | "publish" | "visit" | "listen" | "studio-create" | "studio-capacity" | "studio-budget" | "studio-scenario" | "studio-sponsor" | "studio-sign" | "studio-credit" | "studio-grant" | "studio-item" | "studio-import";
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Submit an authenticated contest action */
-        post: operations["updateMusicContest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/social-events/tickets": {
         parameters: {
             query?: never;
@@ -133,70 +75,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/music/artists/{artistPartyId}/songs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listArtistProfileSongs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/listeners/{partyId}/top-songs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getSharedListenerChart"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/me/top-songs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMyListenerChart"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/me/top-songs/published": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["setMyListenerChartPublished"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/productions": {
         parameters: {
             query?: never;
@@ -242,47 +120,6 @@ export interface paths {
         /** Read private audio for this exact version */
         get: operations["readProductionAudio"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/artists/{artistPartyId}/featured-track": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the artist's currently public featured track reference
-         * @description Requires music_releases.public. Rechecks artist membership, published context and current public asset authorization for canonical recordings. Unavailable references are omitted. No signed URL or media grant is returned.
-         */
-        get: operations["getArtistFeaturedTrack"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/me/featured-track": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read the authenticated artist's saved preference, including unavailable references */
-        get: operations["getOwnArtistFeaturedTrack"];
-        /**
-         * Select or clear the authenticated artist's featured track
-         * @description artistPartyId must match the authenticated Party even for an administrator. Only a currently public recording or legacy release belonging to that artist can be selected. Null or omitted source fields clear the preference. Saving does not publish a recording, grant media access or interrupt playback. Concurrent writes use the last successful server write.
-         */
-        put: operations["setOwnArtistFeaturedTrack"];
         post?: never;
         delete?: never;
         options?: never;
@@ -392,6 +229,47 @@ export interface paths {
         put?: never;
         /** Verify the current account email with a single-use proof */
         post: operations["confirmEventCrmEmailProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/artists/{artistPartyId}/featured-track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the artist's currently public featured track reference
+         * @description Requires music_releases.public. Rechecks artist membership, published context and current public asset authorization for canonical recordings. Unavailable references are omitted. No signed URL or media grant is returned.
+         */
+        get: operations["getArtistFeaturedTrack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/music/me/featured-track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the authenticated artist's saved preference, including unavailable references */
+        get: operations["getOwnArtistFeaturedTrack"];
+        /**
+         * Select or clear the authenticated artist's featured track
+         * @description artistPartyId must match the authenticated Party even for an administrator. Only a currently public recording or legacy release belonging to that artist can be selected. Null or omitted source fields clear the preference. Saving does not publish a recording, grant media access or interrupt playback. Concurrent writes use the last successful server write.
+         */
+        put: operations["setOwnArtistFeaturedTrack"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1353,26 +1231,6 @@ export interface paths {
         put?: never;
         /** @description Requires school authorization. Creates a new student contact and applies the existing student policy. Retries are scoped to the authenticated actor; shared email cannot adopt another person. */
         post: operations["createSchoolStudent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trials/v1/class-sessions/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Suggest the best feasible slots for one new lesson
-         * @description SCHOOL-SLOT-SUGGESTION-001. Read-only advice for one lesson of a teacher, a student and a subject. A suggestion is not a reservation: creating the lesson re-validates and the schedule exclusion constraint answers 409 when the slot was taken meanwhile. Slots lie on a 30-minute grid inside 08:00-22:00 America/Guayaquil, at least 12 hours ahead, inside one of the teacher's availability windows for the subject and room, while the student holds an open unexpired package for the subject, and overlap no commitment of the teacher, the student or the room. Order: inside a preferred window, fewest idle minutes added to the teacher's day, room priority, start. One suggestion per start instant. Out-of-range parameters are refused, not clamped. Requires school access; a teacher may ask only for their own lessons with their own students. Answers 404 while LESSON_SLOT_SUGGESTIONS_ENABLED is off (the default).
-         */
-        get: operations["suggestLessonSlots"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2442,7 +2300,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/session/reports/{statement}": {
+    "/session/reports/esteban-munoz": {
         parameters: {
             query?: never;
             header?: never;
@@ -2454,9 +2312,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    statement: "esteban-munoz" | "david-celaya" | "emanuele-pilo-pais";
-                };
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -3632,26 +3488,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/fans/me/recommendations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Recommend artists to follow
-         * @description Returns publicly listed artists the authenticated fan does not follow yet, best match first. Artists followed by the same fans as the artists the caller follows come first (`similar_fans`, cosine similarity of the follower sets); when those are fewer than `limit` the list is completed with the most followed artists (`popular`). Read-only.
-         */
-        get: operations["listFanArtistRecommendations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/fans/me/artist-profile": {
         parameters: {
             query?: never;
@@ -3862,6 +3698,91 @@ export interface paths {
         head?: never;
         /** Update an operational project note with optimistic locking */
         patch: operations["updateLabelProjectNote"];
+        trace?: never;
+    };
+    "/studio-submissions/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start or resume a batch using the unlisted invitation */
+        post: operations["createStudioPhotoBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/studio-submissions/upload/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit one photo using the invitation as a bearer token */
+        post: operations["uploadStudioSubmissionPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/studio-submissions/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read status using one private batch receipt */
+        post: operations["getStudioPhotoBatchStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/studio-submissions/images/{id}/{size}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an approved JPEG currently visible in the published gallery */
+        get: operations["getPublishedStudioPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cms/admin/studio-submissions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manage invitations and review private photos as an administrator or webmaster */
+        post: operations["manageStudioSubmissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/cms/content": {
@@ -4902,7 +4823,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh Google Drive access token
-         * @description Resolves the authenticated owner-bound TDFConnection handle; refreshes provider credentials inside the encrypted server vault when required. Raw Google refresh tokens are rejected.
+         * @description Refreshes a Google Drive access token using a refresh token.
          */
         post: operations["refreshDriveToken"];
         delete?: never;
@@ -7395,27 +7316,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/directory/profiles/{profile}/feed/{resource}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Public slug for reads or managed profile UUID for writes. */
-                profile: string;
-                /** @description Image ID for reads or client-generated post ID for writes. */
-                resource: string;
-            };
-            cookie?: never;
-        };
-        get: operations["readDirectoryFeedImage"];
-        put: operations["publishDirectoryFeedPost"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["editDirectoryFeedPost"];
-        trace?: never;
-    };
     "/directory/profiles/{slug}": {
         parameters: {
             query?: never;
@@ -9653,146 +9553,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/merch/orders/{orderId}/bank-transfer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choose to pay a store order by bank transfer
-         * @description Records the choice with the shared payment runtime and shows the transfer instructions. The order then keeps its items while the buyer makes and reports the transfer. It is not a payment. Choosing again changes nothing. An order that chose a transfer cannot start an online payment.
-         */
-        post: operations["selectMerchOrderBankTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/orders/{orderId}/bank-transfer/evidence": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report the transfer made for a store order
-         * @description The reference is a claim for staff to check against the bank account. The order stays unpaid until a strict administrator confirms the money. Reporting the same reference again changes nothing.
-         */
-        post: operations["submitMerchOrderBankTransferEvidence"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/orders/{orderId}/paypal/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create or recover the store order's bound PayPal order
-         * @description Creates one PayPal order for the checkout's amount and binds it to the store order. Asking again returns the same PayPal order. It is not a payment. While it has no final answer the order can be paid with PayPal only.
-         */
-        post: operations["createMerchOrderPaypalOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/orders/{orderId}/paypal/capture": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Capture and verify the store order's bound PayPal order
-         * @description Approval in the browser is not success. TDF captures server-to-server, reads the order back from PayPal and verifies capture status, amount, currency, payee merchant, internal order and provider binding before the order is paid. A payment PayPal confirms for an order that no longer holds its items is left for reconciliation and the order is not paid.
-         */
-        post: operations["captureMerchOrderPaypalOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/orders/{orderId}/datafast/checkout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create or recover the store order's bound Datafast card form
-         * @description Creates one Datafast checkout for the checkout's amount and binds it to the store order. Asking again returns the same form. It is not a payment. An order with a delivery charge or a discount is refused before anything is recorded, because the card form cannot describe it. While the form has no final answer the order can be paid with Datafast only.
-         */
-        post: operations["createMerchOrderDatafastCheckout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/orders/{orderId}/datafast/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Verify a bound Datafast store order payment server-to-server
-         * @description A browser return is not payment evidence. Amount, currency, merchant, internal order, checkout ID and exact stored resource path must match before the order is paid. An answer that is not a success leaves the order open, because Datafast lets the same form be paid again. A payment Datafast confirms for an order that no longer holds its items is left for reconciliation and the order is not paid.
-         */
-        get: operations["confirmMerchOrderDatafastStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/carts/{cartId}/discount-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Show what a store's discount code would take off the cart's product subtotal
-         * @description Reserves nothing. The order is created with the same rule, so this answer can change if the cart or the code changes before checkout. Shipping is never discounted. Unknown, inactive, not-yet-valid, expired and exhausted codes share one refusal.
-         */
-        post: operations["previewMerchCartDiscount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/merch/favorites/{productId}": {
         parameters: {
             query?: never;
@@ -9834,10 +9594,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Apply using a claimed, verified or invited profile managed by the caller
-         * @description Artist, band, project and brand profiles may sell. A brand store requested by an account holding a redeemed merchant invitation is returned already approved.
-         */
+        /** Apply using a claimed or verified artist or band profile managed by the caller */
         post: operations["createMerchStoreApplication"];
         delete?: never;
         options?: never;
@@ -10330,249 +10087,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/merch/seller/invitation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The merchant invitation the caller has redeemed, if any */
-        get: operations["getMerchMerchantInvitationGrant"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/invitation/redeem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Bind a single-use merchant invitation link to the caller's account
-         * @description The first brand store the account requests afterwards opens approved, with the invitation's pilot commission. Products are still reviewed one by one. Redeeming one's own link again changes nothing.
-         */
-        post: operations["redeemMerchMerchantInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/merchant-invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listMerchMerchantInvitations"];
-        put?: never;
-        /**
-         * Issue a single-use merchant invitation link
-         * @description The token is returned once and only its SHA-256 digest is stored.
-         */
-        post: operations["createMerchMerchantInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/merchant-invitations/{invitationId}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["revokeMerchMerchantInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/stores/{storeId}/products/{productId}/images/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set the order of a product's photos; the first is the cover */
-        put: operations["reorderMerchProductImages"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/stores/{storeId}/products/{productId}/images/{imageId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a photo from a product's gallery
-         * @description The stored file is kept so earlier moderation stays explainable. A product on sale keeps at least one approved photo.
-         */
-        delete: operations["deleteMerchProductImage"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/stores/{storeId}/payout-profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read the store's tax and payout details, with the account number masked */
-        get: operations["getMerchPayoutProfile"];
-        /**
-         * Save who invoices the buyer and which bank account TDF pays
-         * @description The seller is the seller of record and must accept it. Saving puts the details back to submitted until a different person on staff verifies them. A settlement cannot be approved for a store without verified details.
-         */
-        put: operations["putMerchPayoutProfile"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/stores/{storeId}/payout-profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read a store's tax and payout details in full; the read is audited */
-        get: operations["getMerchAdminPayoutProfile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/stores/{storeId}/payout-profile/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a store's tax and payout details as a second person
-         * @description The caller sends the version of the details they read. Details saved after that read have another version and are not verified by this call.
-         */
-        post: operations["verifyMerchPayoutProfile"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/bank-transfers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the bank transfers chosen for store orders, those waiting for a decision first */
-        get: operations["listMerchAdminBankTransfers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/admin/orders/{orderId}/bank-transfer/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm or refuse the bank transfer reported for a store order
-         * @description Approval marks the order paid through the canonical checkout and consumes its stock. Refusal fails the order and releases its stock. The reviewer must be a strict administrator who did not buy the order. A transfer confirmed after the order's hold ended is refused and left as a reconciliation case.
-         */
-        post: operations["reviewMerchOrderBankTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/stores/{storeId}/discount-codes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the store's discount codes with their current uses */
-        get: operations["listMerchDiscountCodes"];
-        put?: never;
-        /**
-         * Create a discount code for this store
-         * @description The seller absorbs the discount; commission is charged on the product subtotal after it. Terms cannot be changed afterwards. The same text may exist in another store.
-         */
-        post: operations["createMerchDiscountCode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merch/seller/stores/{storeId}/discount-codes/{codeId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Switch a discount code off or on */
-        patch: operations["setMerchDiscountCodeActive"];
-        trace?: never;
-    };
     "/admin/records-ingestion": {
         parameters: {
             query?: never;
@@ -10890,26 +10404,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/music/releases/{releaseId}/versions/{versionId}/loudness": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Loudness check of each track's newest master file
-         * @description Read-only, requires release.read. For every track, reports the loudness measurement of its newest master file against the approved limits. A track is checked only when the measurement was taken from that exact file (same asset and SHA-256). The result is advisory and never blocks validation, approval or publication (MEDIA-MUSIC-LOUDNESS-001).
-         */
-        get: operations["getMusicReleaseVersionLoudness"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/music/releases/{releaseId}/versions/{versionId}/validate": {
         parameters: {
             query?: never;
@@ -11102,160 +10596,10 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/social-sync/ingest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ingest artist posts as a strict administrator */
-        post: operations["ingestArtistSocialPosts"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/social-sync/posts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List artist posts as a strict administrator */
-        get: operations["listAdminArtistSocialPosts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/social-sync/social-sync/ingest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ingest artist posts as a strict administrator
-         * @deprecated
-         */
-        post: operations["ingestArtistSocialPostsLegacy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/social-sync/social-sync/posts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List artist posts as a strict administrator
-         * @deprecated
-         */
-        get: operations["listAdminArtistSocialPostsLegacy"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/artists/{artistId}/social-posts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Recent source-confirmed public posts for an artist party */
-        get: operations["listPublicArtistSocialPosts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        SocialSyncInput: {
-            /** @enum {string} */
-            platform: "instagram" | "facebook" | "tiktok" | "linkedin";
-            externalPostId: string;
-            caption?: string;
-            /** Format: uri */
-            permalink?: string;
-            mediaUrls?: string[];
-            /** Format: date-time */
-            postedAt?: string;
-            artistPartyId?: string;
-            artistProfileId?: string;
-            ingestSource?: string;
-            likeCount?: number;
-            commentCount?: number;
-            shareCount?: number;
-            viewCount?: number;
-            /** @description True confirms the current source post is public. Requires an artist and a platform permalink. False or omission withdraws it from the public feed. */
-            sourcePublic?: boolean;
-        };
-        SocialSyncIngestResult: {
-            inserted: number;
-            updated: number;
-            total: number;
-        };
-        SocialSyncPost: {
-            /** @enum {string} */
-            platform: "instagram" | "facebook" | "tiktok" | "linkedin";
-            externalPostId: string;
-            caption?: string;
-            /** Format: uri */
-            permalink?: string;
-            mediaUrls: string[];
-            /** Format: date-time */
-            postedAt?: string;
-            artistPartyId?: string;
-            artistProfileId?: string;
-            ingestSource: string;
-            id: string;
-            /** Format: date-time */
-            fetchedAt: string;
-            summary?: string;
-            tags: string[];
-            metrics: {
-                likes?: number;
-                comments?: number;
-                shares?: number;
-                views?: number;
-            };
-        };
-        ArtistSocialPost: {
-            /** @enum {string} */
-            platform: "instagram" | "facebook" | "tiktok" | "linkedin";
-            /** Format: uri */
-            permalink: string;
-            summary?: string;
-            /** Format: date-time */
-            postedAt?: string;
-        };
         CurrentHolderTicket: {
             ticketId: string;
             ticketEventId: string;
@@ -12284,8 +11628,6 @@ export interface components {
                 paypal: boolean;
                 /** @description True only when independent receipt review is operational. */
                 bankTransfer: boolean;
-                /** @description True only when the hosted provider switch is on and a provider is ready for the merchandise flow. The buyer pays on the order page. */
-                hosted?: boolean;
             };
             /** @enum {boolean} */
             automaticPayouts: false;
@@ -12330,18 +11672,6 @@ export interface components {
             /** @enum {string} */
             operationalStatus?: "inactive" | "active" | "suspended" | "closed";
             permissions?: components["schemas"]["MerchPermissions"];
-            /** @description Setup progress of a managed store, returned on seller store lists only; drives the first-arrival guide. */
-            setup?: {
-                hasActivePolicy: boolean;
-                activeShippingZones: number;
-                products: number;
-                productsWithImages: number;
-                productsSubmitted: number;
-                productsPublished: number;
-                discountCodes?: number;
-                /** @enum {string} */
-                payoutDetails?: "missing" | "submitted" | "verified";
-            };
             products?: components["schemas"]["MerchProduct"][];
             policies?: {
                 [key: string]: unknown;
@@ -12349,45 +11679,6 @@ export interface components {
             shippingZones?: components["schemas"]["MerchShippingZone"][];
         } & {
             [key: string]: unknown;
-        };
-        MerchMerchantInvitationCreateRequest: {
-            inviteeLabel: string;
-            /** @description Defaults to 30 */
-            expiresInDays?: number | null;
-            /** @description Given together with pilotDays */
-            pilotCommissionBps?: number | null;
-            pilotDays?: number | null;
-        };
-        MerchMerchantInvitationRedeemRequest: {
-            token: string;
-        };
-        MerchMerchantInvitation: {
-            /** Format: uuid */
-            id?: string;
-            /** @enum {string} */
-            status: "none" | "pending" | "redeemed" | "store_opened" | "revoked" | "expired";
-            inviteeLabel?: string;
-            pilotCommissionBps?: number | null;
-            pilotDays?: number | null;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            expiresAt?: string;
-            /** Format: date-time */
-            redeemedAt?: string | null;
-            /** Format: date-time */
-            revokedAt?: string | null;
-            /** Format: uuid */
-            storeId?: string | null;
-            /** Format: date-time */
-            storeOpenedAt?: string | null;
-        };
-        MerchMerchantInvitationCreated: {
-            invitation: components["schemas"]["MerchMerchantInvitation"];
-            /** @description Shown once */
-            token: string;
-            /** @description Web path that redeems the link after sign-in */
-            path: string;
         };
         MerchStoreApplicationRequest: {
             /** Format: uuid */
@@ -12472,7 +11763,6 @@ export interface components {
             id?: string | null;
             sku: string;
             name: string;
-            /** @description What the buyer chooses between, such as size and colour. */
             optionValues: {
                 [key: string]: string;
             };
@@ -12486,7 +11776,6 @@ export interface components {
             customsDescription?: string | null;
             /** @enum {string} */
             stockMode: "finite" | "made_to_order";
-            /** @description Applied to a new variant */
             stockOnHand: number;
             reorderThreshold: number;
             active: boolean;
@@ -12516,8 +11805,6 @@ export interface components {
             buyerLimit?: number | null;
             /** Format: uuid */
             policyId?: string | null;
-            /** @description Days the seller needs to make a made-to-order product before shipping. Ignored for other availability modes. */
-            leadTimeDays?: number | null;
             variants: components["schemas"]["MerchVariantRequest"][];
         };
         MerchProduct: {
@@ -12545,7 +11832,6 @@ export interface components {
             buyerLimit?: number | null;
             /** Format: uuid */
             policyId?: string | null;
-            leadTimeDays?: number | null;
             /** Format: int64 */
             priceFromMinor?: number;
             /** @enum {string} */
@@ -12665,122 +11951,6 @@ export interface components {
             createAccount?: boolean | null;
             /** @enum {string|null} */
             locale?: "es" | "en" | null;
-            /** @description A discount code of this store. The checkout is refused if it does not apply. */
-            discountCode?: string | null;
-        };
-        MerchDiscountCodeRequest: {
-            /** @description Letters, digits and hyphens. Stored in upper case. */
-            code: string;
-            kind: components["schemas"]["MerchDiscountKind"];
-            /** @description Required for percent. 1000 is 10%. */
-            percentBps?: number | null;
-            /**
-             * Format: int64
-             * @description Required for fixed. Capped at the product subtotal.
-             */
-            amountMinor?: number | null;
-            /** Format: date-time */
-            startsAt?: string | null;
-            /** Format: date-time */
-            endsAt?: string | null;
-            maxRedemptions?: number | null;
-            /** Format: int64 */
-            minSubtotalMinor?: number | null;
-        };
-        /** @enum {string} */
-        MerchDiscountKind: "percent" | "fixed";
-        MerchDiscountCode: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            storeId: string;
-            code: string;
-            kind: components["schemas"]["MerchDiscountKind"];
-            percentBps?: number | null;
-            /** Format: int64 */
-            amountMinor?: number | null;
-            /** @enum {string} */
-            currency: "USD";
-            /** Format: date-time */
-            startsAt?: string | null;
-            /** Format: date-time */
-            endsAt?: string | null;
-            maxRedemptions?: number | null;
-            /** Format: int64 */
-            minSubtotalMinor: number;
-            active: boolean;
-            /**
-             * Format: int64
-             * @description Orders that used the code and were neither cancelled nor failed at payment.
-             */
-            uses: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: int64 */
-            version: number;
-        };
-        MerchPayoutProfileRequest: {
-            taxRegime: components["schemas"]["MerchTaxRegime"];
-            /** @description RUC of the person or business that invoices the buyer. */
-            taxId: string;
-            legalName: string;
-            bankName: string;
-            accountType: components["schemas"]["MerchBankAccountType"];
-            accountNumber: string;
-            accountHolderName: string;
-            accountHolderId: string;
-            /** @description Must be true. The seller sells and invoices her products; TDF collects on her behalf and invoices only its commission. */
-            sellerOfRecordAccepted: boolean;
-        };
-        MerchPayoutProfileVerifyRequest: {
-            /**
-             * Format: int64
-             * @description The version of the payout details the caller read and checked.
-             */
-            expectedVersion: number;
-        };
-        /** @enum {string} */
-        MerchTaxRegime: "ruc_general" | "rimpe_emprendedor" | "rimpe_negocio_popular";
-        /** @enum {string} */
-        MerchBankAccountType: "savings" | "checking";
-        MerchPayoutProfile: {
-            /** @enum {string} */
-            status: "missing" | "submitted" | "verified";
-            taxRegime?: components["schemas"]["MerchTaxRegime"];
-            taxId?: string;
-            legalName?: string;
-            bankName?: string;
-            accountType?: components["schemas"]["MerchBankAccountType"];
-            /** @description Masked to its last four digits for the seller; whole for strict administrators. */
-            accountNumber?: string;
-            accountHolderName?: string;
-            accountHolderId?: string;
-            /** Format: date-time */
-            sellerOfRecordAcceptedAt?: string;
-            /** Format: date-time */
-            verifiedAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        MerchDiscountCodeStateRequest: {
-            active: boolean;
-        };
-        MerchDiscountPreviewRequest: {
-            code: string;
-        };
-        MerchDiscountPreview: {
-            code: string;
-            /** Format: int64 */
-            productSubtotalMinor: number;
-            /** Format: int64 */
-            discountMinor: number;
-            /** Format: int64 */
-            discountedSubtotalMinor: number;
-        };
-        MerchImageOrderRequest: {
-            imageIds: string[];
         };
         MerchOrder: {
             /** Format: uuid */
@@ -12794,46 +11964,6 @@ export interface components {
             productSubtotalMinor: number;
             /** Format: int64 */
             discountMinor?: number;
-            discountCode?: string | null;
-            /** @description The checkout that collects this order. A store order is payable once; after a failed payment its items are released and the buyer starts a new order. */
-            payment?: {
-                /** Format: uuid */
-                checkoutId: string;
-                checkoutStatus: string;
-                /** Format: date-time */
-                expiresAt: string;
-                /** @description A payment has started and has no final answer yet. The order cannot be cancelled meanwhile. */
-                inProgress: boolean;
-                /** @description The order can start an online payment now. False once a bank transfer was chosen. */
-                payable: boolean;
-                /**
-                 * @description The rail of a payment that has started and has no final answer yet. While it is set, the order can be paid by that rail only.
-                 * @enum {string|null}
-                 */
-                rail?: "hosted" | "paypal" | "datafast" | null;
-                /** @description The Datafast card form can describe this order: it has no delivery charge and no discount. Other orders are paid another way. */
-                datafastEligible?: boolean;
-            } | null;
-            /** @description Present once the buyer chose to pay by bank transfer. */
-            bankTransfer?: {
-                /** @description Where to transfer the money. */
-                instructions: string;
-                /** @description The order number the buyer writes on the transfer. */
-                paymentReference: string;
-                /** Format: int64 */
-                amountMinor: number;
-                currency: string;
-                /** @description awaiting_evidence, submitted, under_review, approved or rejected. */
-                evidenceStatus: string;
-                customerReference?: string | null;
-                /**
-                 * Format: date-time
-                 * @description The order keeps its items until this time.
-                 */
-                holdExpiresAt: string;
-                /** @description The reason given when the transfer was refused. */
-                reviewNotes?: string | null;
-            } | null;
             /** Format: int64 */
             taxMinor: number;
             /** Format: int64 */
@@ -12866,44 +11996,6 @@ export interface components {
             /** @enum {string} */
             issueType: "general" | "address" | "stock" | "shipping" | "damaged" | "missing" | "cancellation" | "return" | "refund" | "dispute";
             message: string;
-        };
-        MerchBankTransferEvidenceRequest: {
-            /** @description The reference or receipt number of the transfer. */
-            customerReference: string;
-        };
-        MerchPaypalCaptureRequest: {
-            /** @description The PayPal order bound to this store order. */
-            paypalOrderId: string;
-        };
-        MerchBankTransferReviewRequest: {
-            action: string;
-            notes: string;
-        };
-        MerchAdminBankTransfer: {
-            /** Format: uuid */
-            orderId: string;
-            orderNumber: string;
-            /** Format: uuid */
-            storeId: string;
-            storeName: string;
-            buyerName: string;
-            buyerEmail: string;
-            /** Format: int64 */
-            amountMinor: number;
-            currency: string;
-            evidenceStatus: string;
-            customerReference?: string;
-            /** Format: date-time */
-            submittedAt?: string;
-            /** Format: date-time */
-            reviewedAt?: string;
-            reviewNotes?: string;
-            checkoutStatus: string;
-            paymentStatus: string;
-            /** Format: date-time */
-            selectedAt: string;
-            /** Format: date-time */
-            holdExpiresAt: string;
         };
         MerchCancellationRequest: {
             reason: string;
@@ -13316,7 +12408,7 @@ export interface components {
             /** Format: date-time */
             depositPaidAt?: string | null;
             cancellation?: components["schemas"]["PublicDomoCancellation"] | null;
-            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "payphone_card")[];
+            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet")[];
         };
         PublicDomoPaypalCaptureRequest: {
             paypalOrderId: string;
@@ -13336,13 +12428,6 @@ export interface components {
             /** Format: date-time */
             salesEnd?: string | null;
             transfersAllowed: boolean;
-            /** @description Buying this tier requires accepting the storefront recordingConsent. Older API versions omit it and require none. */
-            recordingConsentRequired?: boolean;
-        };
-        PublicEventTicketRecordingConsent: {
-            consentVersion: string;
-            /** @description Exact wording the buyer accepts; consentVersion identifies it. */
-            consentText: string;
         };
         PublicEventTicketPolicy: {
             policyVersion: string;
@@ -13383,8 +12468,6 @@ export interface components {
             imageUrl?: string | null;
             tiers: components["schemas"]["PublicEventTicketTier"][];
             policy: components["schemas"]["PublicEventTicketPolicy"] | null;
-            /** @description Current recording consent wording, present when a listed tier requires it. */
-            recordingConsent?: components["schemas"]["PublicEventTicketRecordingConsent"] | null;
             checkoutAvailable: boolean;
             unavailableReason?: string | null;
         };
@@ -13406,8 +12489,6 @@ export interface components {
             billingIdType?: "consumidor_final" | "cedula" | "ruc" | "pasaporte";
             billingIdNumber?: string;
             billingName?: string;
-            /** @description consentVersion of the storefront recordingConsent the buyer ticked. Required for tiers with recordingConsentRequired; ignored for other tiers. */
-            recordingConsentVersion?: string;
         };
         PublicEventTicketQuote: {
             policyVersion: string;
@@ -13465,7 +12546,7 @@ export interface components {
             /** Format: date-time */
             holdExpiresAt: string;
             quote: components["schemas"]["PublicEventTicketQuote"];
-            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "payphone_card" | "bank_transfer")[];
+            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "bank_transfer")[];
             /** @description Empty until fulfillment issues tickets after verified payment. */
             tickets: components["schemas"]["PublicEventTicket"][];
             /** @description Present only after the buyer selected bank transfer. */
@@ -13668,7 +12749,7 @@ export interface components {
             holdExpiresAt: string;
             quote: components["schemas"]["PublicBookingQuote"];
             /** @description Rails both configured and enabled for this immutable checkout. Empty means no online payment action may be shown. */
-            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "payphone_card" | "bank_transfer")[];
+            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "bank_transfer")[];
             manualPayment: components["schemas"]["PublicBookingManualPayment"] | null;
         };
         PublicBookingManualPaymentCreate: {
@@ -16937,19 +16018,6 @@ export interface components {
             /** Format: date */
             ffStartedAt?: string;
         };
-        ArtistRecommendation: {
-            /** Format: int64 */
-            arecArtistId: number;
-            /** @enum {string} */
-            arecReason: "similar_fans" | "popular";
-            /**
-             * Format: double
-             * @description Sum of the cosine similarities to the followed artists; 0 for `popular`.
-             */
-            arecScore: number;
-            /** @description Followed artists behind a `similar_fans` entry, strongest first (at most 3). */
-            arecSeedArtistIds: number[];
-        };
         CourseSession: {
             label?: string;
             /** Format: date */
@@ -17046,7 +16114,7 @@ export interface components {
             /** Format: date-time */
             holdExpiresAt: string | null;
             quote: components["schemas"]["CourseCheckoutQuote"] | null;
-            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet" | "payphone_card")[];
+            paymentMethods: ("datafast" | "paypal" | "placetopay_card" | "placetopay_bank_redirect" | "placetopay_deuna_qr" | "payphone_wallet")[];
             checkoutAvailable: boolean;
         };
         CoursePaypalCaptureRequest: {
@@ -17068,7 +16136,6 @@ export interface components {
         DriveTokenRefreshRequest: {
             refreshToken: string;
         };
-        /** @description Nonsecret TDFConnection descriptor. accessToken and refreshToken contain the same opaque owner-bound handle; neither contains a provider credential. */
         DriveTokenResponse: {
             accessToken: string;
             refreshToken?: string | null;
@@ -18243,33 +17310,6 @@ export interface components {
             /** @description JSON metadata limited to 16 KiB when encoded. */
             metadata: unknown;
         };
-        MusicLoudnessCheck: {
-            /** @description Approved limits in tenths (-140 is -14.0 LUFS). */
-            limits: {
-                integratedLufsTenths: number;
-                toleranceTenths: number;
-                truePeakCeilingDbtpTenths: number;
-            };
-            tracks: components["schemas"]["MusicLoudnessTrack"][];
-        };
-        MusicLoudnessTrack: {
-            /** Format: uuid */
-            recordingId: string;
-            /**
-             * Format: uuid
-             * @description Newest master file of the track that was not deleted.
-             */
-            masterAssetId: string | null;
-            /** @enum {string} */
-            status: "pass" | "warn" | "failed" | "pending" | "not_measured";
-            /** @description True only for pass and warn, from a measurement of exactly this master file. */
-            checked: boolean;
-            flags: ("too_loud" | "too_quiet" | "true_peak_over")[];
-            integratedLufsTenths: number | null;
-            truePeakDbtpTenths: number | null;
-            /** @enum {string|null} */
-            failureReason: "timeout" | "decode_error" | "no_summary" | "unparseable" | "out_of_range" | "silent" | "tool_unavailable" | "interrupted" | null;
-        };
         MusicValidationIssue: {
             fieldPath: string;
             code: string;
@@ -18318,27 +17358,6 @@ export interface components {
             redeemedByName: string | null;
             /** Format: date-time */
             revokedAt: string | null;
-        };
-        LessonSlotSuggestion: {
-            /** Format: date-time */
-            startAt: string;
-            /** Format: date-time */
-            endAt: string;
-            /** Format: int64 */
-            roomId: number;
-            roomName: string;
-            /** @description The request named preferred windows and this slot lies inside one. */
-            insidePreferred: boolean;
-            /** @description Minutes to the teacher's nearest commitment that day; null when the day is otherwise empty. */
-            teacherGapMinutes: number | null;
-        };
-        LessonSlotSuggestions: {
-            /**
-             * Format: date-time
-             * @description Instant of the snapshot. The slots were free then; they are not held.
-             */
-            computedAt: string;
-            suggestions: components["schemas"]["LessonSlotSuggestion"][];
         };
         ArtistInvitationLinkIssued: {
             invitation: components["schemas"]["ArtistInvitationLink"];
@@ -18498,50 +17517,6 @@ export interface components {
             agreements: components["schemas"]["EventAgreement"][];
             planComments: components["schemas"]["EventWorkspaceAction"][];
         };
-        MusicTrackSearchSource: {
-            /** Format: uuid */
-            assetId: string;
-            /** @enum {string} */
-            role: "stream_audio" | "preview_audio";
-            mediaType: string;
-            technicalMetadata: {
-                bitrate_kbps?: number;
-                loudness_lufs?: number;
-            };
-        };
-        ProfileSong: {
-            /** Format: uuid */
-            trackId: string;
-            /** Format: uuid */
-            recordingId: string;
-            /** Format: uuid */
-            releaseId: string;
-            /** Format: uuid */
-            releaseVersionId: string;
-            title: string;
-            displayArtist: string;
-            /** Format: int64 */
-            durationMs: number | null;
-            sources: components["schemas"]["MusicTrackSearchSource"][];
-        };
-        AssignedTrialRequest: {
-            requestId: number;
-            studentId: number | null;
-            studentName: string | null;
-            assignedTeacherId: number | null;
-            subjectId: number;
-            subjectName: string | null;
-            status: string;
-            /** Format: date-time */
-            createdAt: string | null;
-            notes: string | null;
-            preferred: {
-                /** Format: date-time */
-                startAt: string;
-                /** Format: date-time */
-                endAt: string;
-            }[];
-        };
         MusicNeighborhoodPreferences: {
             style: string;
             offers: string;
@@ -18565,6 +17540,24 @@ export interface components {
             following: boolean;
             /** Format: int64 */
             revision: number;
+        };
+        AssignedTrialRequest: {
+            requestId: number;
+            studentId: number | null;
+            studentName: string | null;
+            assignedTeacherId: number | null;
+            subjectId: number;
+            subjectName: string | null;
+            status: string;
+            /** Format: date-time */
+            createdAt: string | null;
+            notes: string | null;
+            preferred: {
+                /** Format: date-time */
+                startAt: string;
+                /** Format: date-time */
+                endAt: string;
+            }[];
         };
         SocialV2Me: {
             discoverable: boolean;
@@ -18913,7 +17906,7 @@ export interface components {
             mergeIntoGenreId: string;
         };
         /** @enum {string} */
-        DirectoryProfileKind: "person" | "artist" | "band" | "project" | "organization" | "company" | "venue" | "studio" | "agency" | "label" | "distributor" | "school" | "brand";
+        DirectoryProfileKind: "person" | "artist" | "band" | "project" | "organization" | "company" | "venue" | "studio" | "agency" | "label" | "distributor" | "school";
         DirectoryPortfolioItem: {
             /** @enum {string} */
             itemType: "audio" | "video" | "image" | "release" | "credit" | "document" | "other";
@@ -18951,12 +17944,6 @@ export interface components {
             kind: components["schemas"]["DirectoryProfileKind"];
             name: string;
             slug: string;
-            feed?: {
-                /** Format: uuid */
-                id: string;
-                caption: string;
-                images: string[];
-            }[];
             bio?: string | null;
             experience?: string | null;
             creditsSummary?: string | null;
@@ -19000,15 +17987,13 @@ export interface components {
             };
             /** @description Canonical preview image (cover, featured, linked profile media, avatar/logo, first portfolio image); null means no valid media */
             previewImageUrl?: string | null;
-            /** @description The listing derived automatically from this artist profile or brand store, when public. */
+            /** @description The listing derived automatically from this artist profile, when public. */
             derivedListing?: {
                 /** Format: uuid */
                 id: string;
                 slug: string;
                 canonicalUrl: string;
             } | null;
-            /** @description Path of the public merch storefront this profile owns, while that storefront is public */
-            storefrontUrl?: string | null;
             canonicalUrl: string;
         };
         ApiError: {
@@ -19123,7 +18108,7 @@ export interface components {
              */
             expiresAt: string | null;
             imageUrl?: string | null;
-            /** @description Canonical artist profile or brand this listing is derived from; the listing content is read-only and follows it. */
+            /** @description Canonical artist profile this listing is derived from; the listing content is read-only and follows it. */
             sourceProfile?: {
                 /** Format: uuid */
                 id: string;
@@ -19131,8 +18116,6 @@ export interface components {
                 slug: string;
                 kind: components["schemas"]["DirectoryProfileKind"];
                 canonicalUrl: string;
-                /** @description Path of the public storefront when the listing derives from a brand store */
-                storefrontUrl?: string | null;
             } | null;
             canonicalUrl: string;
         };
@@ -20019,6 +19002,17 @@ export interface components {
             rating: number;
             body?: string | null;
         };
+        MusicTrackSearchSource: {
+            /** Format: uuid */
+            assetId: string;
+            /** @enum {string} */
+            role: "stream_audio" | "preview_audio";
+            mediaType: string;
+            technicalMetadata: {
+                bitrate_kbps?: number;
+                loudness_lufs?: number;
+            };
+        };
         MusicTrackSearchHit: {
             /** Format: uuid */
             trackId: string;
@@ -20054,35 +19048,6 @@ export interface components {
         };
     };
     responses: {
-        /** @description Current rolling top ten playable recordings for this viewer */
-        Chart: {
-            headers: {
-                /** @description private, no-store */
-                "Cache-Control"?: string;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    published: boolean;
-                    songs: (components["schemas"]["ProfileSong"] & {
-                        playCount: number;
-                    })[];
-                };
-            };
-        };
-        /** @description The persisted result identifier */
-        Receipt: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    id: string;
-                    kind?: string;
-                };
-            };
-        };
         /** @description Not found or not publicly eligible */
         NotFound: {
             headers: {
@@ -20099,6 +19064,19 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description The persisted result identifier */
+        Receipt: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    kind?: string;
+                };
             };
         };
     };
@@ -20146,7 +19124,6 @@ export interface components {
         OrderLookupToken: string;
         /** @description Stable caller-generated key. Reuse with a different request snapshot is rejected. */
         IdempotencyKey: string;
-        Project: string;
         /** @description Repeatable country UUIDs (ORed). At most 50. */
         TaxonomyCountryIds: string[];
         /** @description Repeatable region (subdivision) UUIDs (ORed); matched through the item's city. At most 50. */
@@ -20169,6 +19146,7 @@ export interface components {
         TargetId: string;
         "parameters-TargetKind": components["schemas"]["ExperienceReviewTargetKind"];
         "parameters-TargetId": string;
+        Project: string;
     };
     requestBodies: never;
     headers: never;
@@ -20176,171 +19154,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getMusicContest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Score computed at the server cutoff, in Ecuador time */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        title: string;
-                        venue: string;
-                        /** Format: date */
-                        showDate: string;
-                        genres: string[];
-                        /** Format: date-time */
-                        registrationStarts: string;
-                        /** Format: date-time */
-                        registrationEnds: string;
-                        /** Format: date-time */
-                        opens: string;
-                        /** Format: date-time */
-                        closes: string;
-                        /** Format: date-time */
-                        asOf: string;
-                        /** @enum {string} */
-                        phase: "draft" | "upcoming" | "registration" | "admission" | "voting" | "closed";
-                        terms: string;
-                        feeMinor: number;
-                        eventId?: number | null;
-                        tierId?: number | null;
-                        ranking: {
-                            id?: number;
-                            artist?: number;
-                            artist_name?: string;
-                            genre?: string;
-                            song?: string;
-                            /** Format: uuid */
-                            media?: string;
-                            media_type?: string;
-                            credits?: string;
-                            position?: number;
-                            fans?: number;
-                            reactions?: number;
-                            points?: number;
-                            winner?: boolean;
-                            reason?: string | null;
-                            session_path?: string | null;
-                        }[];
-                    };
-                };
-            };
-            /** @description Edition unknown */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMusicContestDesk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Scoped by the authenticated account */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        entries?: {
-                            [key: string]: unknown;
-                        }[];
-                        supported?: number[];
-                        observations?: {
-                            [key: string]: unknown;
-                        }[];
-                        /** @description Edition-scoped production desk */
-                        studio?: {
-                            [key: string]: unknown;
-                        } | null;
-                        cohorts?: {
-                            [key: string]: unknown;
-                        }[];
-                    };
-                };
-            };
-            /** @description Session required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateMusicContest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                edition: string;
-                action: "configure" | "apply" | "receipt" | "renew" | "approve" | "react" | "observe" | "resolve" | "withdraw" | "exclude" | "restore" | "winner" | "publish" | "visit" | "listen" | "studio-create" | "studio-capacity" | "studio-budget" | "studio-scenario" | "studio-sponsor" | "studio-sign" | "studio-credit" | "studio-grant" | "studio-item" | "studio-import";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Committed action */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        saved?: boolean;
-                    };
-                };
-            };
-            /** @description Invalid field */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Ineligible action or changed contest state */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     listCurrentHolderTickets: {
         parameters: {
             query?: never;
@@ -20525,115 +19338,6 @@ export interface operations {
             };
         };
     };
-    listArtistProfileSongs: {
-        parameters: {
-            query?: {
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                artistPartyId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Playable recordings in artist listening order */
-            200: {
-                headers: {
-                    /** @description private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileSong"][];
-                };
-            };
-            /** @description Invalid pagination or artist */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unlisted artist or public music unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getSharedListenerChart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                partyId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Chart"];
-            /** @description No published chart */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMyListenerChart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Chart"];
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setMyListenerChartPublished: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": boolean;
-            };
-        };
-        responses: {
-            /** @description Visibility saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     listProductions: {
         parameters: {
             query?: never;
@@ -20811,134 +19515,6 @@ export interface operations {
                 content?: never;
             };
             /** @description No visible version at this project path */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getArtistFeaturedTrack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                artistPartyId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current reference or the default catalogue order */
-            200: {
-                headers: {
-                    /** @description private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
-                };
-            };
-            /** @description Invalid artist identifier */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Public music disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getOwnArtistFeaturedTrack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authenticated owner's preference; never another Party's */
-            200: {
-                headers: {
-                    /** @description private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Public music disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setOwnArtistFeaturedTrack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MusicArtistFeaturedTrackRequest"];
-            };
-        };
-        responses: {
-            /** @description Authoritative saved preference */
-            200: {
-                headers: {
-                    /** @description private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
-                };
-            };
-            /** @description Invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Request belongs to another authenticated Party */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Public music disabled */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -21406,6 +19982,134 @@ export interface operations {
             };
             /** @description Required database or email delivery unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getArtistFeaturedTrack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artistPartyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current reference or the default catalogue order */
+            200: {
+                headers: {
+                    /** @description private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
+                };
+            };
+            /** @description Invalid artist identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Public music disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOwnArtistFeaturedTrack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated owner's preference; never another Party's */
+            200: {
+                headers: {
+                    /** @description private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Public music disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setOwnArtistFeaturedTrack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicArtistFeaturedTrackRequest"];
+            };
+        };
+        responses: {
+            /** @description Authoritative saved preference */
+            200: {
+                headers: {
+                    /** @description private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistFeaturedTrack"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request belongs to another authenticated Party */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Public music disabled */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25375,73 +24079,6 @@ export interface operations {
             };
             /** @description The accepted request has different details. */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    suggestLessonSlots: {
-        parameters: {
-            query: {
-                teacherId: number;
-                studentId: number;
-                subjectId: number;
-                roomId?: number;
-                durationMinutes?: number;
-                from?: string;
-                days?: number;
-                limit?: number;
-                /** @description Start of a preferred window; paired by position with preferredEnd. */
-                preferredStart?: string[];
-                preferredEnd?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Suggestions, best first; empty when no slot is feasible */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LessonSlotSuggestions"];
-                };
-            };
-            /** @description Missing */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No valid session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Caller may not schedule this teacher or student */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Feature disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Room is not a room or is not allowed for the subject */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30449,43 +29086,6 @@ export interface operations {
             };
         };
     };
-    listFanArtistRecommendations: {
-        parameters: {
-            query?: {
-                /** @description Maximum number of artists; values outside 1..24 are clamped. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recommended artists */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistRecommendation"][];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Fan access required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     getMyArtistProfile: {
         parameters: {
             query?: never;
@@ -30971,6 +29571,246 @@ export interface operations {
             };
             /** @description The note was already deactivated. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createStudioPhotoBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /** Format: uuid */
+                    receipt: string;
+                    credit?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Batch is ready */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation disabled or replaced */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hourly batch quota reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    uploadStudioSubmissionPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: uuid */
+                    receipt: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Received or matched to an existing photo in this batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            /** @description Invitation disabled or replaced */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Position conflict or storage quota reached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description File too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid image */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Retry later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getStudioPhotoBatchStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    receipt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Status rows for this receipt in contributor order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        position?: number;
+                        name?: string;
+                        /** @enum {string} */
+                        state?: "pending" | "accepted" | "rejected" | "expired";
+                    }[];
+                };
+            };
+        };
+    };
+    getPublishedStudioPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                size: "small" | "large";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Optimized, correctly oriented image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Photo is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    manageStudioSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: "link" | "replace" | "disable" | "queue" | "preview" | "review";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description Photo to preview
+                     */
+                    id?: string;
+                    ids?: string[];
+                    /** @enum {string} */
+                    state?: "accepted" | "rejected";
+                };
+            };
+        };
+        responses: {
+            /** @description Invitation, queue, private JPEG preview, or review confirmation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token?: string | null;
+                        /** Format: byte */
+                        jpeg?: string;
+                    } | {
+                        /** Format: uuid */
+                        id?: string;
+                        batch?: number;
+                        position?: number;
+                        name?: string;
+                        credit?: string;
+                        /** @enum {string} */
+                        state?: "pending" | "accepted";
+                    }[];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Staff role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Review decision conflicts with an existing decision */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38691,98 +37531,6 @@ export interface operations {
             };
         };
     };
-    readDirectoryFeedImage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Public slug for reads or managed profile UUID for writes. */
-                profile: string;
-                /** @description Image ID for reads or client-generated post ID for writes. */
-                resource: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Raster image data URL */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-            /** @description Image unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    publishDirectoryFeedPost: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Public slug for reads or managed profile UUID for writes. */
-                profile: string;
-                /** @description Image ID for reads or client-generated post ID for writes. */
-                resource: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    caption: string;
-                    images: string[];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    editDirectoryFeedPost: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Public slug for reads or managed profile UUID for writes. */
-                profile: string;
-                /** @description Image ID for reads or client-generated post ID for writes. */
-                resource: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    caption: string;
-                    published: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     getPublicDirectoryProfile: {
         parameters: {
             query?: never;
@@ -43742,388 +42490,6 @@ export interface operations {
             };
         };
     };
-    selectMerchOrderBankTransfer: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The order with its transfer instructions */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchOrder"];
-                };
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The order cannot accept a payment, another payment is in progress, or the transfer switch is off */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bank transfer is not configured in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    submitMerchOrderBankTransferEvidence: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchBankTransferEvidenceRequest"];
-            };
-        };
-        responses: {
-            /** @description The order with the reported transfer waiting for review */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchOrder"];
-                };
-            };
-            /** @description The reference is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bank transfer was not chosen, the order expired, the transfer was refused, or a different reference is under review */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createMerchOrderPaypalOrder: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Bound PayPal order awaiting the buyer's approval */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaypalCreate"];
-                };
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The order cannot accept a payment, another payment is in progress, the store's payout pilot is not open, or the PayPal switch is off */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PayPal could not create the order. Nothing was charged and the request can be sent again */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PayPal is not configured in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    captureMerchOrderPaypalOrder: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchPaypalCaptureRequest"];
-            };
-        };
-        responses: {
-            /** @description The order in its current server-verified state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchOrder"];
-                };
-            };
-            /** @description The PayPal order ID is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No PayPal order is bound, it does not match, the order cannot accept a payment, or the payment arrived after the items were released */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PayPal capture or immutable payment fields could not be verified */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PayPal is not configured in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createMerchOrderDatafastCheckout: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        /** @description Buyer details Dataweb requires for a fresh checkout. Send {} to reopen a saved checkout. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatafastCheckoutRequest"];
-            };
-        };
-        responses: {
-            /** @description Bound Datafast hosted checkout */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatafastCheckout"];
-                };
-            };
-            /** @description Missing or invalid buyer document or address for a fresh Datafast checkout */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The order cannot accept a payment, another payment is in progress, the store's payout pilot is not open, the Datafast switch is off, or the card form cannot describe this order */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Datafast could not create the checkout. Nothing was charged and the request can be sent again */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Datafast is not configured in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    confirmMerchOrderDatafastStatus: {
-        parameters: {
-            query: {
-                resourcePath: string;
-            };
-            header: {
-                /** @description Unguessable token returned once at guest order creation. Invalid values receive the same response as unknown orders. */
-                "X-Order-Lookup-Token": components["parameters"]["PublicOrderLookupToken"];
-            };
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The order in its current server-verified state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchOrder"];
-                };
-            };
-            /** @description The resource path is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Order or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No Datafast checkout is bound, the resource path does not match, or the payment arrived after the items were released */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Provider status or immutable payment fields could not be verified */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Datafast is not configured in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    previewMerchCartDiscount: {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Cart-Lookup-Token": string;
-            };
-            path: {
-                cartId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchDiscountPreviewRequest"];
-            };
-        };
-        responses: {
-            /** @description The discount this code gives on the current cart */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchDiscountPreview"];
-                };
-            };
-            /** @description Cart or lookup token not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The code does not apply to this purchase */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     addMerchFavorite: {
         parameters: {
             query?: never;
@@ -44200,7 +42566,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Pending application, or an approved store when a merchant invitation opened it */
+            /** @description Pending application; not an activated store */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -44471,7 +42837,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated draft, paused, or rejected product */
+            /** @description Updated draft */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44480,7 +42846,7 @@ export interface operations {
                     "application/json": components["schemas"]["MerchProduct"];
                 };
             };
-            /** @description The product is on sale, awaiting review or archived. A product on sale is paused first and returns to sale through review. */
+            /** @description Product is locked by review or archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -45239,597 +43605,6 @@ export interface operations {
             };
         };
     };
-    getMerchMerchantInvitationGrant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The grant, or status none */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchMerchantInvitation"];
-                };
-            };
-        };
-    };
-    redeemMerchMerchantInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchMerchantInvitationRedeemRequest"];
-            };
-        };
-        responses: {
-            /** @description The redeemed grant */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchMerchantInvitation"];
-                };
-            };
-            /** @description The link is not valid, has expired, was revoked, or was used by another account */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The account already holds an invitation that has not opened its store */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Seller applications are not enabled in this environment */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listMerchMerchantInvitations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Most recent merchant invitations; tokens are never returned */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchMerchantInvitation"][];
-                };
-            };
-            /** @description Strict administrator access required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createMerchMerchantInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchMerchantInvitationCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description The invitation with its one-time token */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchMerchantInvitationCreated"];
-                };
-            };
-            /** @description Invalid label, expiry, or pilot terms */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator access required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    revokeMerchMerchantInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invitationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The revoked invitation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchMerchantInvitation"];
-                };
-            };
-            /** @description Strict administrator access required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The invitation was already redeemed or revoked */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reorderMerchProductImages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-                productId: components["parameters"]["MerchProductId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchImageOrderRequest"];
-            };
-        };
-        responses: {
-            /** @description The product with its photos in the new order */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchProduct"];
-                };
-            };
-            /** @description Product not found in this store */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The list does not name every current photo exactly once */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    deleteMerchProductImage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-                productId: components["parameters"]["MerchProductId"];
-                imageId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The product without that photo */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchProduct"];
-                };
-            };
-            /** @description Photo or product not found in this store */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description It is the last approved photo of a product on sale */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMerchPayoutProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The details, or status missing */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchPayoutProfile"];
-                };
-            };
-            /** @description Store finance permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    putMerchPayoutProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchPayoutProfileRequest"];
-            };
-        };
-        responses: {
-            /** @description The saved details with the account number masked */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchPayoutProfile"];
-                };
-            };
-            /** @description A field is invalid or the seller-of-record statement was not accepted */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Store finance permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMerchAdminPayoutProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The details, or status missing */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchPayoutProfile"];
-                };
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    verifyMerchPayoutProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchPayoutProfileVerifyRequest"];
-            };
-        };
-        responses: {
-            /** @description The verified details */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchPayoutProfile"];
-                };
-            };
-            /** @description The reviewed version is missing or invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The details are missing, already verified, were written by the caller, or changed since the caller read them */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listMerchAdminBankTransfers: {
-        parameters: {
-            query?: {
-                /** @description One evidence status: awaiting_evidence, submitted, under_review, approved or rejected. */
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Up to 200 transfers */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchAdminBankTransfer"][];
-                };
-            };
-            /** @description Unsupported status */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reviewMerchOrderBankTransfer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                orderId: components["parameters"]["MerchOrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchBankTransferReviewRequest"];
-            };
-        };
-        responses: {
-            /** @description The transfer after the decision */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchAdminBankTransfer"];
-                };
-            };
-            /** @description The action or the notes are invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No transfer was reported, the decision is not allowed, or the hold ended */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listMerchDiscountCodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Discount codes, newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchDiscountCode"][];
-                };
-            };
-            /** @description Store settings permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createMerchDiscountCode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchDiscountCodeRequest"];
-            };
-        };
-        responses: {
-            /** @description The new code */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchDiscountCode"];
-                };
-            };
-            /** @description The code text or its terms are invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Store settings permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description This store already has a code with that text */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setMerchDiscountCodeActive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: components["parameters"]["MerchStoreId"];
-                codeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MerchDiscountCodeStateRequest"];
-            };
-        };
-        responses: {
-            /** @description The code in its new state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MerchDiscountCode"];
-                };
-            };
-            /** @description Store settings permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Code not found in this store */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     recordAnonymousMusicPlayback: {
         parameters: {
             query?: never;
@@ -46098,57 +43873,6 @@ export interface operations {
             };
             /** @description Explicit service failure; not an empty catalog. */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMusicReleaseVersionLoudness: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                releaseId: string;
-                versionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Limits and one entry per track, in track order */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MusicLoudnessCheck"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Verified artist ownership or team permission required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Release version not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authoring disabled */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46884,237 +44608,6 @@ export interface operations {
             };
             /** @description Source missing or caller cannot manage its artist */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ingestArtistSocialPosts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    posts: components["schemas"]["SocialSyncInput"][];
-                };
-            };
-        };
-        responses: {
-            /** @description Stored counts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocialSyncIngestResult"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Referenced artist or profile does not exist */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listAdminArtistSocialPosts: {
-        parameters: {
-            query?: {
-                platform?: "instagram" | "facebook" | "tiktok" | "linkedin";
-                artistPartyId?: string;
-                artistProfileId?: string;
-                tag?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Matching posts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocialSyncPost"][];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ingestArtistSocialPostsLegacy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    posts: components["schemas"]["SocialSyncInput"][];
-                };
-            };
-        };
-        responses: {
-            /** @description Stored counts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocialSyncIngestResult"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Referenced artist or profile does not exist */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listAdminArtistSocialPostsLegacy: {
-        parameters: {
-            query?: {
-                platform?: "instagram" | "facebook" | "tiktok" | "linkedin";
-                artistPartyId?: string;
-                artistProfileId?: string;
-                tag?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Matching posts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocialSyncPost"][];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Strict administrator required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listPublicArtistSocialPosts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                artistId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Up to 50 posts refreshed within 48 hours. Unknown artists and artists without eligible posts return an empty list. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistSocialPost"][];
-                };
-            };
-            /** @description Invalid artist ID */
-            400: {
                 headers: {
                     [name: string]: unknown;
                 };

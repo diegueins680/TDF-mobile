@@ -16,7 +16,7 @@ class AudioRuntimeTests(unittest.TestCase):
             for name in ['app.json', 'ios/TDFRecords/Supporting/Expo.plist',
                          'android/app/src/main/res/values/strings.xml']:
                 p = root / name
-                p.write_text(p.read_text().replace('1.0.1-interactions-audio.1', '1.0.1-interactions.1'))
+                p.write_text(p.read_text().replace('1.0.1-share-photos.1', '1.0.1-interactions.1'))
             env = {k: v for k, v in os.environ.items() if not k.startswith(('EXPO_PUBLIC_', 'EAS_BUILD_PROFILE'))}
             result = subprocess.run(['node', str(root / 'scripts/release-check.mjs')],
                                     env=env, capture_output=True, text=True, timeout=20)

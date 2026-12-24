@@ -130,6 +130,15 @@ type ErrorShape = {
   response?: { status?: unknown; data?: unknown } | null;
 };
 
+export function scanErrorStatus(err: unknown): number {
+  return errorStatus((err && typeof err === 'object' ? err : null) as ErrorShape | null);
+}
+
+/** The server's text and the client message of a failed request, for matching refusal codes. */
+export function scanErrorText(err: unknown): string {
+  return errorText((err && typeof err === 'object' ? err : null) as ErrorShape | null);
+}
+
 function errorStatus(err: ErrorShape | null): number {
   const status = err?.response?.status ?? err?.status;
   return typeof status === 'number' ? status : 0;

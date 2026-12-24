@@ -29,10 +29,51 @@ import {
 } from '../../lib/ticketCheckInScan';
 import { notificationError, notificationSuccess } from '../../utils/haptics';
 
+/** Copy and results of a scanner that reads something other than tickets. */
+export type ScannerWording = {
+  title: string;
+  hint: string;
+  counter: string;
+  closeLabel: string;
+  manualLabel: string;
+  manualPlaceholder: string;
+  manualInvalid: string;
+  manualSubmit: string;
+  noPermission: string;
+  extractCode: (raw: string) => string | null;
+  pending: (code: string) => ScanOutcome;
+  accepted: (code: string, holderName?: string | null) => ScanOutcome;
+  rejected: (code: string, err: unknown, afterUnconfirmed: boolean) => ScanOutcome;
+  unreadable: () => ScanOutcome;
+};
+
+const TICKET_WORDING: ScannerWording = {
+  title: 'Control de entradas',
+  hint: 'Apunta la cámara al QR de la entrada. Se registra solo y puedes seguir con la siguiente. Necesitas conexión a internet.',
+  counter: 'Ingresos registrados en esta sesión',
+  closeLabel: 'Cerrar el control de entradas',
+  manualLabel: 'Código de la entrada',
+  manualPlaceholder: 'TDF-…',
+  manualInvalid: 'Escribe el código tal como aparece en la entrada, sin espacios.',
+  manualSubmit: 'Registrar ingreso',
+  noPermission: 'No tenemos permiso para usar la cámara. Actívalo para escanear, o escribe el código de la entrada abajo.',
+  extractCode: extractTicketCode,
+  pending: pendingOutcome,
+  accepted: acceptedOutcome,
+  rejected: rejectedOutcome,
+  unreadable: notATicketOutcome,
+};
+
 type Props = {
   eventId: ID;
   eventTitle?: string | null;
   onClose: () => void;
+  /**
+   * Sends one code and answers its holder. Defaults to the ticket check-in.
+   * Pass it together with `wording` to scan something else, such as vouchers.
+   */
+  onCode?: (code: string) => Promise<{ holderName?: string | null }>;
+  wording?: ScannerWording;
 };
 
 const OUTCOME_COLORS: Record<ScanOutcome['severity'], { background: string; border: string; text: string }> = {
@@ -47,7 +88,7 @@ const OUTCOME_COLORS: Record<ScanOutcome['severity'], { background: string; bord
  * releases the camera. Every scan or typed code goes to the server; nothing is
  * queued, so without a connection nobody is admitted.
  */
-export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
+export function TicketCheckInScanner({ eventId, eventTitle, onClose, onCode, wording = TICKET_WORDING }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
@@ -63,6 +104,10 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
   const unconfirmedRef = useRef(new Set<string>());
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onCodeRef = useRef(onCode);
+  onCodeRef.current = onCode;
+  const wordingRef = useRef(wording);
+  wordingRef.current = wording;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -95,14 +140,15 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
   const submit = useCallback(async (code: string): Promise<boolean> => {
     busyRef.current = true;
     setChecking(true);
-    setOutcome(pendingOutcome(code));
+    setOutcome(wordingRef.current.pending(code));
     let accepted = false;
     try {
-      const ticket = await Events.checkInTicket(eventId, code);
+      const send = onCodeRef.current ?? ((value: string) => Events.checkInTicket(eventId, value));
+      const ticket = await send(code);
       accepted = true;
       unconfirmedRef.current.delete(code);
       if (!mountedRef.current) return accepted;
-      setOutcome(acceptedOutcome(code, ticket.holderName));
+      setOutcome(wordingRef.current.accepted(code, ticket.holderName));
       setAdmitted((count) => count + 1);
       void notificationSuccess().catch(() => undefined);
     } catch (err) {
@@ -110,7 +156,7 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
       if (isConnectionFailure(err)) unconfirmedRef.current.add(code);
       else unconfirmedRef.current.delete(code);
       if (!mountedRef.current) return accepted;
-      setOutcome(rejectedOutcome(code, err, afterUnconfirmed));
+      setOutcome(wordingRef.current.rejected(code, err, afterUnconfirmed));
       void notificationError().catch(() => undefined);
     } finally {
       // Sightings were not sent while busy, so restart the code's window now:
@@ -124,7 +170,7 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
 
   const handleBarcode = useCallback((result: Pick<BarcodeScanningResult, 'data'>) => {
     const raw = typeof result?.data === 'string' ? result.data : '';
-    const code = extractTicketCode(raw);
+    const code = wordingRef.current.extractCode(raw);
     const key = code ?? raw.trim();
     if (!key) return;
     const now = Date.now();
@@ -134,7 +180,7 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
     }
     if (!gateRef.current.admit(key, now)) return;
     if (!code) {
-      setOutcome(notATicketOutcome());
+      setOutcome(wordingRef.current.unreadable());
       return;
     }
     void submit(code);
@@ -142,9 +188,9 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
 
   const handleManualSubmit = useCallback(() => {
     if (busyRef.current) return;
-    const code = extractTicketCode(manualCode);
+    const code = wordingRef.current.extractCode(manualCode);
     if (!code) {
-      setManualError('Escribe el código tal como aparece en la entrada, sin espacios.');
+      setManualError(wordingRef.current.manualInvalid);
       return;
     }
     setManualError(null);
@@ -165,7 +211,7 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
       return (
         <View style={styles.permissionBox}>
           <Text style={styles.cameraMessage} accessibilityRole="alert">
-            No tenemos permiso para usar la cámara. Actívalo para escanear, o escribe el código de la entrada abajo.
+            {wording.noPermission}
           </Text>
           <TouchableOpacity
             style={styles.permissionButton}
@@ -205,17 +251,15 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.title} accessibilityRole="header">Control de entradas</Text>
+            <Text style={styles.title} accessibilityRole="header">{wording.title}</Text>
             {eventTitle ? <Text style={styles.subtitle} numberOfLines={1}>{eventTitle}</Text> : null}
           </View>
-          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar el control de entradas" style={styles.closeButton}>
+          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={wording.closeLabel} style={styles.closeButton}>
             <Text style={styles.closeButtonText}>Cerrar</Text>
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.hint}>
-            Apunta la cámara al QR de la entrada. Se registra solo y puedes seguir con la siguiente. Necesitas conexión a internet.
-          </Text>
+          <Text style={styles.hint}>{wording.hint}</Text>
           <View style={styles.cameraBox}>{renderCamera()}</View>
 
           {outcome && colors ? (
@@ -233,24 +277,24 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
             </View>
           ) : null}
           {admitted > 0 ? (
-            <Text style={styles.counter}>Ingresos registrados en esta sesión: {admitted}</Text>
+            <Text style={styles.counter}>{wording.counter}: {admitted}</Text>
           ) : null}
 
           <View style={styles.manualCard}>
-            <Text style={styles.manualLabel} nativeID="ticketCheckInManualLabel">Código de la entrada</Text>
+            <Text style={styles.manualLabel} nativeID="ticketCheckInManualLabel">{wording.manualLabel}</Text>
             <TextInput
               value={manualCode}
               onChangeText={(value) => {
                 setManualCode(value);
                 if (manualError) setManualError(null);
               }}
-              placeholder="TDF-…"
+              placeholder={wording.manualPlaceholder}
               autoCapitalize="none"
               autoCorrect={false}
               spellCheck={false}
               returnKeyType="send"
               onSubmitEditing={handleManualSubmit}
-              accessibilityLabel="Código de la entrada"
+              accessibilityLabel={wording.manualLabel}
               accessibilityLabelledBy="ticketCheckInManualLabel"
               style={styles.input}
             />
@@ -262,7 +306,7 @@ export function TicketCheckInScanner({ eventId, eventTitle, onClose }: Props) {
               accessibilityState={{ disabled: checking || !manualCode.trim() }}
               style={[styles.submitButton, (checking || !manualCode.trim()) && styles.submitButtonDisabled]}
             >
-              <Text style={styles.submitButtonText}>{checking ? 'Verificando…' : 'Registrar ingreso'}</Text>
+              <Text style={styles.submitButtonText}>{checking ? 'Verificando…' : wording.manualSubmit}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

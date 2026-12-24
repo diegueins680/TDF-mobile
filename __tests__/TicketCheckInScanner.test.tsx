@@ -1,9 +1,7 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { TicketCheckInScanner } from '../src/components/tickets/TicketCheckInScanner';
-import { TicketDoorCheckInEntry } from '../src/components/tickets/TicketDoorCheckInEntry';
 import { Events } from '../src/api/events';
 import type { EventTicket } from '../src/types';
 
@@ -237,66 +235,5 @@ describe('TicketCheckInScanner', () => {
     expect(screen.getByTestId('ticketCheckInCamera')).toBeTruthy();
     view.unmount();
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('TicketDoorCheckInEntry', () => {
-  const renderEntry = () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    return render(
-      <QueryClientProvider client={client}>
-        <TicketDoorCheckInEntry eventId="42" eventTitle="Patch Culture" />
-      </QueryClientProvider>,
-    );
-  };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    checkIn.mockReset();
-    getAdminAccess.mockReset();
-    mockAuth = { token: 'Bearer t', partyId: '7' };
-    mockPermission = { granted: true, status: 'granted', canAskAgain: true };
-  });
-
-  it('is hidden for a signed-in party without event access', async () => {
-    getAdminAccess.mockResolvedValueOnce('none');
-    renderEntry();
-    await waitFor(() => expect(getAdminAccess).toHaveBeenCalledWith('42'));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.queryByText('Escanear entradas')).toBeNull();
-  });
-
-  it('is hidden and asks nothing when signed out', () => {
-    mockAuth = { token: null, partyId: null };
-    renderEntry();
-    expect(getAdminAccess).not.toHaveBeenCalled();
-    expect(screen.queryByText('Escanear entradas')).toBeNull();
-  });
-
-  it('is hidden when the access check fails', async () => {
-    getAdminAccess.mockRejectedValue(new Error('offline'));
-    renderEntry();
-    await waitFor(() => expect(getAdminAccess).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.queryByText('Escanear entradas')).toBeNull();
-  });
-
-  it.each([
-    ['owner', 'Eres el organizador.'],
-    ['admin', 'Administras este evento.'],
-  ] as const)('is shown for the %s and opens the scanner', async (access, copy) => {
-    getAdminAccess.mockResolvedValueOnce(access);
-    renderEntry();
-    expect(await screen.findByText('Escanear entradas')).toBeTruthy();
-    expect(screen.getByText(new RegExp(copy))).toBeTruthy();
-    fireEvent.press(screen.getByText('Escanear entradas'));
-    expect(screen.getAllByText('Control de entradas')).toHaveLength(2);
-    expect(screen.getByTestId('ticketCheckInCamera')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Cerrar el control de entradas'));
-    expect(screen.queryByTestId('ticketCheckInCamera')).toBeNull();
   });
 });

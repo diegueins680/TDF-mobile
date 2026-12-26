@@ -711,6 +711,7 @@ export default function CreateEventScreen() {
             value={venueSearch}
             onChangeText={setVenueSearch}
             style={styles.modalSearchInput}
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
           />
 
@@ -764,6 +765,7 @@ export default function CreateEventScreen() {
             value={artistSearch}
             onChangeText={setArtistSearch}
             style={styles.modalSearchInput}
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
           />
 
@@ -834,7 +836,7 @@ const createStyles = (c: ScreenColors) => StyleSheet.create({
   modalClose: { fontSize: 14, color: c.actionPrimary, fontWeight: '600' },
   modalCreate: { fontSize: 14, color: c.success, fontWeight: '600' },
   modalTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary },
-  modalSearchInput: { marginHorizontal: 16, marginVertical: 12, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  modalSearchInput: { marginHorizontal: 16, marginVertical: 12, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, color: c.textPrimary },
   modalList: { paddingHorizontal: 16, paddingBottom: 24 },
   modalItem: { backgroundColor: c.surface, padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: c.borderSubtle },
   modalItemSelected: { backgroundColor: c.selected, borderColor: c.actionPrimary },

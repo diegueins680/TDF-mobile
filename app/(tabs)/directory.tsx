@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -88,6 +89,7 @@ export default function DirectoryScreen() {
   const [serviceId, setServiceId] = useState<string>();
   const [instrumentId, setInstrumentId] = useState<string>();
   const [remoteOnly, setRemoteOnly] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [availableOnly, setAvailableOnly] = useState(false);
 
   const taxonomies = useQuery({
@@ -206,6 +208,8 @@ export default function DirectoryScreen() {
     <ResultCard item={item} compact={viewMode === 'grid'} onOpen={() => openItem(item)} />
   ), [openItem, viewMode]);
 
+  const advancedFilterCount = [location, professionId, serviceId, instrumentId, remoteOnly, availableOnly].filter(Boolean).length;
+
   const header = (
     <View style={styles.headerContent}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Encuentra tu próxima conexión musical</Text>
@@ -227,41 +231,56 @@ export default function DirectoryScreen() {
         facets={search.data?.pages[0]?.facets.taxonomy}
         language={language}
       />
-      <View style={styles.actionsRow}>
-        <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void requestLocation()}>
-          <Text style={{ color: colors.textPrimary }}>{location ? 'Ubicación activa' : 'Usar mi ubicación'}</Text>
-        </Pressable>
-        {location ? (
-          <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => setLocation(undefined)}>
-            <Text style={{ color: colors.textPrimary }}>Quitar</Text>
-          </Pressable>
-        ) : null}
-        <Pressable accessibilityRole="button" style={[styles.primaryButton, { backgroundColor: colors.actionPrimary }]} onPress={() => void saveSearch()}>
-          <Text style={{ color: colors.actionPrimaryContrast, fontWeight: '700' }}>Guardar búsqueda</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => router.push(token?.trim() ? '/directory/manage' : { pathname: '/auth', params: { returnTo: '/directory/manage' } })}>
-          <Text style={{ color: colors.textPrimary }}>Mis perfiles y anuncios</Text>
-        </Pressable>
-      </View>
-      {location ? (
-        <View style={styles.chipRow}>
-          {[10, 25, 50, 100].map((radius) => (
-            <FilterChip key={radius} label={`${radius} km`} selected={radiusKm === radius} onPress={() => setRadiusKm(radius)} />
-          ))}
-        </View>
-      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
         {ENTITY_OPTIONS.map((option) => (
           <FilterChip key={option.id} label={option.label} selected={entityType === option.id} onPress={() => setEntityType(option.id)} />
         ))}
       </ScrollView>
-      <TaxonomyFilterRow label="Profesión" items={taxonomies.data?.professions ?? []} selectedId={professionId} onSelect={setProfessionId} />
-      <TaxonomyFilterRow label="Servicio" items={taxonomies.data?.serviceOfferings ?? []} selectedId={serviceId} onSelect={setServiceId} />
-      <TaxonomyFilterRow label="Instrumento" items={taxonomies.data?.instruments ?? []} selectedId={instrumentId} onSelect={setInstrumentId} />
-      <View style={styles.chipRow}>
-        <FilterChip label="Remoto" selected={remoteOnly} onPress={() => setRemoteOnly((value) => !value)} />
-        <FilterChip label="Disponible" selected={availableOnly} onPress={() => setAvailableOnly((value) => !value)} />
+      <View style={styles.actionsRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: moreFiltersOpen }}
+          accessibilityLabel={advancedFilterCount ? `Más filtros, ${advancedFilterCount} activos` : 'Más filtros'}
+          style={[styles.secondaryButton, styles.moreFiltersButton, { borderColor: advancedFilterCount ? colors.actionPrimary : colors.border }]}
+          onPress={() => setMoreFiltersOpen((open) => !open)}
+        >
+          <Text style={{ color: colors.textPrimary, fontWeight: advancedFilterCount ? '700' : '500' }}>
+            {advancedFilterCount ? `Más filtros (${advancedFilterCount})` : 'Más filtros'}
+          </Text>
+          <MaterialCommunityIcons name={moreFiltersOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+        </Pressable>
+        <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => router.push(token?.trim() ? '/directory/manage' : { pathname: '/auth', params: { returnTo: '/directory/manage' } })}>
+          <Text style={{ color: colors.textPrimary }}>Mis perfiles y anuncios</Text>
+        </Pressable>
       </View>
+      {moreFiltersOpen ? (
+        <View style={[styles.moreFilters, { borderColor: colors.borderSubtle, backgroundColor: colors.surface }]}>
+          <View style={styles.actionsRow}>
+            <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void requestLocation()}>
+              <Text style={{ color: colors.textPrimary }}>{location ? 'Ubicación activa' : 'Usar mi ubicación'}</Text>
+            </Pressable>
+            {location ? (
+              <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => setLocation(undefined)}>
+                <Text style={{ color: colors.textPrimary }}>Quitar</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {location ? (
+            <View style={styles.chipRow}>
+              {[10, 25, 50, 100].map((radius) => (
+                <FilterChip key={radius} label={`${radius} km`} selected={radiusKm === radius} onPress={() => setRadiusKm(radius)} />
+              ))}
+            </View>
+          ) : null}
+          <TaxonomyFilterRow label="Profesión" items={taxonomies.data?.professions ?? []} selectedId={professionId} onSelect={setProfessionId} />
+          <TaxonomyFilterRow label="Servicio" items={taxonomies.data?.serviceOfferings ?? []} selectedId={serviceId} onSelect={setServiceId} />
+          <TaxonomyFilterRow label="Instrumento" items={taxonomies.data?.instruments ?? []} selectedId={instrumentId} onSelect={setInstrumentId} />
+          <View style={styles.chipRow}>
+            <FilterChip label="Remoto" selected={remoteOnly} onPress={() => setRemoteOnly((value) => !value)} />
+            <FilterChip label="Disponible" selected={availableOnly} onPress={() => setAvailableOnly((value) => !value)} />
+          </View>
+        </View>
+      ) : null}
       <View accessibilityLabel="Vista de resultados" style={styles.segmented}>
         {MODE_OPTIONS.map((option) => (
           <FilterChip key={option.id} label={option.label} selected={viewMode === option.id} onPress={() => setViewMode(option.id)} />
@@ -273,7 +292,13 @@ export default function DirectoryScreen() {
           {sponsored.map((item) => <ResultCard key={`${item.type}:${item.id}`} item={item} onOpen={() => openItem(item)} />)}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? 'Resultados' : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0)}</Text>
+      <View style={styles.resultsRow}>
+        <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? 'Resultados' : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0)}</Text>
+        <Pressable accessibilityRole="button" accessibilityHint="Te avisamos cuando haya coincidencias nuevas" style={styles.saveSearchButton} onPress={() => void saveSearch()}>
+          <MaterialCommunityIcons name="bell-plus-outline" size={18} color={colors.actionPrimary} />
+          <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>Guardar búsqueda</Text>
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -281,12 +306,12 @@ export default function DirectoryScreen() {
   const searchFailed = search.isError && items.length === 0;
 
   if (!taxonomyFilters.ready || search.isLoading || taxonomies.isLoading) {
-    return <SafeAreaView style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel="Buscando" color={colors.actionPrimary} /></SafeAreaView>;
+    return <SafeAreaView edges={TAB_SAFE_AREA_EDGES} style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel="Buscando" color={colors.actionPrimary} /></SafeAreaView>;
   }
 
   if (viewMode === 'map') {
     return (
-      <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
+      <SafeAreaView edges={TAB_SAFE_AREA_EDGES} style={[styles.screen, { backgroundColor: colors.canvas }]}>
         <ScrollView contentContainerStyle={styles.listContent}>
           {header}
           {searchFailed ? <SearchErrorState onRetry={() => void search.refetch()} retrying={search.isRefetching} /> : <MapResults items={items} />}
@@ -297,7 +322,7 @@ export default function DirectoryScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={TAB_SAFE_AREA_EDGES} style={[styles.screen, { backgroundColor: colors.canvas }]}>
       <FlatList
         testID="directoryResults"
         key={viewMode}
@@ -453,13 +478,16 @@ function EmptyState({ hasQuery }: { hasQuery: boolean }) {
   );
 }
 
+// The tab bar already clears the system navigation area.
+const TAB_SAFE_AREA_EDGES = ['top', 'left', 'right'] as const;
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: 16, paddingBottom: 40, gap: 12 },
   headerContent: { gap: 12, marginBottom: 8 },
-  title: { fontSize: 30, lineHeight: 35, fontWeight: '900' },
-  subtitle: { fontSize: 16, lineHeight: 23 },
+  title: { fontSize: 24, lineHeight: 29, fontWeight: '900' },
+  subtitle: { fontSize: 14, lineHeight: 20 },
   searchInput: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, fontSize: 16 },
   label: { fontSize: 14, fontWeight: '800' },
   taxonomyFilter: { gap: 6 },
@@ -467,9 +495,12 @@ const styles = StyleSheet.create({
   chip: { minHeight: 42, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   segmented: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   actionsRow: { flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
-  primaryButton: { minHeight: 44, borderRadius: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   secondaryButton: { minHeight: 44, borderRadius: 12, paddingHorizontal: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  resultsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   resultsTitle: { fontSize: 19, fontWeight: '800' },
+  saveSearchButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  moreFiltersButton: { flexDirection: 'row', gap: 4 },
+  moreFilters: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 12 },
   card: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 16, gap: 8, marginBottom: 12 },
   cardLink: { gap: 8 },
   cardAction: { minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center' },

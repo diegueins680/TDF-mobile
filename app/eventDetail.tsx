@@ -1456,6 +1456,13 @@ function EventDetailContent() {
         )}
 
         <Text style={styles.title}>{event.title}</Text>
+        {/* When and where, before anything else: the first questions a visitor has. */}
+        <Text style={styles.titleMeta}>
+          {[
+            formatEventMoment(startDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone }),
+            event.venue?.name?.trim(),
+          ].filter(Boolean).join(' · ')}
+        </Text>
         <InteractionBar kind="event" entityKey={String(event.id)} />
         {event.workflowStateCode === 'cancelled' ? (
           <View style={styles.cancelledBanner} accessibilityRole="text">
@@ -1556,7 +1563,11 @@ function EventDetailContent() {
               <View style={styles.section}>
                 <Text style={styles.label}>Lugar</Text>
                 <Text style={styles.text}>{event.venue.name}</Text>
-                <Text style={styles.text}>{event.venue.address}, {event.venue.city}</Text>
+                {[event.venue.address, event.venue.city].some(part => part?.trim()) ? (
+                  <Text style={styles.text}>
+                    {[event.venue.address, event.venue.city].map(part => part?.trim()).filter(Boolean).join(', ')}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
@@ -1582,7 +1593,11 @@ function EventDetailContent() {
             <View style={styles.section} accessibilityState={{ busy: rsvpBusy }}>
               <Text style={styles.label}>{english ? 'Your RSVP' : 'Tu asistencia'}</Text>
               <Text style={styles.helperText} accessibilityLiveRegion="polite">
-                {acceptedCount} {english ? 'going' : 'van'} · {interestedCount} {english ? 'interested' : 'interesadas'}
+                {acceptedCount + interestedCount === 0
+                  ? (english ? 'Be the first to say you are going.' : 'Sé la primera persona en confirmar.')
+                  : english
+                    ? `${acceptedCount} going · ${interestedCount} interested`
+                    : `${acceptedCount} ${acceptedCount === 1 ? 'va' : 'van'} · a ${interestedCount} ${interestedCount === 1 ? 'le' : 'les'} interesa`}
               </Text>
               {!token ? (
                 <Text style={styles.helperText}>{english ? 'Choose an option and we will take you to create an account. You can also sign in.' : 'Elige una opción y te llevaremos a crear una cuenta. También podrás iniciar sesión.'}</Text>
@@ -2375,7 +2390,14 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     color: colors.textPrimary,
     paddingHorizontal: 16,
     paddingTop: 16,
-    marginBottom: 12,
+    marginBottom: 4,
+  },
+  titleMeta: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.textSecondary,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   cancelledBanner: {
     alignSelf: 'flex-start',

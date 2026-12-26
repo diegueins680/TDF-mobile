@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { ActivityIndicator, Button, FlatList, View, Text, TouchableOpacity, StyleSheet, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,12 +25,27 @@ type TabKey = 'following' | 'followers';
 const isPositivePartyId = (value: number): boolean =>
   Number.isSafeInteger(value) && value > 0;
 
+// "2026-11-20" is a calendar day, not an instant: format it in UTC so it does
+// not slip to the previous day west of Greenwich.
+function formatSince(value: string, locale: string): string {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const parsed = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      day: 'numeric', month: 'short', year: 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : {}),
+    }).format(parsed);
+  } catch {
+    return value;
+  }
+}
+
 export default function SocialScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const { colors } = useAppTheme();
   const analytics = useAnalytics();
-  const { token, partyId: effectivePartyId, session, loading } = useAuth();
+  const { token, partyId: effectivePartyId, loading } = useAuth();
   const ownsParty = usePartyOwnership(effectivePartyId);
   const captureSession = useSessionOwnership(effectivePartyId, token);
   const { locale } = useUserSettings();
@@ -79,6 +94,23 @@ export default function SocialScreen() {
     retry: 1,
   });
   const followedArtistIds = new Set(artistFollowsQuery.data?.map(follow => follow.ffArtistId) ?? []);
+  const followsAnArtist = followedArtistIds.size > 0;
+  // Never suggest the member's own artist profile. The three suggestions are
+  // chosen once the follows are known and then kept, so a row that was just
+  // followed stays in place showing "Siguiendo".
+  const followsKnown = !artistFollowsQuery.isLoading;
+  const suggestionIds = useMemo(() => {
+    const own = Number(effectivePartyId);
+    const candidates = (artistCandidatesQuery.data ?? []).filter(artist => artist.apArtistId !== own);
+    if (!followsKnown) return candidates.slice(0, 3).map(artist => artist.apArtistId);
+    const followed = new Set(artistFollowsQuery.data?.map(follow => follow.ffArtistId) ?? []);
+    return [...candidates.filter(a => !followed.has(a.apArtistId)), ...candidates.filter(a => followed.has(a.apArtistId))]
+      .slice(0, 3).map(artist => artist.apArtistId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows are read once, when first known
+  }, [artistCandidatesQuery.data, effectivePartyId, followsKnown]);
+  const artistSuggestions = suggestionIds
+    .map(id => artistCandidatesQuery.data?.find(artist => artist.apArtistId === id))
+    .filter((artist): artist is NonNullable<typeof artist> => Boolean(artist));
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -192,7 +224,7 @@ export default function SocialScreen() {
       <View style={[styles.item, { borderColor: colors.borderSubtle }]} accessibilityRole="summary" accessibilityLabel={label}>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{label}</Text>
-          <Text maxFontSizeMultiplier={1.5} style={[styles.itemMeta, { color: colors.textSecondary }]}>Desde {item.pfStartedAt}</Text>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.itemMeta, { color: colors.textSecondary }]}>{english ? 'Since' : 'Desde'} {formatSince(item.pfStartedAt, locale)}</Text>
           {item.pfViaNfc && <Text maxFontSizeMultiplier={1.5} style={[styles.tag, { color: colors.actionPrimary }]}>Intercambio NFC</Text>}
         </View>
         {!legacyWritesOpen ? null : activeTab === 'followers' ? (
@@ -273,10 +305,11 @@ export default function SocialScreen() {
             <Text maxFontSizeMultiplier={1.5} style={[styles.subtitle, { color: colors.textSecondary }]}>
               Consulta a quién sigues y quién te sigue. Para seguir artistas, entra a un evento o perfil de artista y toca Seguir.
             </Text>
-            <View style={styles.badges}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.badge, { backgroundColor: colors.surfaceMuted, color: colors.actionPrimary }]}>{effectivePartyId ? 'Cuenta vinculada' : 'Inicia sesión'}</Text>
-              {!!session?.displayName && <Text maxFontSizeMultiplier={1.5} style={[styles.badge, { backgroundColor: colors.surfaceMuted, color: colors.actionPrimary }]}>Nombre: {session.displayName}</Text>}
-            </View>
+            {effectivePartyId ? null : (
+              <View style={styles.badges}>
+                <Text maxFontSizeMultiplier={1.5} style={[styles.badge, { backgroundColor: colors.surfaceMuted, color: colors.actionPrimary }]}>Inicia sesión</Text>
+              </View>
+            )}
             {loading ? (
               <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Cargando acceso…</Text>
             ) : !hasToken ? (
@@ -286,21 +319,25 @@ export default function SocialScreen() {
 
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
             <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">
-              {english ? 'Start by following an artist' : 'Empieza siguiendo a un artista'}
+              {followsAnArtist
+                ? (english ? 'More artists to follow' : 'Más artistas para seguir')
+                : (english ? 'Start by following an artist' : 'Empieza siguiendo a un artista')}
             </Text>
             <Text maxFontSizeMultiplier={1.5} style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {english ? 'Choose one now, or save an upcoming event instead.' : 'Elige uno ahora o guarda un próximo evento.'}
+              {followsAnArtist
+                ? (english ? 'Follow them to hear about their next dates.' : 'Síguelos para enterarte de sus próximas fechas.')
+                : (english ? 'Choose one now, or save an upcoming event instead.' : 'Elige uno ahora o guarda un próximo evento.')}
             </Text>
             {artistCandidatesQuery.isLoading ? (
               <Text style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
                 {english ? 'Loading artists…' : 'Cargando artistas…'}
               </Text>
-            ) : (artistCandidatesQuery.isError || (artistCandidatesQuery.data?.length ?? 0) === 0) ? (
+            ) : (artistCandidatesQuery.isError || artistSuggestions.length === 0) ? (
               <Text style={[styles.helper, { color: colors.textSecondary }]} accessibilityRole="alert">
                 {english ? 'Artists are unavailable right now. You can still save an event.' : 'Los artistas no están disponibles ahora. Aún puedes guardar un evento.'}
               </Text>
             ) : (
-              artistCandidatesQuery.data?.slice(0, 3).map((artist) => {
+              artistSuggestions.map((artist) => {
                 const followed = followedArtistIds.has(artist.apArtistId);
                 return (
                   <View key={String(artist.apArtistId)} style={[styles.discoveryRow, { borderColor: colors.borderSubtle }]}>

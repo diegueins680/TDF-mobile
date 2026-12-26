@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAppTheme } from '../src/theme/ThemeProvider';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator,
   FlatList, Modal, KeyboardAvoidingView, Platform
@@ -41,6 +42,8 @@ const hasSameId = (left: ID | null | undefined, right: ID | null | undefined): b
   left != null && right != null && String(left) === String(right);
 
 export default function CreateEventScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { venueId: rawVenueId } = useLocalSearchParams<{ venueId?: string | string[] }>();
   const router = useRouter();
   const qc = useQueryClient();
@@ -365,7 +368,7 @@ export default function CreateEventScreen() {
       <Text style={styles.modalItemTitle}>{item.name}</Text>
       <Text style={styles.modalItemSubtitle}>{item.city}</Text>
     </TouchableOpacity>
-  ), [clearError]);
+  ), [clearError, styles]);
 
   const renderArtistItem = useCallback(({ item }: { item: ArtistProfile }) => (
     <TouchableOpacity
@@ -378,7 +381,7 @@ export default function CreateEventScreen() {
       <Text style={styles.modalItemTitle}>{item.name}</Text>
       {item.genres && <Text style={styles.modalItemSubtitle}>{item.genres.join(', ')}</Text>}
     </TouchableOpacity>
-  ), [artistIds, toggleArtist]);
+  ), [artistIds, styles, toggleArtist]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -407,7 +410,7 @@ export default function CreateEventScreen() {
             value={title}
             onChangeText={(text) => { setTitle(text); setIsDirty(true); clearError('title'); }}
             style={[styles.input, errors.title ? styles.inputError : null]}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
           />
           {errors.title ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.title}</Text> : null}
         </View>
@@ -422,7 +425,7 @@ export default function CreateEventScreen() {
             style={[styles.input, styles.inputMultiline]}
             multiline
             numberOfLines={3}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
           />
         </View>
 
@@ -494,7 +497,7 @@ export default function CreateEventScreen() {
                 onChangeText={(text) => { setStartDateInput(text); setIsDirty(true); clearError('startDate'); }}
                 onBlur={validateStartFields}
                 style={[styles.input, errors.startDate ? styles.inputError : null]}
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="numbers-and-punctuation"
                 autoCorrect={false}
                 maxLength={12}
@@ -508,7 +511,7 @@ export default function CreateEventScreen() {
                 onChangeText={(text) => { setStartClockInput(text); setIsDirty(true); clearError('startClock'); }}
                 onBlur={validateStartFields}
                 style={[styles.input, errors.startClock ? styles.inputError : null]}
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="numbers-and-punctuation"
                 autoCorrect={false}
                 maxLength={5}
@@ -538,7 +541,7 @@ export default function CreateEventScreen() {
                 onChangeText={(text) => { setEndDateInput(text); setIsDirty(true); clearError('endDate'); }}
                 onBlur={validateEndFields}
                 style={[styles.input, errors.endDate ? styles.inputError : null]}
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="numbers-and-punctuation"
                 autoCorrect={false}
                 maxLength={12}
@@ -552,7 +555,7 @@ export default function CreateEventScreen() {
                 onChangeText={(text) => { setEndClockInput(text); setIsDirty(true); clearError('endClock'); }}
                 onBlur={validateEndFields}
                 style={[styles.input, errors.endClock ? styles.inputError : null]}
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="numbers-and-punctuation"
                 autoCorrect={false}
                 maxLength={5}
@@ -624,7 +627,7 @@ export default function CreateEventScreen() {
             style={[styles.input, errors.ticketPrice ? styles.inputError : null]}
             keyboardType="decimal-pad"
             accessibilityLabel={`Precio de entrada en ${currency}`}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
           />
           {errors.ticketPrice ? <Text style={styles.fieldError} accessibilityRole="alert">{errors.ticketPrice}</Text> : null}
         </View>
@@ -637,7 +640,7 @@ export default function CreateEventScreen() {
             value={ticketUrl}
             onChangeText={(text) => { setTicketUrl(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
@@ -665,7 +668,7 @@ export default function CreateEventScreen() {
           accessibilityState={{ disabled: !eventTypeSelectionValid || createMutation.isPending }}
         >
           {createMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.actionPrimaryContrast} />
           ) : (
             <Text style={styles.createButtonText}>Crear evento</Text>
           )}
@@ -713,7 +716,7 @@ export default function CreateEventScreen() {
 
           {venuesLoading ? (
             <View style={styles.modalLoading}>
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             </View>
           ) : (
             <FlatList
@@ -766,7 +769,7 @@ export default function CreateEventScreen() {
 
           {artistsLoading ? (
             <View style={styles.modalLoading}>
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             </View>
           ) : (
             <FlatList
@@ -782,60 +785,62 @@ export default function CreateEventScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fafafa' },
+type ScreenColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ScreenColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.canvas },
   flex: { flex: 1 },
   screenHeader: { gap: 4 },
   backButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 },
-  backButtonText: { color: '#1d4ed8', fontSize: 15, fontWeight: '600' },
-  screenTitle: { fontSize: 22, fontWeight: '800', color: '#1a1a1a' },
-  helper: { fontSize: 12, lineHeight: 17, color: '#4b5563', marginBottom: 8 },
+  backButtonText: { color: c.actionPrimary, fontSize: 15, fontWeight: '600' },
+  screenTitle: { fontSize: 22, fontWeight: '800', color: c.textPrimary },
+  helper: { fontSize: 12, lineHeight: 17, color: c.textSecondary, marginBottom: 8 },
   dateTimeRow: { flexDirection: 'row', gap: 8 },
   dateColumn: { flex: 3 },
   timeColumn: { flex: 2 },
-  inputError: { borderColor: '#b91c1c' },
-  fieldError: { color: '#b91c1c', fontSize: 13, lineHeight: 18, marginTop: 6 },
+  inputError: { borderColor: c.danger },
+  fieldError: { color: c.danger, fontSize: 13, lineHeight: 18, marginTop: 6 },
   content: { paddingHorizontal: 16, paddingVertical: 12, paddingBottom: 24 },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: '#1a1a1a', marginTop: 16, marginBottom: 12, textTransform: 'uppercase' },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: c.textPrimary, marginTop: 16, marginBottom: 12, textTransform: 'uppercase' },
   field: { marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  label: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6 },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: '#1a1a1a' },
+  label: { fontSize: 12, fontWeight: '600', color: c.textSecondary, marginBottom: 6 },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: c.textPrimary },
   inputMultiline: { height: 80, textAlignVertical: 'top', paddingVertical: 10 },
-  selectedBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },
-  selectedText: { fontSize: 14, color: '#1a1a1a', fontWeight: '500' },
-  selectedSubtext: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  placeholder: { fontSize: 14, color: '#999' },
+  selectedBox: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },
+  selectedText: { fontSize: 14, color: c.textPrimary, fontWeight: '500' },
+  selectedSubtext: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
+  placeholder: { fontSize: 14, color: c.textSecondary },
   catalogOptions: { gap: 8, paddingVertical: 2 },
-  catalogOption: { minHeight: 44, justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 22, paddingHorizontal: 16 },
-  catalogOptionSelected: { backgroundColor: '#dbeafe', borderColor: '#2563eb' },
-  catalogOptionText: { color: '#374151', fontSize: 14, fontWeight: '600' },
-  catalogOptionTextSelected: { color: '#1d4ed8' },
-  catalogUnavailable: { backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fdba74', borderRadius: 8, padding: 12 },
-  catalogUnavailableText: { color: '#9a3412', fontSize: 13, lineHeight: 18 },
-  catalogConflict: { color: '#b91c1c', fontSize: 13, lineHeight: 18, marginTop: 8 },
-  refreshCatalogButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 8, paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#9a3412' },
-  refreshCatalogButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  catalogOption: { minHeight: 44, justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 22, paddingHorizontal: 16 },
+  catalogOptionSelected: { backgroundColor: c.selected, borderColor: c.actionPrimary },
+  catalogOptionText: { color: c.textPrimary, fontSize: 14, fontWeight: '600' },
+  catalogOptionTextSelected: { color: c.actionPrimary },
+  catalogUnavailable: { backgroundColor: c.warningSurface, borderWidth: 1, borderColor: c.warningBorder, borderRadius: 8, padding: 12 },
+  catalogUnavailableText: { color: c.textPrimary, fontSize: 13, lineHeight: 18 },
+  catalogConflict: { color: c.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },
+  refreshCatalogButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 8, paddingHorizontal: 14, borderRadius: 8, backgroundColor: c.warningBorder },
+  refreshCatalogButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' },
   checkbox: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  checkboxBox: { width: 20, height: 20, borderWidth: 1, borderColor: '#ddd', borderRadius: 4, backgroundColor: '#fff' },
-  checkboxBoxChecked: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  checkboxLabel: { fontSize: 14, color: '#1a1a1a' },
-  createButton: { backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
-  createButtonDisabled: { backgroundColor: '#9ca3af' },
-  createButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  modal: { flex: 1, backgroundColor: '#fff' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  checkboxBox: { width: 20, height: 20, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 4, backgroundColor: c.surface },
+  checkboxBoxChecked: { backgroundColor: c.actionPrimary, borderColor: c.actionPrimary },
+  checkboxLabel: { fontSize: 14, color: c.textPrimary },
+  createButton: { backgroundColor: c.actionPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
+  createButtonDisabled: { opacity: 0.5 },
+  createButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' },
+  modal: { flex: 1, backgroundColor: c.surface },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.borderSubtle },
   modalHeaderAction: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
-  modalClose: { fontSize: 14, color: '#2563eb', fontWeight: '600' },
-  modalCreate: { fontSize: 14, color: '#16a34a', fontWeight: '600' },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: '#1a1a1a' },
-  modalSearchInput: { marginHorizontal: 16, marginVertical: 12, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  modalClose: { fontSize: 14, color: c.actionPrimary, fontWeight: '600' },
+  modalCreate: { fontSize: 14, color: c.success, fontWeight: '600' },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary },
+  modalSearchInput: { marginHorizontal: 16, marginVertical: 12, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
   modalList: { paddingHorizontal: 16, paddingBottom: 24 },
-  modalItem: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: '#f0f0f0' },
-  modalItemSelected: { backgroundColor: '#f0f8ff', borderColor: '#2563eb' },
-  modalItemTitle: { fontSize: 14, fontWeight: '600', color: '#1a1a1a' },
-  modalItemSubtitle: { fontSize: 12, color: '#999', marginTop: 4 },
+  modalItem: { backgroundColor: c.surface, padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: c.borderSubtle },
+  modalItemSelected: { backgroundColor: c.selected, borderColor: c.actionPrimary },
+  modalItemTitle: { fontSize: 14, fontWeight: '600', color: c.textPrimary },
+  modalItemSubtitle: { fontSize: 12, color: c.textSecondary, marginTop: 4 },
   modalLoading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  smallButton: { backgroundColor: '#111827', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8 },
-  smallButtonText: { color: '#fff', fontWeight: '700' }
+  smallButton: { backgroundColor: c.surfaceMuted, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8 },
+  smallButtonText: { color: c.textPrimary, fontWeight: '700' }
 });

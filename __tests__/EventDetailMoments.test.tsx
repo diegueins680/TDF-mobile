@@ -595,7 +595,7 @@ describe('EventDetail moments tab', () => {
     render(<EventDetailScreen />);
 
     await waitFor(() => expect(screen.getAllByRole('radio')[1]?.props.accessibilityState.selected).toBe(true));
-    expect(screen.getByText('2 van · 1 interesadas')).toBeTruthy();
+    expect(screen.getByText('2 van · a 1 le interesa')).toBeTruthy();
     expect(screen.getByLabelText('Mostrar mi asistencia en mi perfil').props.value).toBe(false);
 
     fireEvent.press(screen.getByText('✓ Voy'));

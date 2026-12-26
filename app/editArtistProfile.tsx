@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { useAppTheme } from '../src/theme/ThemeProvider';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator,
   SafeAreaView, KeyboardAvoidingView, Platform
@@ -20,6 +21,8 @@ import {
 } from '../src/features/taxonomyFilters/GenreSuggestionModal';
 
 export default function EditArtistProfileScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { artistId: rawArtistId } = useLocalSearchParams<{ artistId?: string | string[] }>();
   const router = useRouter();
   const qc = useQueryClient();
@@ -157,7 +160,7 @@ export default function EditArtistProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563eb" accessibilityLabel="Cargando artista" />
+          <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Cargando artista" />
         </View>
       </SafeAreaView>
     );
@@ -191,7 +194,7 @@ export default function EditArtistProfileScreen() {
             value={name}
             onChangeText={(text) => { setName(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="words"
             returnKeyType="next"
             onSubmitEditing={() => bioRef.current?.focus()}
@@ -208,7 +211,7 @@ export default function EditArtistProfileScreen() {
             value={bio}
             onChangeText={(text) => { setBio(text); setIsDirty(true); }}
             style={[styles.input, styles.bioInput]}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             multiline
             numberOfLines={4}
             returnKeyType="next"
@@ -226,7 +229,7 @@ export default function EditArtistProfileScreen() {
             value={imageUrl}
             onChangeText={(text) => { setImageUrl(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
@@ -322,7 +325,7 @@ export default function EditArtistProfileScreen() {
             value={instagramHandle}
             onChangeText={(text) => { setInstagramHandle(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="next"
@@ -340,7 +343,7 @@ export default function EditArtistProfileScreen() {
             value={spotifyUrl}
             onChangeText={(text) => { setSpotifyUrl(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
@@ -356,7 +359,7 @@ export default function EditArtistProfileScreen() {
           accessibilityState={{ disabled: updateMutation.isPending }}
         >
           {updateMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.actionPrimaryContrast} />
           ) : (
             <Text style={styles.updateButtonText}>Actualizar perfil</Text>
           )}
@@ -367,31 +370,33 @@ export default function EditArtistProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fafafa' },
+type ScreenColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ScreenColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.canvas },
   content: { paddingHorizontal: 16, paddingVertical: 16, paddingBottom: 24 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 20, fontWeight: '700', color: '#1a1a1a', marginBottom: 20 },
-  error: { fontSize: 14, color: '#dc2626', marginBottom: 12 },
-  backButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: '#2563eb' },
-  backButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  title: { fontSize: 20, fontWeight: '700', color: c.textPrimary, marginBottom: 20 },
+  error: { fontSize: 14, color: c.danger, marginBottom: 12 },
+  backButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: c.actionPrimary },
+  backButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' },
   field: { marginBottom: 16 },
-  label: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6, textTransform: 'uppercase' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: '#1a1a1a' },
+  label: { fontSize: 12, fontWeight: '600', color: c.textSecondary, marginBottom: 6, textTransform: 'uppercase' },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: c.textPrimary },
   bioInput: { textAlignVertical: 'top' },
-  genreSelectButton: { minHeight: 44, justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
-  genreSelectButtonText: { fontSize: 14, color: '#1a1a1a' },
-  genreGrid: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 8, marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  genreOption: { minHeight: 44, flex: 0.5, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 6, backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', alignItems: 'center' },
-  genreOptionSelected: { backgroundColor: '#e0e7ff', borderColor: '#2563eb' },
-  genreOptionText: { fontSize: 12, fontWeight: '500', color: '#666' },
-  genreOptionTextSelected: { color: '#2563eb', fontWeight: '600' },
+  genreSelectButton: { minHeight: 44, justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  genreSelectButtonText: { fontSize: 14, color: c.textPrimary },
+  genreGrid: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, padding: 8, marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  genreOption: { minHeight: 44, flex: 0.5, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 6, backgroundColor: c.surfaceMuted, borderWidth: 1, borderColor: c.borderSubtle, alignItems: 'center' },
+  genreOptionSelected: { backgroundColor: c.selected, borderColor: c.actionPrimary },
+  genreOptionText: { fontSize: 12, fontWeight: '500', color: c.textSecondary },
+  genreOptionTextSelected: { color: c.actionPrimary, fontWeight: '600' },
   selectedGenresContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  selectedGenreTag: { backgroundColor: '#e0e7ff', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
-  selectedGenreText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
-  catalogStatus: { marginTop: 8, color: '#6b7280', fontSize: 13 },
+  selectedGenreTag: { backgroundColor: c.selected, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
+  selectedGenreText: { fontSize: 12, fontWeight: '600', color: c.actionPrimary },
+  catalogStatus: { marginTop: 8, color: c.textSecondary, fontSize: 13 },
   suggestGenreButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 4 },
-  suggestGenreButtonText: { color: '#2563eb', fontSize: 14, fontWeight: '700' },
-  updateButton: { backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
-  updateButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' }
+  suggestGenreButtonText: { color: c.actionPrimary, fontSize: 14, fontWeight: '700' },
+  updateButton: { backgroundColor: c.actionPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
+  updateButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' }
 });

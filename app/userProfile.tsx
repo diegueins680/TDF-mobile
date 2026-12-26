@@ -465,122 +465,14 @@ export default function UserProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.identityCard}>
-          <Text style={styles.sectionTitle}>Tu cuenta</Text>
-          <Text style={styles.helperText}>
-            {partyId
-              ? 'Usamos tu cuenta para confirmar tu asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'
-              : 'Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'}
-          </Text>
-        </View>
-
-        <View style={styles.identityCard}>
-          <Text style={styles.sectionTitle}>Idioma y región</Text>
-          <Text style={styles.helperText}>Apariencia</Text>
-          <View style={styles.optionRow} accessibilityRole="radiogroup">
-            {themeOptions.map((option) => (
-              <TouchableOpacity
-                key={option.id}
-                style={[styles.optionButton, themePreferenceId === option.id && styles.optionButtonActive]}
-                onPress={() => setThemePreferenceById(option.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: themePreferenceId === option.id }}
-                accessibilityLabel={`Tema ${option.label.toLocaleLowerCase()}`}
-              >
-                <Text style={[styles.optionButtonText, themePreferenceId === option.id && styles.optionButtonTextActive]}>
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        {partyId ? null : (
+          <View style={styles.identityCard}>
+            <Text style={styles.sectionTitle}>Tu cuenta</Text>
+            <Text style={styles.helperText}>
+              Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.
+            </Text>
           </View>
-          {themeCatalogSource === 'emergency' && (
-            <Text style={styles.helperText}>Usando opciones de apariencia de emergencia hasta sincronizar.</Text>
-          )}
-          <Text style={styles.helperText}>Idioma</Text>
-          <View style={styles.optionRow}>
-            {localeOptions.map((option) => (
-              <TouchableOpacity key={option.id} style={[styles.optionButton, localeId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ localeId: option.id })}>
-                <Text style={[styles.optionButtonText, localeId === option.id && styles.optionButtonTextActive]}>{option.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.helperText}>Moneda preferida</Text>
-          <View style={styles.optionRow}>
-            {currencyOptions.map((option) => (
-              <TouchableOpacity key={option.id} style={[styles.optionButton, currencyId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ currencyId: option.id })}>
-                <Text style={[styles.optionButtonText, currencyId === option.id && styles.optionButtonTextActive]}>{option.name} · {option.code}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.helperText}>Zona horaria</Text>
-          <TextInput
-            placeholder="America/Guayaquil"
-            placeholderTextColor={colors.textSecondary}
-            value={draftTimezone}
-            onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
-            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel="Zona horaria"
-            accessibilityHint="Por ejemplo America/Guayaquil"
-            style={[styles.input, timezoneError ? styles.inputError : null]}
-          />
-          {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
-          <TouchableOpacity
-            style={styles.optionButton}
-            onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
-          </TouchableOpacity>
-          <TextInput
-            placeholder="Buscar país (opcional)"
-            placeholderTextColor={colors.textSecondary}
-            value={countrySearch}
-            onChangeText={(value) => {
-              setCountrySearch(value);
-              setDraftCountryId('');
-            }}
-            autoCapitalize="words"
-            accessibilityLabel="Buscar país"
-            style={styles.input}
-          />
-          {countryMatches.length > 0 && (
-            <View style={styles.optionRow} accessibilityRole="radiogroup">
-              {countryMatches.map((country) => (
-                <TouchableOpacity
-                  key={country.id}
-                  style={[styles.optionButton, draftCountryId === country.id && styles.optionButtonActive]}
-                  onPress={() => {
-                    setDraftCountryId(country.id);
-                    setCountrySearch(`${country.name} · ${country.code}`);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: draftCountryId === country.id }}
-                  accessibilityLabel={`${country.name}, ${country.code}`}
-                >
-                  <Text style={[styles.optionButtonText, draftCountryId === country.id && styles.optionButtonTextActive]}>
-                    {country.name} · {country.code}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-          {draftCountryId.length > 0 && (
-            <TouchableOpacity
-              style={styles.optionButton}
-              onPress={() => {
-                setDraftCountryId('');
-                setCountrySearch('');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Quitar país seleccionado"
-            >
-              <Text style={styles.optionButtonText}>Sin país</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>Guardar preferencias</Text></TouchableOpacity>
-        </View>
+        )}
 
         <TouchableOpacity
           style={styles.myTicketsCard}
@@ -882,6 +774,115 @@ export default function UserProfileScreen() {
             )}
           </View>
         )}
+        {/* Preferences sit below the member's own content: they are set once, not visited daily. */}
+        <View style={[styles.identityCard, styles.preferencesCard]}>
+          <Text style={styles.sectionTitle}>Idioma y región</Text>
+          <Text style={styles.helperText}>Apariencia</Text>
+          <View style={styles.optionRow} accessibilityRole="radiogroup">
+            {themeOptions.map((option) => (
+              <TouchableOpacity
+                key={option.id}
+                style={[styles.optionButton, themePreferenceId === option.id && styles.optionButtonActive]}
+                onPress={() => setThemePreferenceById(option.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: themePreferenceId === option.id }}
+                accessibilityLabel={`Apariencia: ${option.label}`}
+              >
+                <Text style={[styles.optionButtonText, themePreferenceId === option.id && styles.optionButtonTextActive]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {themeCatalogSource === 'emergency' && (
+            <Text style={styles.helperText}>Usando opciones de apariencia de emergencia hasta sincronizar.</Text>
+          )}
+          <Text style={styles.helperText}>Idioma</Text>
+          <View style={styles.optionRow}>
+            {localeOptions.map((option) => (
+              <TouchableOpacity key={option.id} style={[styles.optionButton, localeId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ localeId: option.id })}>
+                <Text style={[styles.optionButtonText, localeId === option.id && styles.optionButtonTextActive]}>{option.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.helperText}>Moneda preferida</Text>
+          <View style={styles.optionRow}>
+            {currencyOptions.map((option) => (
+              <TouchableOpacity key={option.id} style={[styles.optionButton, currencyId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ currencyId: option.id })}>
+                <Text style={[styles.optionButtonText, currencyId === option.id && styles.optionButtonTextActive]}>{option.name} · {option.code}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.helperText}>Zona horaria</Text>
+          <TextInput
+            placeholder="America/Guayaquil"
+            placeholderTextColor={colors.textSecondary}
+            value={draftTimezone}
+            onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
+            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Zona horaria"
+            accessibilityHint="Por ejemplo America/Guayaquil"
+            style={[styles.input, timezoneError ? styles.inputError : null]}
+          />
+          {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
+          <TouchableOpacity
+            style={styles.optionButton}
+            onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
+          </TouchableOpacity>
+          <TextInput
+            placeholder="Buscar país (opcional)"
+            placeholderTextColor={colors.textSecondary}
+            value={countrySearch}
+            onChangeText={(value) => {
+              setCountrySearch(value);
+              setDraftCountryId('');
+            }}
+            autoCapitalize="words"
+            accessibilityLabel="Buscar país"
+            style={styles.input}
+          />
+          {countryMatches.length > 0 && (
+            <View style={styles.optionRow} accessibilityRole="radiogroup">
+              {countryMatches.map((country) => (
+                <TouchableOpacity
+                  key={country.id}
+                  style={[styles.optionButton, draftCountryId === country.id && styles.optionButtonActive]}
+                  onPress={() => {
+                    setDraftCountryId(country.id);
+                    setCountrySearch(`${country.name} · ${country.code}`);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: draftCountryId === country.id }}
+                  accessibilityLabel={`${country.name}, ${country.code}`}
+                >
+                  <Text style={[styles.optionButtonText, draftCountryId === country.id && styles.optionButtonTextActive]}>
+                    {country.name} · {country.code}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {draftCountryId.length > 0 && (
+            <TouchableOpacity
+              style={styles.optionButton}
+              onPress={() => {
+                setDraftCountryId('');
+                setCountrySearch('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Quitar país seleccionado"
+            >
+              <Text style={styles.optionButtonText}>Sin país</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>Guardar preferencias</Text></TouchableOpacity>
+        </View>
+
       <FeedbackEntry />
         {token ? (
           <View style={styles.section}>
@@ -937,6 +938,7 @@ const createStyles = (c: ProfileColors) => StyleSheet.create({
   profileName: { fontSize: 18, fontWeight: '700', color: c.textPrimary, marginBottom: 4 },
   profileEmail: { fontSize: 13, color: c.textSecondary },
   identityCard: { backgroundColor: c.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, gap: 10 },
+  preferencesCard: { marginTop: 16 },
   myTicketsCard: { minHeight: 72, backgroundColor: c.surface, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   catalogsCard: { minHeight: 72, backgroundColor: c.surface, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   myTicketsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.selected, alignItems: 'center', justifyContent: 'center' },

@@ -20,7 +20,6 @@
     "/productions": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/productions/{project}/actions": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/productions/{project}/versions/{version}/audio": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
-    "/session/reports/esteban-munoz": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/social-events/events/{eventId}/workspace": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/social-events/events/{eventId}/workspace/agreements/{agreementId}/acceptance.pdf": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",
     "/social-events/events/{eventId}/workspace/agreements/{agreementId}/{version}/document.pdf": "Typed before its tdf-app change reached main; listed when this check was introduced on 2026-12-13.",

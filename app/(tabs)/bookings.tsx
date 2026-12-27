@@ -6,8 +6,10 @@ import { createBooking, listBookings } from '../../src/api/bookings';
 import { loadServiceOfferingSnapshot } from '../../src/lib/serviceCatalogSnapshot';
 import { ExperienceReviews } from '../../src/components/reviews/ExperienceReviews';
 import type { Booking } from '../../src/types';
+import { useAppTheme } from '../../src/theme/ThemeProvider';
 
 export default function Bookings() {
+  const { colors } = useAppTheme();
   const qc = useQueryClient();
   const q = useQuery<Booking[]>({ queryKey: ['bookings'], queryFn: listBookings });
   const servicesQuery = useQuery({
@@ -51,13 +53,13 @@ export default function Bookings() {
   }, [defaultService, m]);
 
   const renderItem = useCallback(({ item }: { item: Booking }) => (
-    <View style={{ backgroundColor: 'white', borderRadius: 8, padding: 12, elevation: 2 }}>
-      <Text style={{ fontWeight: '700' }}>{item.title}</Text>
-      <Text style={{ color: '#475569' }}>{item.start}</Text>
-      <Text style={{ color: '#475569' }}>{item.end}</Text>
-      {item.status ? <Text style={{ color: '#22c55e', marginTop: 4 }}>{item.status}</Text> : null}
+    <View style={{ backgroundColor: colors.surface, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: colors.borderSubtle }}>
+      <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{item.title}</Text>
+      <Text style={{ color: colors.textSecondary }}>{item.start}</Text>
+      <Text style={{ color: colors.textSecondary }}>{item.end}</Text>
+      {item.status ? <Text style={{ color: colors.success, marginTop: 4 }}>{item.status}</Text> : null}
     </View>
-  ), []);
+  ), [colors]);
 
   const keyExtractor = useCallback((item: Booking, index: number) => (
     `${item.id}-${item.start}-${index}`
@@ -65,39 +67,39 @@ export default function Bookings() {
 
   const renderEmpty = useCallback(() => (
     <View style={{ padding: 20 }}>
-      <Text>No tienes reservas.</Text>
+      <Text style={{ color: colors.textSecondary }}>No tienes reservas.</Text>
     </View>
-  ), []);
+  ), [colors]);
 
   const Separator = useCallback(() => <View style={{ height: 8 }} />, []);
 
   if (q.isError) {
     const message = q.error instanceof Error ? q.error.message : 'No se pudieron cargar las reservas.';
     return (
-      <SafeAreaView edges={['top']} style={{ flex: 1, padding: 20 }}>
-        <Text style={{ color: 'red' }}>{message}</Text>
+      <SafeAreaView edges={['top']} style={{ flex: 1, padding: 20, backgroundColor: colors.canvas }}>
+        <Text style={{ color: colors.danger }}>{message}</Text>
       </SafeAreaView>
     );
   }
 
   if (q.isLoading) {
     return (
-      <SafeAreaView edges={['top']} style={{ flex: 1, padding: 20 }}>
-        <Text>Cargando reservas…</Text>
+      <SafeAreaView edges={['top']} style={{ flex: 1, padding: 20, backgroundColor: colors.canvas }}>
+        <Text style={{ color: colors.textSecondary }}>Cargando reservas…</Text>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, padding: 16 }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, padding: 16, backgroundColor: colors.canvas }}>
       <TouchableOpacity
         onPress={createQuickSession}
         disabled={!defaultService || m.isPending}
         accessibilityRole="button"
         accessibilityLabel={defaultService ? `Crear sesión rápida de ${defaultService.scName}` : 'Catálogo de servicios no disponible'}
-        style={{ backgroundColor: defaultService ? '#2563eb' : '#94a3b8', padding: 12, borderRadius: 8, marginBottom: 12, minHeight: 44 }}
+        style={{ backgroundColor: colors.actionPrimary, opacity: defaultService ? 1 : 0.5, padding: 12, borderRadius: 8, marginBottom: 12, minHeight: 44, justifyContent: 'center' }}
       >
-        <Text style={{ color: 'white', fontWeight: '700', textAlign: 'center' }}>
+        <Text style={{ color: colors.actionPrimaryContrast, fontWeight: '700', textAlign: 'center' }}>
           {defaultService ? `Crear sesión rápida · ${defaultService.scName}` : 'Catálogo de servicios no disponible'}
         </Text>
       </TouchableOpacity>

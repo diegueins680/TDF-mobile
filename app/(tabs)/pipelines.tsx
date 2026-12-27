@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScrollView, View, Text, Alert, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -5,6 +6,7 @@ import { refreshPipelineSnapshot, updateStage } from '../../src/api/pipelines';
 import type { PipelineCard, PipelineDefinition, PipelineStage } from '../../src/types';
 import { StagePill } from '../../src/components/StagePill';
 import { useUserSettings } from '../../src/providers/UserSettingsProvider';
+import { useAppTheme } from '../../src/theme/ThemeProvider';
 
 type MovePayload = { workflowId: string; id: PipelineCard['id']; workflowStateId: string };
 
@@ -21,6 +23,8 @@ function Column({
   english: boolean;
   onMove: (id: PipelineCard['id'], workflowStateId: string) => void;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const stageName = english ? stage.nameEn : stage.nameEs;
   return (
     <View style={styles.col}>
@@ -44,7 +48,7 @@ function Column({
           )}
         >
           <Text style={styles.cardTitle}>{card.title}</Text>
-          {card.artist ? <Text>{card.artist}</Text> : null}
+          {card.artist ? <Text style={styles.cardArtist}>{card.artist}</Text> : null}
           <StagePill name={stageName} />
         </Pressable>
       ))}
@@ -53,6 +57,8 @@ function Column({
 }
 
 export default function Pipelines() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const qc = useQueryClient();
   const { locale } = useUserSettings();
   const english = locale.toLowerCase().startsWith('en');
@@ -63,7 +69,7 @@ export default function Pipelines() {
   });
 
   if (snapshotQuery.isLoading) {
-    return <SafeAreaView style={styles.page} edges={['top']}><View style={styles.center}><ActivityIndicator size="large" color="#2563eb" /></View></SafeAreaView>;
+    return <SafeAreaView style={styles.page} edges={['top']}><View style={styles.center}><ActivityIndicator size="large" color={colors.actionPrimary} /></View></SafeAreaView>;
   }
 
   if (snapshotQuery.isError || !snapshotQuery.data) {
@@ -92,16 +98,19 @@ export default function Pipelines() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#fff' },
+type ScreenColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ScreenColors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: c.canvas },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   content: { paddingHorizontal: 12, paddingTop: 28, paddingBottom: 12 },
   col: { width: 280, marginRight: 12 },
-  pipelineTitle: { fontSize: 12, color: '#4b5563', marginBottom: 2 },
-  colTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  emptyText: { color: '#6b7280', marginBottom: 8 },
-  card: { minHeight: 44, backgroundColor: 'white', padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: '#e5e7eb', gap: 4 },
-  cardTitle: { fontWeight: '600' },
-  errorText: { color: '#dc2626', fontSize: 14, textAlign: 'center' },
-  errorBanner: { color: '#991b1b', backgroundColor: '#fee2e2', padding: 12 },
+  pipelineTitle: { fontSize: 12, color: c.textSecondary, marginBottom: 2 },
+  colTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8, color: c.textPrimary },
+  emptyText: { color: c.textSecondary, marginBottom: 8 },
+  card: { minHeight: 44, backgroundColor: c.surface, padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: c.borderSubtle, gap: 4 },
+  cardTitle: { fontWeight: '600', color: c.textPrimary },
+  cardArtist: { color: c.textSecondary },
+  errorText: { color: c.danger, fontSize: 14, textAlign: 'center' },
+  errorBanner: { color: c.danger, backgroundColor: c.dangerSurface, padding: 12 },
 });

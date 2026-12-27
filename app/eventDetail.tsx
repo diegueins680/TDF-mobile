@@ -1724,7 +1724,7 @@ function EventDetailContent() {
                         : savedCopy.save}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.inviteButton} onPress={() => setShowInviteModal(true)}>
+              <TouchableOpacity style={styles.inviteButton} onPress={() => setShowInviteModal(true)} accessibilityRole="button">
                 <Text style={styles.inviteButtonText}>Invitar amistades</Text>
               </TouchableOpacity>
             </View>
@@ -2625,26 +2625,12 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   shareButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.actionPrimary, borderRadius: 8 },
   shareButtonText: { color: colors.actionPrimary, fontSize: 14, fontWeight: '700' },
   actionRow: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginBottom: 8 },
-  saveEventButton: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingVertical: 12,
-    borderRadius: 6,
-    alignItems: 'center',
-  },
-  saveEventButtonActive: { backgroundColor: colors.selected, borderColor: colors.actionPrimary },
-  saveEventButtonText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  saveEventButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.actionPrimary, borderRadius: 8 },
+  saveEventButtonActive: { backgroundColor: colors.selected },
+  saveEventButtonText: { fontSize: 14, fontWeight: '700', color: colors.actionPrimary },
   saveEventButtonTextActive: { color: colors.actionPrimary },
-  inviteButton: {
-    flex: 1,
-    backgroundColor: colors.surfaceMuted,
-    paddingVertical: 12,
-    borderRadius: 6,
-    alignItems: 'center',
-  },
-  inviteButtonText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  inviteButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.actionPrimary, borderRadius: 8 },
+  inviteButtonText: { fontSize: 14, fontWeight: '700', color: colors.actionPrimary },
   momentHero: {
     borderRadius: 18,
     backgroundColor: '#0f172a',

@@ -3,6 +3,7 @@ import { ScrollView, View, Text, TextInput, Button, StyleSheet, Alert } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
+import { useAppTheme } from '../../src/theme/ThemeProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { buildVCardSharePayload, exchangeVCard, parseVCardPayload, type ScannedVCard } from '../../src/api/social';
@@ -30,6 +31,8 @@ const parsePositivePartyId = (value: string | null): number | undefined => {
 };
 
 export default function VCardScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { token, partyId: effectivePartyId, session } = useAuth();
   const displayName = session?.displayName ?? null;
   const hydratedDefaultsRef = useRef({ name: false });
@@ -188,14 +191,14 @@ export default function VCardScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Tu tarjeta</Text>
-        <TextInput placeholder="Nombre" value={name} onChangeText={handleNameChange} style={styles.input} />
-        <TextInput placeholder="Correo" value={email} onChangeText={setEmail} style={styles.input} autoCapitalize="none" />
-        <TextInput placeholder="Teléfono" value={phone} onChangeText={setPhone} style={styles.input} keyboardType="phone-pad" />
+        <TextInput placeholder="Nombre" placeholderTextColor={colors.textSecondary} value={name} onChangeText={handleNameChange} style={styles.input} />
+        <TextInput placeholder="Correo" placeholderTextColor={colors.textSecondary} value={email} onChangeText={setEmail} style={styles.input} autoCapitalize="none" />
+        <TextInput placeholder="Teléfono" placeholderTextColor={colors.textSecondary} value={phone} onChangeText={setPhone} style={styles.input} keyboardType="phone-pad" />
         <Text style={styles.identityHint}>
           {effectivePartyId ? 'Tu identidad TDF se incluye automáticamente.' : 'Inicia sesión para incluir tu identidad TDF.'}
         </Text>
         <View style={styles.qrBox}>
-          <QRCode value={qrValue} size={180} />
+          <View style={styles.qrPlate}><QRCode value={qrValue} size={180} /></View>
           <Text style={styles.qrHint}>Comparte este QR para que te agreguen rápido.</Text>
         </View>
       </View>
@@ -266,29 +269,34 @@ export default function VCardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
+type ScreenColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ScreenColors) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: c.canvas },
   wrap: { padding: 16, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  subtitle: { color: '#555', marginBottom: 8 },
+  title: { fontSize: 22, fontWeight: '700', color: c.textPrimary },
+  subtitle: { color: c.textSecondary, marginBottom: 8 },
   card: {
     borderWidth: 1,
-    borderColor: '#e6e6e6',
+    borderColor: c.borderSubtle,
     borderRadius: 12,
     padding: 12,
     gap: 10,
-    backgroundColor: '#fff',
+    backgroundColor: c.surface,
   },
-  sectionTitle: { fontWeight: '700', fontSize: 16 },
+  sectionTitle: { fontWeight: '700', fontSize: 16, color: c.textPrimary },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d4',
+    borderColor: c.border,
     borderRadius: 10,
     padding: 10,
+    minHeight: 44,
+    color: c.textPrimary,
   },
   qrBox: { alignItems: 'center', gap: 8, paddingVertical: 8 },
-  qrHint: { color: '#666', fontSize: 12 },
-  identityHint: { color: '#666', fontSize: 12 },
+  qrPlate: { backgroundColor: '#ffffff', padding: 12, borderRadius: 12 },
+  qrHint: { color: c.textSecondary, fontSize: 12 },
+  identityHint: { color: c.textSecondary, fontSize: 12 },
   scannerBox: {
     height: 260,
     borderRadius: 12,
@@ -300,6 +308,6 @@ const styles = StyleSheet.create({
   loadingText: { color: '#fff', textAlign: 'center', padding: 12 },
   errorText: { color: '#ffdddd', textAlign: 'center', padding: 12 },
   scannedBox: { gap: 6 },
-  scannedTitle: { fontWeight: '700', fontSize: 15 },
-  rowText: { color: '#333' },
+  scannedTitle: { fontWeight: '700', fontSize: 15, color: c.textPrimary },
+  rowText: { color: c.textPrimary },
 });

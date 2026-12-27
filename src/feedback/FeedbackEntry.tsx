@@ -9,11 +9,13 @@ import { getAuthToken } from '../api/client';
 import { API_BASE } from '../lib/api';
 import { useAnalytics } from '../analytics/AnalyticsProvider';
 import { useUserSettings } from '../providers/UserSettingsProvider';
+import { useAppTheme } from '../theme/ThemeProvider';
 import { t } from '../i18n';
 import { deviceClass, feedbackMetadata, feedbackPromptDue, nextParticipation, PARTICIPATION_KEY } from './metadata';
 
 export function FeedbackEntry({ surface = 'profile' }: { surface?: 'profile' | 'about' }) {
   const { locale } = useUserSettings();
+  const { colors } = useAppTheme();
   const text = (key: string) => t(`feedback.${key}`, undefined, locale.startsWith('en') ? 'en' : 'es');
   const analytics = useAnalytics();
   const [open, setOpen] = useState(false);
@@ -73,32 +75,32 @@ export function FeedbackEntry({ surface = 'profile' }: { surface?: 'profile' | '
     analytics.capture('mobile_feedback_submitted', { surface, platform: Platform.OS, locale, feedback_kind: kind, app_version: Application.nativeApplicationVersion });
     setDescription(''); setAttachment(null); setConsent(false); void dismiss();
   } });
-  const button = (label: string, onPress: () => void, disabled = false) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 48, padding: 12, borderRadius: 8, backgroundColor: disabled ? '#e2e8f0' : '#e0e7ff', marginVertical: 4 }}><Text style={{ color: '#172554', fontWeight: '600' }}>{label}</Text></TouchableOpacity>;
+  const button = (label: string, onPress: () => void, disabled = false) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 48, padding: 12, borderRadius: 8, backgroundColor: disabled ? colors.surfaceMuted : colors.selected, marginVertical: 4 }}><Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{label}</Text></TouchableOpacity>;
   return <View style={{ padding: 12 }}>
-    {prompt && <><Text style={{ fontWeight: '700' }}>{text('prompt')}</Text><Text>{text('copy')}</Text></>}
+    {prompt && <><Text style={{ fontWeight: '700', color: colors.textPrimary }}>{text('prompt')}</Text><Text style={{ color: colors.textSecondary }}>{text('copy')}</Text></>}
     {button(text('title'), () => { setOpen(true); mutation.reset(); analytics.capture('mobile_feedback_opened', { surface, platform: Platform.OS, locale, app_version: Application.nativeApplicationVersion }); })}
     {button(text('program'), () => { void Linking.openURL('https://www.tdfrecords.net/app?utm_source=tdf_mobile&utm_medium=app').catch(() => Alert.alert(text('program'), text('error'))); })}
     {prompt && <>{button(text('later'), () => void dismiss())}{button(text('never'), () => void dismiss(true))}</>}
     <Modal visible={open} animationType="none" onRequestClose={() => setOpen(false)}>
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 56, gap: 12, backgroundColor: '#fff', flexGrow: 1 }} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 56, gap: 12, backgroundColor: colors.canvas, flexGrow: 1 }} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {button(text('close'), () => setOpen(false))}
-        <Text accessibilityRole="header" style={{ fontSize: 24, color: '#0f172a', fontWeight: '700' }}>{text('title')}</Text>
-        {mutation.isSuccess ? <Text accessibilityLiveRegion="polite" style={{ color: '#0f172a' }}>{text('sent')}</Text> : <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['bug', 'ux', 'idea', 'general'].map(k => <TouchableOpacity key={k} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={{ padding: 12, minHeight: 48, borderWidth: 2, borderColor: kind === k ? '#1d4ed8' : '#cbd5e1' }}><Text style={{ color: '#0f172a' }}>{text(k)}</Text></TouchableOpacity>)}</View>
-          <TextInput accessibilityLabel={text('description')} placeholder={text('description')} placeholderTextColor="#475569" value={description} onChangeText={setDescription} multiline maxLength={4000} style={{ minHeight: 140, padding: 12, borderWidth: 1, borderColor: '#64748b', color: '#0f172a', textAlignVertical: 'top' }} />
-          <Text style={{ color: '#334155' }}>{text('privacy')}</Text>
+        <Text accessibilityRole="header" style={{ fontSize: 24, color: colors.textPrimary, fontWeight: '700' }}>{text('title')}</Text>
+        {mutation.isSuccess ? <Text accessibilityLiveRegion="polite" style={{ color: colors.textPrimary }}>{text('sent')}</Text> : <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['bug', 'ux', 'idea', 'general'].map(k => <TouchableOpacity key={k} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={{ padding: 12, minHeight: 48, borderWidth: 2, borderColor: kind === k ? colors.actionPrimary : colors.borderSubtle }}><Text style={{ color: colors.textPrimary }}>{text(k)}</Text></TouchableOpacity>)}</View>
+          <TextInput accessibilityLabel={text('description')} placeholder={text('description')} placeholderTextColor={colors.textSecondary} value={description} onChangeText={setDescription} multiline maxLength={4000} style={{ minHeight: 140, padding: 12, borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, textAlignVertical: 'top' }} />
+          <Text style={{ color: colors.textSecondary }}>{text('privacy')}</Text>
           {button(text('screenshot'), () => { void ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false }).then(result => {
             if (result.canceled) return;
             const asset = result.assets[0]; const valid = asset && ['image/png', 'image/jpeg'].includes(asset.mimeType ?? '') && asset.fileSize != null && asset.fileSize <= 5 * 1024 * 1024;
             setFileError(!valid); setAttachment(valid ? asset : null);
           }).catch(() => setFileError(true)); })}
-          {attachment && <Text style={{ color: '#0f172a' }}>{text('screenshot')} ✓</Text>}
-          {fileError && <Text accessibilityRole="alert" style={{ color: '#b91c1c' }}>{text('invalid')}</Text>}
-          <Text style={{ color: '#0f172a' }}>{text('technical')}</Text><Switch accessibilityLabel={text('technical')} value={technical} onValueChange={setTechnical} />
-          <Text style={{ color: '#0f172a' }}>{text('consent')}</Text><Switch accessibilityLabel={text('consent')} value={consent} onValueChange={setConsent} />
+          {attachment && <Text style={{ color: colors.textPrimary }}>{text('screenshot')} ✓</Text>}
+          {fileError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{text('invalid')}</Text>}
+          <Text style={{ color: colors.textPrimary }}>{text('technical')}</Text><Switch accessibilityLabel={text('technical')} value={technical} onValueChange={setTechnical} />
+          <Text style={{ color: colors.textPrimary }}>{text('consent')}</Text><Switch accessibilityLabel={text('consent')} value={consent} onValueChange={setConsent} />
           {catalogs.isLoading && <ActivityIndicator accessibilityLabel={text('loading')} />}
           {(catalogs.isError || (catalogs.isSuccess && (!categoryId || !severityId))) && button(text('retry'), () => void catalogs.refetch())}
-          {mutation.isError && <Text accessibilityRole="alert" style={{ color: '#b91c1c' }}>{text('error')}</Text>}
+          {mutation.isError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{text('error')}</Text>}
           {button(text(mutation.isPending ? 'sending' : 'send'), () => mutation.mutate(), mutation.isPending || !consent || !description.trim() || !categoryId || !severityId || fileError)}
         </>}
       </ScrollView>

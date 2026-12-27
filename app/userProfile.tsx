@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -55,6 +56,11 @@ export default function UserProfileScreen() {
     catalogSource: themeCatalogSource,
     setPreferenceById: setThemePreferenceById,
   } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  // As a tab, the tab bar already clears the system navigation area; padding it
+  // again leaves an empty band above the tabs.
+  const insideTabs = React.useContext(BottomTabBarHeightContext) !== undefined;
+  const safeAreaEdges = insideTabs ? TAB_SAFE_AREA_EDGES : STACK_SAFE_AREA_EDGES;
   const {
     loading,
     localeId, locale, currencyId, currency, timezone, countryId, countryCode,
@@ -398,7 +404,7 @@ export default function UserProfileScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={safeAreaEdges}>
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.actionPrimary} />
         </View>
@@ -445,7 +451,7 @@ export default function UserProfileScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={safeAreaEdges}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.profileHeader}>
           <View style={styles.avatarPlaceholder}>
@@ -459,120 +465,14 @@ export default function UserProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.identityCard}>
-          <Text style={styles.sectionTitle}>Tu cuenta</Text>
-          <Text style={styles.helperText}>
-            {partyId
-              ? 'Usamos tu cuenta para confirmar tu asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'
-              : 'Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'}
-          </Text>
-        </View>
-
-        <View style={styles.identityCard}>
-          <Text style={styles.sectionTitle}>Idioma y región</Text>
-          <Text style={styles.helperText}>Apariencia</Text>
-          <View style={styles.optionRow} accessibilityRole="radiogroup">
-            {themeOptions.map((option) => (
-              <TouchableOpacity
-                key={option.id}
-                style={[styles.optionButton, themePreferenceId === option.id && styles.optionButtonActive]}
-                onPress={() => setThemePreferenceById(option.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: themePreferenceId === option.id }}
-                accessibilityLabel={`Tema ${option.label.toLocaleLowerCase()}`}
-              >
-                <Text style={[styles.optionButtonText, themePreferenceId === option.id && styles.optionButtonTextActive]}>
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        {partyId ? null : (
+          <View style={styles.identityCard}>
+            <Text style={styles.sectionTitle}>Tu cuenta</Text>
+            <Text style={styles.helperText}>
+              Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.
+            </Text>
           </View>
-          {themeCatalogSource === 'emergency' && (
-            <Text style={styles.helperText}>Usando opciones de apariencia de emergencia hasta sincronizar.</Text>
-          )}
-          <Text style={styles.helperText}>Idioma</Text>
-          <View style={styles.optionRow}>
-            {localeOptions.map((option) => (
-              <TouchableOpacity key={option.id} style={[styles.optionButton, localeId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ localeId: option.id })}>
-                <Text style={[styles.optionButtonText, localeId === option.id && styles.optionButtonTextActive]}>{option.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.helperText}>Moneda preferida</Text>
-          <View style={styles.optionRow}>
-            {currencyOptions.map((option) => (
-              <TouchableOpacity key={option.id} style={[styles.optionButton, currencyId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ currencyId: option.id })}>
-                <Text style={[styles.optionButtonText, currencyId === option.id && styles.optionButtonTextActive]}>{option.name} · {option.code}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.helperText}>Zona horaria</Text>
-          <TextInput
-            placeholder="America/Guayaquil"
-            value={draftTimezone}
-            onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
-            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel="Zona horaria"
-            accessibilityHint="Por ejemplo America/Guayaquil"
-            style={[styles.input, timezoneError ? styles.inputError : null]}
-          />
-          {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
-          <TouchableOpacity
-            style={styles.optionButton}
-            onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
-          </TouchableOpacity>
-          <TextInput
-            placeholder="Buscar país (opcional)"
-            value={countrySearch}
-            onChangeText={(value) => {
-              setCountrySearch(value);
-              setDraftCountryId('');
-            }}
-            autoCapitalize="words"
-            accessibilityLabel="Buscar país"
-            style={styles.input}
-          />
-          {countryMatches.length > 0 && (
-            <View style={styles.optionRow} accessibilityRole="radiogroup">
-              {countryMatches.map((country) => (
-                <TouchableOpacity
-                  key={country.id}
-                  style={[styles.optionButton, draftCountryId === country.id && styles.optionButtonActive]}
-                  onPress={() => {
-                    setDraftCountryId(country.id);
-                    setCountrySearch(`${country.name} · ${country.code}`);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: draftCountryId === country.id }}
-                  accessibilityLabel={`${country.name}, ${country.code}`}
-                >
-                  <Text style={[styles.optionButtonText, draftCountryId === country.id && styles.optionButtonTextActive]}>
-                    {country.name} · {country.code}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-          {draftCountryId.length > 0 && (
-            <TouchableOpacity
-              style={styles.optionButton}
-              onPress={() => {
-                setDraftCountryId('');
-                setCountrySearch('');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Quitar país seleccionado"
-            >
-              <Text style={styles.optionButtonText}>Sin país</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>Guardar preferencias</Text></TouchableOpacity>
-        </View>
+        )}
 
         <TouchableOpacity
           style={styles.myTicketsCard}
@@ -582,13 +482,13 @@ export default function UserProfileScreen() {
           accessibilityHint="Muestra tus códigos QR para ingresar a eventos"
         >
           <View style={styles.myTicketsIcon}>
-            <MaterialCommunityIcons name="ticket-confirmation" size={25} color="#7c3aed" />
+            <MaterialCommunityIcons name="ticket-confirmation" size={25} color={colors.actionPrimary} />
           </View>
           <View style={styles.myTicketsCopy}>
             <Text style={styles.myTicketsTitle}>Mis entradas</Text>
             <Text style={styles.myTicketsText}>Consulta tus compras y códigos QR</Text>
           </View>
-          <MaterialCommunityIcons name="chevron-right" size={24} color="#6b7280" />
+          <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
         </TouchableOpacity>
 
         {token ? (
@@ -600,13 +500,13 @@ export default function UserProfileScreen() {
             accessibilityHint="El servidor comprobará tus permisos de catálogo"
           >
             <View style={styles.catalogsIcon}>
-              <MaterialCommunityIcons name="format-list-bulleted-square" size={25} color="#0369a1" />
+              <MaterialCommunityIcons name="format-list-bulleted-square" size={25} color={colors.actionPrimary} />
             </View>
             <View style={styles.myTicketsCopy}>
               <Text style={styles.catalogsTitle}>Catálogos</Text>
               <Text style={styles.myTicketsText}>Consulta y administra los catálogos según tus permisos</Text>
             </View>
-            <MaterialCommunityIcons name="chevron-right" size={24} color="#6b7280" />
+            <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
           </TouchableOpacity>
         ) : null}
 
@@ -748,7 +648,7 @@ export default function UserProfileScreen() {
             {!partyId ? (
               <Text style={styles.noDataText}>Inicia sesión para enlazar tu perfil de artista.</Text>
             ) : artistQuery.isLoading ? (
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : artistQuery.data ? (
               <>
                 <Text style={styles.sectionTitle}>{artistQuery.data.name}</Text>
@@ -791,7 +691,7 @@ export default function UserProfileScreen() {
         {activeTab === 'events' && (
           <View style={styles.section}>
             {eventsQuery.isLoading ? (
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : upcomingEvents.length > 0 ? (
               <>
                 <Text style={styles.sectionTitle}>Próximos eventos ({upcomingEvents.length})</Text>
@@ -838,7 +738,7 @@ export default function UserProfileScreen() {
               </View>
             )}
             {savedEventIdsQuery.isLoading ? (
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : savedEventIdsQuery.isError ? (
               <>
                 <Text style={styles.noDataText} accessibilityLiveRegion="polite">
@@ -856,7 +756,7 @@ export default function UserProfileScreen() {
             ) : savedEventIds.length === 0 ? (
               <Text style={styles.noDataText}>{savedCopy.savedEmpty}</Text>
             ) : savedEventsQuery.isLoading ? (
-              <ActivityIndicator size="large" color="#2563eb" />
+              <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : savedEvents.length > 0 ? (
               <>
                 <Text style={styles.sectionTitle}>Eventos guardados ({savedEvents.length})</Text>
@@ -874,6 +774,115 @@ export default function UserProfileScreen() {
             )}
           </View>
         )}
+        {/* Preferences sit below the member's own content: they are set once, not visited daily. */}
+        <View style={[styles.identityCard, styles.preferencesCard]}>
+          <Text style={styles.sectionTitle}>Idioma y región</Text>
+          <Text style={styles.helperText}>Apariencia</Text>
+          <View style={styles.optionRow} accessibilityRole="radiogroup">
+            {themeOptions.map((option) => (
+              <TouchableOpacity
+                key={option.id}
+                style={[styles.optionButton, themePreferenceId === option.id && styles.optionButtonActive]}
+                onPress={() => setThemePreferenceById(option.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: themePreferenceId === option.id }}
+                accessibilityLabel={`Apariencia: ${option.label}`}
+              >
+                <Text style={[styles.optionButtonText, themePreferenceId === option.id && styles.optionButtonTextActive]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {themeCatalogSource === 'emergency' && (
+            <Text style={styles.helperText}>Usando opciones de apariencia de emergencia hasta sincronizar.</Text>
+          )}
+          <Text style={styles.helperText}>Idioma</Text>
+          <View style={styles.optionRow}>
+            {localeOptions.map((option) => (
+              <TouchableOpacity key={option.id} style={[styles.optionButton, localeId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ localeId: option.id })}>
+                <Text style={[styles.optionButtonText, localeId === option.id && styles.optionButtonTextActive]}>{option.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.helperText}>Moneda preferida</Text>
+          <View style={styles.optionRow}>
+            {currencyOptions.map((option) => (
+              <TouchableOpacity key={option.id} style={[styles.optionButton, currencyId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ currencyId: option.id })}>
+                <Text style={[styles.optionButtonText, currencyId === option.id && styles.optionButtonTextActive]}>{option.name} · {option.code}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.helperText}>Zona horaria</Text>
+          <TextInput
+            placeholder="America/Guayaquil"
+            placeholderTextColor={colors.textSecondary}
+            value={draftTimezone}
+            onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
+            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Zona horaria"
+            accessibilityHint="Por ejemplo America/Guayaquil"
+            style={[styles.input, timezoneError ? styles.inputError : null]}
+          />
+          {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
+          <TouchableOpacity
+            style={styles.optionButton}
+            onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
+          </TouchableOpacity>
+          <TextInput
+            placeholder="Buscar país (opcional)"
+            placeholderTextColor={colors.textSecondary}
+            value={countrySearch}
+            onChangeText={(value) => {
+              setCountrySearch(value);
+              setDraftCountryId('');
+            }}
+            autoCapitalize="words"
+            accessibilityLabel="Buscar país"
+            style={styles.input}
+          />
+          {countryMatches.length > 0 && (
+            <View style={styles.optionRow} accessibilityRole="radiogroup">
+              {countryMatches.map((country) => (
+                <TouchableOpacity
+                  key={country.id}
+                  style={[styles.optionButton, draftCountryId === country.id && styles.optionButtonActive]}
+                  onPress={() => {
+                    setDraftCountryId(country.id);
+                    setCountrySearch(`${country.name} · ${country.code}`);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: draftCountryId === country.id }}
+                  accessibilityLabel={`${country.name}, ${country.code}`}
+                >
+                  <Text style={[styles.optionButtonText, draftCountryId === country.id && styles.optionButtonTextActive]}>
+                    {country.name} · {country.code}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {draftCountryId.length > 0 && (
+            <TouchableOpacity
+              style={styles.optionButton}
+              onPress={() => {
+                setDraftCountryId('');
+                setCountrySearch('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Quitar país seleccionado"
+            >
+              <Text style={styles.optionButtonText}>Sin país</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>Guardar preferencias</Text></TouchableOpacity>
+        </View>
+
       <FeedbackEntry />
         {token ? (
           <View style={styles.section}>
@@ -913,78 +922,84 @@ export default function UserProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fafafa' },
+const TAB_SAFE_AREA_EDGES = ['top', 'left', 'right'] as const;
+const STACK_SAFE_AREA_EDGES = ['top', 'left', 'right', 'bottom'] as const;
+
+type ProfileColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ProfileColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.canvas },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { paddingHorizontal: 16, paddingVertical: 16, paddingBottom: 24 },
-  profileHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, backgroundColor: '#fff', padding: 16, borderRadius: 8 },
-  avatarPlaceholder: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#2563eb', justifyContent: 'center', alignItems: 'center', marginRight: 16 },
-  avatarInitial: { fontSize: 24, fontWeight: '700', color: '#fff' },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, backgroundColor: c.surface, padding: 16, borderRadius: 8 },
+  avatarPlaceholder: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.actionPrimary, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
+  avatarInitial: { fontSize: 24, fontWeight: '700', color: c.actionPrimaryContrast },
   profileInfo: { flex: 1 },
-  profileName: { fontSize: 18, fontWeight: '700', color: '#1a1a1a', marginBottom: 4 },
-  profileEmail: { fontSize: 13, color: '#666' },
-  identityCard: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#f0f0f0', marginBottom: 16, gap: 10 },
-  myTicketsCard: { minHeight: 72, backgroundColor: '#faf5ff', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#ddd6fe', marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  catalogsCard: { minHeight: 72, backgroundColor: '#f0f9ff', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#bae6fd', marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  myTicketsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#ede9fe', alignItems: 'center', justifyContent: 'center' },
-  catalogsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  profileName: { fontSize: 18, fontWeight: '700', color: c.textPrimary, marginBottom: 4 },
+  profileEmail: { fontSize: 13, color: c.textSecondary },
+  identityCard: { backgroundColor: c.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, gap: 10 },
+  preferencesCard: { marginTop: 16 },
+  myTicketsCard: { minHeight: 72, backgroundColor: c.surface, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  catalogsCard: { minHeight: 72, backgroundColor: c.surface, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: c.borderSubtle, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  myTicketsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.selected, alignItems: 'center', justifyContent: 'center' },
+  catalogsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.selected, alignItems: 'center', justifyContent: 'center' },
   myTicketsCopy: { flex: 1, gap: 2 },
-  myTicketsTitle: { color: '#2e1065', fontSize: 15, fontWeight: '800' },
-  catalogsTitle: { color: '#0c4a6e', fontSize: 15, fontWeight: '800' },
-  myTicketsText: { color: '#6b7280', fontSize: 12 },
-  input: { borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, padding: 10 },
-  inputError: { borderColor: '#b91c1c' },
-  fieldError: { color: '#b91c1c', fontSize: 13, lineHeight: 18 },
+  myTicketsTitle: { color: c.textPrimary, fontSize: 15, fontWeight: '800' },
+  catalogsTitle: { color: c.textPrimary, fontSize: 15, fontWeight: '800' },
+  myTicketsText: { color: c.textSecondary, fontSize: 12 },
+  input: { color: c.textPrimary, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, padding: 10 },
+  inputError: { borderColor: c.danger },
+  fieldError: { color: c.danger, fontSize: 13, lineHeight: 18 },
   identityActions: { flexDirection: 'row', gap: 8 },
-  saveButton: { backgroundColor: '#2563eb', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center' },
-  saveButtonText: { color: '#fff', fontWeight: '700' },
-  clearButton: { backgroundColor: '#f3f4f6', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center' },
-  clearButtonText: { color: '#111827', fontWeight: '700' },
-  helperText: { fontSize: 12, color: '#6b7280' },
+  saveButton: { backgroundColor: c.actionPrimary, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center' },
+  saveButtonText: { color: c.actionPrimaryContrast, fontWeight: '700' },
+  clearButton: { backgroundColor: c.surfaceMuted, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center' },
+  clearButtonText: { color: c.textPrimary, fontWeight: '700' },
+  helperText: { fontSize: 12, color: c.textSecondary },
   optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  optionButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
-  optionButtonActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  optionButtonText: { color: '#374151', fontWeight: '700', fontSize: 12 },
-  optionButtonTextActive: { color: '#fff' },
-  tabContainer: { flexDirection: 'row', gap: 8, marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  optionButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
+  optionButtonActive: { backgroundColor: c.actionPrimary, borderColor: c.actionPrimary },
+  optionButtonText: { color: c.textPrimary, fontWeight: '700', fontSize: 12 },
+  optionButtonTextActive: { color: c.actionPrimaryContrast },
+  tabContainer: { flexDirection: 'row', gap: 8, marginBottom: 16, borderBottomWidth: 1, borderBottomColor: c.borderSubtle },
   tab: { flex: 1, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: '#2563eb' },
-  tabLabel: { fontSize: 13, fontWeight: '600', color: '#999', textAlign: 'center' },
-  tabLabelActive: { color: '#2563eb' },
-  activityCard: { overflow: 'hidden', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, backgroundColor: '#fff', marginBottom: 12 },
-  activityImage: { width: '100%', height: 150, backgroundColor: '#e5e7eb' },
+  tabActive: { borderBottomColor: c.actionPrimary },
+  tabLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, textAlign: 'center' },
+  tabLabelActive: { color: c.actionPrimary },
+  activityCard: { overflow: 'hidden', borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 12, backgroundColor: c.surface, marginBottom: 12 },
+  activityImage: { width: '100%', height: 150, backgroundColor: c.surfaceMuted },
   activityBody: { padding: 14, gap: 5 },
-  activityKicker: { color: '#1d4ed8', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
-  activityDate: { color: '#64748b', fontSize: 12 },
-  cancelledBadge: { alignSelf: 'flex-start', color: '#991b1b', backgroundColor: '#fee2e2', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, fontWeight: '800' },
+  activityKicker: { color: c.actionPrimary, fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
+  activityDate: { color: c.textSecondary, fontSize: 12 },
+  cancelledBadge: { alignSelf: 'flex-start', color: c.danger, backgroundColor: c.dangerSurface, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, fontWeight: '800' },
   activityActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  activityAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8 },
-  activityActionText: { color: '#1d4ed8', fontWeight: '700' },
-  deleteActionText: { color: '#991b1b', fontWeight: '700' },
-  section: { backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#f0f0f0' },
-  legacyImportCard: { backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 16 },
-  legacyImportTitle: { color: '#92400e', fontSize: 14, fontWeight: '700', marginBottom: 6 },
-  legacyImportText: { color: '#78350f', fontSize: 12, lineHeight: 18 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1a1a1a', marginBottom: 12 },
+  activityAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8 },
+  activityActionText: { color: c.actionPrimary, fontWeight: '700' },
+  deleteActionText: { color: c.danger, fontWeight: '700' },
+  section: { backgroundColor: c.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: c.borderSubtle },
+  legacyImportCard: { backgroundColor: c.warningSurface, borderColor: c.warningBorder, borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 16 },
+  legacyImportTitle: { color: c.textPrimary, fontSize: 14, fontWeight: '700', marginBottom: 6 },
+  legacyImportText: { color: c.textPrimary, fontSize: 12, lineHeight: 18 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary, marginBottom: 12 },
   accountRow: { minHeight: 48, justifyContent: 'center' },
-  accountRowText: { fontSize: 16, color: '#1a1a1a' },
-  accountRowDanger: { color: '#b91c1c' },
-  sectionContent: { fontSize: 13, lineHeight: 20, color: '#666', marginBottom: 12 },
+  accountRowText: { fontSize: 16, color: c.textPrimary },
+  accountRowDanger: { color: c.danger },
+  sectionContent: { fontSize: 13, lineHeight: 20, color: c.textSecondary, marginBottom: 12 },
   genresContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  genreTag: { backgroundColor: '#e0e7ff', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
-  genreText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
-  actionButton: { backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 },
-  actionButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  noDataText: { fontSize: 13, color: '#999', textAlign: 'center', paddingVertical: 24 },
-  eventItem: { backgroundColor: '#f9f9f9', borderRadius: 6, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: '#2563eb' },
+  genreTag: { backgroundColor: c.selected, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
+  genreText: { fontSize: 12, fontWeight: '600', color: c.actionPrimary },
+  actionButton: { backgroundColor: c.actionPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 },
+  actionButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' },
+  noDataText: { fontSize: 13, color: c.textSecondary, textAlign: 'center', paddingVertical: 24 },
+  eventItem: { backgroundColor: c.surfaceMuted, borderRadius: 6, marginBottom: 8, borderLeftWidth: 4, borderLeftColor: c.actionPrimary },
   eventTapArea: { padding: 12 },
   eventHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
-  eventTitle: { fontSize: 13, fontWeight: '600', color: '#1a1a1a', flex: 1 },
-  eventPrice: { fontSize: 12, fontWeight: '700', color: '#2563eb', marginLeft: 8 },
-  eventDateTime: { fontSize: 12, color: '#999', marginBottom: 4 },
-  eventVenue: { fontSize: 12, color: '#666' },
+  eventTitle: { fontSize: 13, fontWeight: '600', color: c.textPrimary, flex: 1 },
+  eventPrice: { fontSize: 12, fontWeight: '700', color: c.actionPrimary, marginLeft: 8 },
+  eventDateTime: { fontSize: 12, color: c.textSecondary, marginBottom: 4 },
+  eventVenue: { fontSize: 12, color: c.textSecondary },
   savedActionsRow: { marginTop: 10, flexDirection: 'row', justifyContent: 'flex-end' },
-  unsaveButton: { backgroundColor: '#f3f4f6', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
-  unsaveButtonText: { fontSize: 12, color: '#111827', fontWeight: '700' },
+  unsaveButton: { backgroundColor: c.surfaceMuted, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 },
+  unsaveButtonText: { fontSize: 12, color: c.textPrimary, fontWeight: '700' },
   buttonDisabled: { opacity: 0.6 }
 });

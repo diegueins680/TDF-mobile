@@ -40,7 +40,11 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
   const zone = { locale, eventTimeZone: event.timezone, userTimeZone: timezone };
   const startLabel = formatEventMoment(startDate, zone);
   const formatDay = (value: Date) => formatEventMoment(value, { ...zone, style: 'date' });
-  const isSameDay = !endDate || formatDay(startDate) === formatDay(endDate);
+  // A night that runs past midnight is still one date for the reader; only
+  // events lasting a day or more show where they end.
+  const isSameDay = !endDate
+    || formatDay(startDate) === formatDay(endDate)
+    || endDate.getTime() - startDate.getTime() < 24 * 60 * 60 * 1000;
 
   const a11yLabel = `${event.title}, ${startLabel}${event.venue ? ` en ${event.venue.name}` : ''}`;
   const hasTicketAction =
@@ -84,6 +88,7 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
             </View>
           )}
 
+          {(typeof event.ticketPrice === 'number' || event.rsvpCount > 0) ? (
           <View style={[styles.footer, { borderTopColor: colors.borderSubtle }]}>
             {typeof event.ticketPrice === 'number' && (
               <View>
@@ -95,10 +100,15 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
                 </Text>
               </View>
             )}
-            <View style={styles.stats}>
-              <Text style={[styles.stat, { color: colors.textSecondary }]}>{event.rsvpCount} asisten</Text>
-            </View>
+            {event.rsvpCount > 0 ? (
+              <View style={styles.stats}>
+                <Text style={[styles.stat, { color: colors.textSecondary }]}>
+                  {event.rsvpCount === 1 ? '1 asiste' : `${event.rsvpCount} asisten`}
+                </Text>
+              </View>
+            ) : null}
           </View>
+          ) : null}
         </View>
       </TouchableOpacity>
 
@@ -261,7 +271,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    minHeight: 44
+    minHeight: 44,
+    minWidth: 88,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   saveButtonDisabled: {
     opacity: 0.6

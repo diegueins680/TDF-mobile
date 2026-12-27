@@ -61,6 +61,16 @@ const groupLabel = (groupId: string | null, locale: string): string => {
 
 type FeatureSection = { title: string; data: FeatureAccessDecision[] };
 
+
+// The registry fills features that have no description of their own with a
+// placeholder sentence; repeating it on every row says nothing.
+const PLACEHOLDER_FEATURE_DESCRIPTIONS = new Set(['Función de la plataforma TDF.', 'TDF platform feature.']);
+
+function featureDescription(feature: { description: { es: string; en: string } }, locale: string): string | undefined {
+  const text = feature.description[locale.startsWith('en') ? 'en' : 'es']?.trim();
+  return text && !PLACEHOLDER_FEATURE_DESCRIPTIONS.has(text) ? text : undefined;
+}
+
 export default function FeatureExplorerScreen() {
   const router = useRouter();
   const analytics = useAnalytics();
@@ -265,7 +275,7 @@ export default function FeatureExplorerScreen() {
                 accessibilityLabel={`${featureLabel(feature, locale)}${locked ? (locale.startsWith('en') ? ', locked' : ', bloqueada') : ''}`}
                 accessibilityHint={locked
                   ? (locale.startsWith('en') ? 'Opens an access request without showing protected data' : 'Abre una solicitud de acceso sin mostrar datos protegidos')
-                  : feature.description[locale.startsWith('en') ? 'en' : 'es']}
+                  : featureDescription(feature, locale)}
                 accessibilityRole="button"
                 onPress={() => void openDecision(item)}
                 style={styles.rowMain}
@@ -273,9 +283,11 @@ export default function FeatureExplorerScreen() {
                 <MaterialCommunityIcons name={ICONS[feature.icon] ?? 'apps'} size={24} color={locked ? colors.textSecondary : colors.actionPrimary} />
                 <View style={styles.rowText}>
                   <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{featureLabel(feature, locale)}</Text>
-                  <Text numberOfLines={2} style={[styles.rowDescription, { color: colors.textSecondary }]}>
-                    {locked ? (locale.startsWith('en') ? 'Needs access · Tap to request it' : 'Requiere acceso · Toca para solicitarlo') : feature.description[locale.startsWith('en') ? 'en' : 'es']}
-                  </Text>
+                  {locked || featureDescription(feature, locale) ? (
+                    <Text numberOfLines={2} style={[styles.rowDescription, { color: colors.textSecondary }]}>
+                      {locked ? (locale.startsWith('en') ? 'Needs access · Tap to request it' : 'Requiere acceso · Toca para solicitarlo') : featureDescription(feature, locale)}
+                    </Text>
+                  ) : null}
                 </View>
                 <MaterialCommunityIcons name={locked ? 'lock-outline' : 'chevron-right'} size={22} color={colors.textSecondary} />
               </TouchableOpacity>

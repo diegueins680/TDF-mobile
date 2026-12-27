@@ -1,4 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState, useMemo } from 'react';
+import { useAppTheme } from '../src/theme/ThemeProvider';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator,
   KeyboardAvoidingView, Platform
@@ -14,6 +15,8 @@ import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useUserSettings } from '../src/providers/UserSettingsProvider';
 
 export default function CreateArtistProfileScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const qc = useQueryClient();
   const { partyId: effectivePartyId, refreshSession } = useAuth();
@@ -110,7 +113,7 @@ export default function CreateArtistProfileScreen() {
             value={name}
             onChangeText={(text) => { setName(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             returnKeyType="next"
             onSubmitEditing={() => bioRef.current?.focus()}
             blurOnSubmit={false}
@@ -127,7 +130,7 @@ export default function CreateArtistProfileScreen() {
             style={[styles.input, styles.inputMultiline]}
             multiline
             numberOfLines={4}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             returnKeyType="next"
             onSubmitEditing={() => imageUrlRef.current?.focus()}
             blurOnSubmit={false}
@@ -142,7 +145,7 @@ export default function CreateArtistProfileScreen() {
             value={imageUrl}
             onChangeText={(text) => { setImageUrl(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             returnKeyType="next"
             onSubmitEditing={() => instagramRef.current?.focus()}
             blurOnSubmit={false}
@@ -182,7 +185,7 @@ export default function CreateArtistProfileScreen() {
             value={instagramHandle}
             onChangeText={(text) => { setInstagramHandle(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
             returnKeyType="next"
             onSubmitEditing={() => spotifyRef.current?.focus()}
@@ -198,7 +201,7 @@ export default function CreateArtistProfileScreen() {
             value={spotifyUrl}
             onChangeText={(text) => { setSpotifyUrl(text); setIsDirty(true); }}
             style={styles.input}
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.textSecondary}
             returnKeyType="done"
           />
         </View>
@@ -209,7 +212,7 @@ export default function CreateArtistProfileScreen() {
           disabled={createMutation.isPending}
         >
           {createMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.actionPrimaryContrast} />
           ) : (
             <Text style={styles.createButtonText}>Crear perfil</Text>
           )}
@@ -220,21 +223,23 @@ export default function CreateArtistProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fafafa' },
+type ScreenColors = ReturnType<typeof useAppTheme>['colors'];
+
+const createStyles = (c: ScreenColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.canvas },
   content: { paddingHorizontal: 16, paddingVertical: 16, paddingBottom: 24 },
-  title: { fontSize: 20, fontWeight: '700', color: '#1a1a1a', marginBottom: 20 },
-  identityText: { color: '#4b5563', marginBottom: 12 },
+  title: { fontSize: 20, fontWeight: '700', color: c.textPrimary, marginBottom: 20 },
+  identityText: { color: c.textSecondary, marginBottom: 12 },
   field: { marginBottom: 16 },
-  label: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6, textTransform: 'uppercase' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: '#1a1a1a' },
+  label: { fontSize: 12, fontWeight: '600', color: c.textSecondary, marginBottom: 6, textTransform: 'uppercase' },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: c.textPrimary },
   inputMultiline: { height: 100, textAlignVertical: 'top', paddingVertical: 10 },
   genreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  genreTag: { minHeight: 44, justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8 },
-  genreTagSelected: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  genreTagText: { fontSize: 12, color: '#666', fontWeight: '500' },
-  genreTagTextSelected: { color: '#fff' },
-  catalogStatus: { marginTop: 8, color: '#6b7280', fontSize: 13 },
-  createButton: { backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
-  createButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' }
+  genreTag: { minHeight: 44, justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8 },
+  genreTagSelected: { backgroundColor: c.actionPrimary, borderColor: c.actionPrimary },
+  genreTagText: { fontSize: 12, color: c.textSecondary, fontWeight: '500' },
+  genreTagTextSelected: { color: c.actionPrimaryContrast },
+  catalogStatus: { marginTop: 8, color: c.textSecondary, fontSize: 13 },
+  createButton: { backgroundColor: c.actionPrimary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 16 },
+  createButtonText: { color: c.actionPrimaryContrast, fontSize: 14, fontWeight: '700' }
 });

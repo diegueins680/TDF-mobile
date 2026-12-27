@@ -14,6 +14,7 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar } from 'react-native-calendars';
@@ -422,26 +423,43 @@ export default function EventsScreen() {
       ) : null}
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.canvas }]}>
-        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Eventos cerca de ti</Text>
-        <TouchableOpacity
-          style={[
-            styles.manageCitiesButton,
-            { backgroundColor: colors.selected },
-            citySubscriptionsQuery.isLoading && styles.manageCitiesButtonDisabled,
-          ]}
-          onPress={openCityModal}
-          disabled={citySubscriptionsQuery.isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Administrar ciudades suscritas"
-        >
-          <Text style={[styles.manageCitiesButtonText, { color: colors.actionPrimary }]}>Ciudades</Text>
-        </TouchableOpacity>
+        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Eventos</Text>
+        <View style={styles.headerActions}>
+          <View style={[styles.segmentGroup, styles.viewModeGroup, { borderColor: colors.borderSubtle }]} accessibilityRole="tablist">
+            {([['list', 'format-list-bulleted', 'Ver en lista'], ['calendar', 'calendar-month-outline', 'Ver en calendario']] as const).map(([mode, icon, label]) => (
+              <TouchableOpacity
+                key={mode}
+                style={[styles.viewModeButton, viewMode === mode && { backgroundColor: colors.actionPrimary }]}
+                onPress={() => setViewMode(mode)}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: viewMode === mode }}
+              >
+                <MaterialCommunityIcons name={icon} size={22} color={viewMode === mode ? colors.actionPrimaryContrast : colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.manageCitiesButton,
+              { backgroundColor: colors.selected },
+              citySubscriptionsQuery.isLoading && styles.manageCitiesButtonDisabled,
+            ]}
+            onPress={openCityModal}
+            disabled={citySubscriptionsQuery.isLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Administrar ciudades suscritas"
+          >
+            <Text style={[styles.manageCitiesButtonText, { color: colors.actionPrimary }]}>Ciudades</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search */}
       <View style={[styles.searchContainer, { backgroundColor: colors.surface }]}>
         <TextInput
           placeholder="Buscar eventos, artistas o ciudades"
+          placeholderTextColor={colors.textSecondary}
           value={searchFilter}
           onChangeText={setSearchFilter}
           style={[styles.searchInput, { borderColor: colors.borderSubtle, color: colors.textPrimary }]}
@@ -463,80 +481,56 @@ export default function EventsScreen() {
         />
       </View>
 
-      {/* View Mode Toggle */}
+      {/* Scope toggles: one row, so the list keeps most of the screen. */}
       <View style={[styles.toggleContainer, { backgroundColor: colors.surface }]}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, discoveryScope === 'subscribed' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('subscribed'); }}
-          accessibilityRole="tab"
-          accessibilityLabel="Ver eventos de mis ciudades"
-          accessibilityState={{ selected: discoveryScope === 'subscribed' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, discoveryScope === 'subscribed' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Mis ciudades
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, discoveryScope === 'all' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('all'); }}
-          accessibilityRole="tab"
-          accessibilityLabel="Explorar eventos de todas las ciudades"
-          accessibilityState={{ selected: discoveryScope === 'all' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, discoveryScope === 'all' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Explorar
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={[styles.toggleContainer, { backgroundColor: colors.surface }]}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, eventScope === 'all' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setEventScope('all')}
-          accessibilityRole="tab"
-          accessibilityLabel="Mostrar todos los eventos"
-          accessibilityState={{ selected: eventScope === 'all' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, eventScope === 'all' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Todos
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, eventScope === 'saved' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setEventScope('saved')}
-          accessibilityRole="tab"
-          accessibilityLabel={savedCopy.showSavedAccessibility}
-          accessibilityState={{ selected: eventScope === 'saved' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, eventScope === 'saved' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Guardados ({savedEventIds.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={[styles.toggleContainer, { backgroundColor: colors.surface }]}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, viewMode === 'list' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setViewMode('list')}
-          accessibilityRole="tab"
-          accessibilityLabel="Ver en lista"
-          accessibilityState={{ selected: viewMode === 'list' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, viewMode === 'list' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Lista
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, { borderColor: colors.borderSubtle }, viewMode === 'calendar' && [styles.toggleBtnActive, { backgroundColor: colors.actionPrimary, borderColor: colors.actionPrimary }]]}
-          onPress={() => setViewMode('calendar')}
-          accessibilityRole="tab"
-          accessibilityLabel="Ver en calendario"
-          accessibilityState={{ selected: viewMode === 'calendar' }}
-        >
-          <Text style={[styles.toggleBtnText, { color: colors.textSecondary }, viewMode === 'calendar' && [styles.toggleBtnTextActive, { color: colors.actionPrimaryContrast }]]}>
-            Calendario
-          </Text>
-        </TouchableOpacity>
+        <View style={[styles.segmentGroup, { borderColor: colors.borderSubtle }]} accessibilityRole="tablist">
+          <TouchableOpacity
+            style={[styles.segment, discoveryScope === 'subscribed' && { backgroundColor: colors.actionPrimary }]}
+            onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('subscribed'); }}
+            accessibilityRole="tab"
+            accessibilityLabel="Ver eventos de mis ciudades"
+            accessibilityState={{ selected: discoveryScope === 'subscribed' }}
+          >
+            <Text numberOfLines={1} style={[styles.segmentText, { color: discoveryScope === 'subscribed' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
+              Mis ciudades
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segment, discoveryScope === 'all' && { backgroundColor: colors.actionPrimary }]}
+            onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('all'); }}
+            accessibilityRole="tab"
+            accessibilityLabel="Ver eventos de todas las ciudades"
+            accessibilityState={{ selected: discoveryScope === 'all' }}
+          >
+            <Text numberOfLines={1} style={[styles.segmentText, { color: discoveryScope === 'all' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
+              Todas
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={[styles.segmentGroup, { borderColor: colors.borderSubtle }]} accessibilityRole="tablist">
+          <TouchableOpacity
+            style={[styles.segment, eventScope === 'all' && { backgroundColor: colors.actionPrimary }]}
+            onPress={() => setEventScope('all')}
+            accessibilityRole="tab"
+            accessibilityLabel="Mostrar todos los eventos"
+            accessibilityState={{ selected: eventScope === 'all' }}
+          >
+            <Text numberOfLines={1} style={[styles.segmentText, { color: eventScope === 'all' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
+              Todos
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segment, eventScope === 'saved' && { backgroundColor: colors.actionPrimary }]}
+            onPress={() => setEventScope('saved')}
+            accessibilityRole="tab"
+            accessibilityLabel={savedCopy.showSavedAccessibility}
+            accessibilityState={{ selected: eventScope === 'saved' }}
+          >
+            <Text numberOfLines={1} style={[styles.segmentText, { color: eventScope === 'saved' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
+              Guardados ({savedEventIds.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Content */}
@@ -739,7 +733,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   manageCitiesButton: {
-    minHeight: 36,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 10,
@@ -763,7 +757,8 @@ const styles = StyleSheet.create({
   taxonomyContainer: { paddingHorizontal: 16, paddingBottom: 8 },
   searchContainer: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
@@ -779,23 +774,30 @@ const styles = StyleSheet.create({
   toggleContainer: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingBottom: 10,
     gap: 8,
   },
-  toggleBtn: {
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  segmentGroup: {
     flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 6,
+    flexDirection: 'row',
     borderWidth: 1,
-    alignItems: 'center'
+    borderRadius: 10,
+    overflow: 'hidden',
   },
-  toggleBtnActive: {},
-  toggleBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  toggleBtnTextActive: {},
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  viewModeGroup: { flex: 0 },
+  viewModeButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   calendarContainer: {
     flex: 1,
     paddingHorizontal: 16,

@@ -481,7 +481,7 @@ export default function EventsScreen() {
         />
       </View>
 
-      {/* Scope toggles: one row, so the list keeps most of the screen. */}
+      {/* Scope toggles: one row when the labels fit, two when they do not. */}
       <View style={[styles.toggleContainer, { backgroundColor: colors.surface }]}>
         <View style={[styles.segmentGroup, { borderColor: colors.borderSubtle }]} accessibilityRole="tablist">
           <TouchableOpacity
@@ -773,22 +773,25 @@ const styles = StyleSheet.create({
   },
   toggleContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingBottom: 10,
     gap: 8,
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Sized to their labels: on narrow screens the second group wraps to its
+  // own row instead of cutting the labels off.
   segmentGroup: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     borderWidth: 1,
     borderRadius: 10,
     overflow: 'hidden',
   },
   segment: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 44,
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -796,7 +799,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  viewModeGroup: { flex: 0 },
+  viewModeGroup: { flexGrow: 0 },
   viewModeButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   calendarContainer: {
     flex: 1,

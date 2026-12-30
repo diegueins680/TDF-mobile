@@ -1,6 +1,7 @@
 import React from 'react';
 import { setAuthToken } from '../src/api/client';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { FlatList } from 'react-native';
 
 const mockMutate = jest.fn();
 const mockPush = jest.fn();
@@ -166,6 +167,8 @@ describe('Social screen', () => {
 
     expect(screen.getByLabelText('Buscar personas').props.placeholder).toBe('Nombre');
     expect(mockUseInfiniteQuery.mock.calls[0]?.[0].queryKey).toContain('social_connection');
+    // With the keyboard open, the first tap on a result has to reach it.
+    expect(screen.UNSAFE_getByType(FlatList).props.keyboardShouldPersistTaps).toBe('handled');
 
     fireEvent.press(screen.getByRole('button', { name: 'Seleccionar Ana María Ruiz' }));
     fireEvent.press(screen.getByRole('button', { name: 'Seguir a Ana María Ruiz' }));

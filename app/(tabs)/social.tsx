@@ -298,6 +298,8 @@ export default function SocialScreen() {
       keyExtractor={(item) => `${activeTab}-${item.pfFollowerId}-${item.pfFollowingId}`}
       renderItem={renderItem}
       contentContainerStyle={styles.wrap}
+      // A tap on a search result must select it, not only close the keyboard.
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.actionPrimary} colors={[colors.actionPrimary]} />
       }

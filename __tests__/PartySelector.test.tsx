@@ -65,6 +65,17 @@ describe('mobile PartySelector', () => {
     expect(options.queryKey).toContain('42:admin:crm');
   });
 
+  it('promises a sign-in name search only where the server matches one', () => {
+    const view = render(<PartySelector value={null} onChange={jest.fn()} label="Persona a invitar" />);
+    expect(screen.getByLabelText('Persona a invitar').props.placeholder).toBe('Nombre');
+
+    view.rerender(<PartySelector value={null} onChange={jest.fn()} label="Buscar personas" context="social_connection" />);
+    expect(screen.getByLabelText('Buscar personas').props.placeholder).toBe('Nombre');
+
+    view.rerender(<PartySelector value={null} onChange={jest.fn()} label="Mencionar a una persona" context="interaction_mention" scopeId="9" />);
+    expect(screen.getByLabelText('Mencionar a una persona').props.placeholder).toBe('Nombre o @username');
+  });
+
   it('never treats typed text as a selected Party', () => {
     const onChange = jest.fn();
     render(<PartySelector value={null} onChange={onChange} label="Persona a invitar" />);

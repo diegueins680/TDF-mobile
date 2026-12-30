@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Social } from '../../src/api/social';
 import { isSocialLegacyRetiredError, resolveSocialMode, socialModeQueryKey } from '../../src/api/socialV2';
 import { SocialV2Network } from '../../src/features/social/SocialV2Network';
+import { PartySelector, type PartySelectorOption } from '../../src/components/PartySelector';
 import { FanArtists } from '../../src/api/fanArtists';
 import type { FanArtist, FanArtistFollow, PartyFollow } from '../../src/types';
 import { useAuth } from '../../src/providers/AuthProvider';
@@ -52,6 +53,7 @@ export default function SocialScreen() {
   const english = locale.startsWith('en');
 
   const [activeTab, setActiveTab] = useState<TabKey>('following');
+  const [foundPerson, setFoundPerson] = useState<PartySelectorOption | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const toast = useToast();
   const showToast = toast.show;
@@ -214,6 +216,8 @@ export default function SocialScreen() {
   };
 
   const activeData = tabData[activeTab].data ?? [];
+  const foundPersonFollowed = foundPerson != null
+    && (followingQuery.data?.some((follow) => follow.pfFollowingId === foundPerson.partyId) ?? false);
 
   const renderItem = ({ item }: { item: PartyFollow }) => {
     const targetId = activeTab === 'followers' ? item.pfFollowerId : item.pfFollowingId;
@@ -229,7 +233,7 @@ export default function SocialScreen() {
         </View>
         {!legacyWritesOpen ? null : activeTab === 'followers' ? (
           isFollowing ? (
-            <View style={[styles.followingBadge, { backgroundColor: colors.success }]} accessibilityRole="text" accessibilityLabel="Ya lo sigues">
+            <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel="Ya lo sigues">
               <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>{'Ya lo sigues'}</Text>
             </View>
           ) : (
@@ -386,6 +390,41 @@ export default function SocialScreen() {
                 Estamos actualizando la red social. Por ahora solo puedes consultar tus conexiones; vuelve a intentarlo en unos minutos.
               </Text>
             ) : null}
+            {legacyWritesOpen && canUseSocial && effectivePartyId ? (
+              <View style={styles.peopleSearch}>
+                <PartySelector
+                  value={foundPerson}
+                  onChange={setFoundPerson}
+                  context="social_connection"
+                  label={english ? 'Find people' : 'Buscar personas'}
+                />
+                {!foundPerson ? null : foundPersonFollowed ? (
+                  <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel={`Ya sigues a ${foundPerson.displayName}`}>
+                    <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>Ya lo sigues</Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.primaryButton, { backgroundColor: colors.actionPrimary }, followMutation.isPending && styles.buttonDisabled]}
+                    onPress={() => followMutation.mutate(
+                      { targetId: foundPerson.partyId, ownerPartyId: effectivePartyId },
+                      { onSuccess: () => setFoundPerson(null) },
+                    )}
+                    disabled={followMutation.isPending}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Seguir a ${foundPerson.displayName}`}
+                    accessibilityState={{ busy: followMutation.isPending, disabled: followMutation.isPending }}
+                  >
+                    {followMutation.isPending ? (
+                      <ActivityIndicator color={colors.actionPrimaryContrast} />
+                    ) : (
+                      <Text maxFontSizeMultiplier={1.5} style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>
+                        {`Seguir a ${foundPerson.displayName}`}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : null}
             <View style={[styles.tabs, { borderColor: colors.borderSubtle }]}>
               <TouchableOpacity
                 style={[styles.tab, { backgroundColor: colors.canvas }, activeTab === 'following' && [styles.tabActive, { backgroundColor: colors.selected }]]}
@@ -464,5 +503,6 @@ const styles = StyleSheet.create({
   followingBadge: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
   followingBadgeText: { fontWeight: '700', fontSize: 12 },
   buttonDisabled: { opacity: 0.6 },
+  peopleSearch: { gap: 8 },
   errorText: { fontSize: 12 }
 });

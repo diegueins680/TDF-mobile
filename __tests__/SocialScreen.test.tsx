@@ -20,7 +20,7 @@ const mockMutationOptions: Array<{
   onSuccess?: (result: unknown, variables: unknown) => void;
 }> = [];
 const mockUseQuery = jest.fn(({ queryKey }: { queryKey: unknown[] }) => {
-  if (queryKey[0] === 'social-mode') return { data: { mode: 'legacy' }, isLoading: false, isError: false };
+  if (queryKey[0] === 'social-mode') return { data: { mode: mockSocialMode }, isLoading: false, isError: false };
   if (queryKey[0] === 'social-following') {
     return {
       data: [{
@@ -64,7 +64,33 @@ const mockUseQuery = jest.fn(({ queryKey }: { queryKey: unknown[] }) => {
   return { data: [], isLoading: false, isError: false };
 });
 
+let mockSocialMode: 'legacy' | 'paused' = 'legacy';
+let mockPeopleFound = [{
+  partyId: 17,
+  partyType: 'person',
+  displayName: 'Ana María Ruiz',
+  username: null,
+  avatarUrl: null,
+  secondaryLabel: null,
+  accountStatus: 'active',
+}];
+const mockUseInfiniteQuery = jest.fn((_options: { queryKey: unknown[] }) => ({
+  data: { pages: [{ items: mockPeopleFound, nextCursor: null }] },
+  isFetching: false,
+  isFetchingNextPage: false,
+  isError: false,
+  isFetchNextPageError: false,
+  hasNextPage: false,
+  fetchNextPage: jest.fn(),
+  refetch: jest.fn(),
+}));
+
+jest.mock('../src/analytics/posthog', () => ({
+  getAnalyticsClient: () => ({ ready: true, capture: jest.fn(), identify: jest.fn(), reset: jest.fn(), screen: jest.fn(), __raw: null }),
+}));
+
 jest.mock('@tanstack/react-query', () => ({
+  useInfiniteQuery: (options: { queryKey: unknown[] }) => mockUseInfiniteQuery(options),
   useMutation: jest.fn((options) => {
     mockMutationOptions.push(options);
     return {
@@ -111,6 +137,8 @@ describe('Social screen', () => {
     jest.clearAllMocks();
     mockMutationOptions.length = 0;
     mockFollows = [];
+    mockSocialMode = 'legacy';
+    mockPeopleFound = [{ partyId: 17, partyType: 'person', displayName: 'Ana María Ruiz', username: null, avatarUrl: null, secondaryLabel: null, accountStatus: 'active' }];
     setAuthToken('Bearer demo');
     jest.requireMock('../src/providers/AuthProvider').useAuth.mockReturnValue({ token: 'Bearer demo', partyId: '42', session: { displayName: 'Demo Fan' }, loading: false });
   });
@@ -131,6 +159,44 @@ describe('Social screen', () => {
     expect(screen.queryByText(/Sugerencias/i)).toBeNull();
     expect(screen.queryByText(/Amigos/i)).toBeNull();
     expect(screen.queryByText(/ID de contacto/i)).toBeNull();
+  });
+
+  it('finds any account by name from the social tab and follows it', () => {
+    render(<SocialScreen />);
+
+    expect(screen.getByLabelText('Buscar personas').props.placeholder).toBe('Nombre');
+    expect(mockUseInfiniteQuery.mock.calls[0]?.[0].queryKey).toContain('social_connection');
+
+    fireEvent.press(screen.getByRole('button', { name: 'Seleccionar Ana María Ruiz' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Seguir a Ana María Ruiz' }));
+    expect(mockMutate).toHaveBeenCalledWith(
+      { targetId: 17, ownerPartyId: '42' },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+
+    const followed = mockMutate.mock.calls[0][1] as { onSuccess: () => void };
+    act(() => followed.onSuccess());
+    expect(screen.queryByRole('button', { name: 'Seguir a Ana María Ruiz' })).toBeNull();
+    expect(screen.getByLabelText('Buscar personas')).toBeTruthy();
+  });
+
+  it('shows a found person who is already followed without a second follow action', () => {
+    mockPeopleFound = [{ partyId: 7, partyType: 'person', displayName: 'Fan Uno', username: null, avatarUrl: null, secondaryLabel: null, accountStatus: 'active' }];
+    render(<SocialScreen />);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Seleccionar Fan Uno' }));
+    expect(screen.getByLabelText('Ya sigues a Fan Uno')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Seguir a Fan Uno' })).toBeNull();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('offers no people search while follows are paused', () => {
+    mockSocialMode = 'paused';
+    render(<SocialScreen />);
+
+    expect(screen.getByRole('header', { name: 'Tu red de personas' })).toBeTruthy();
+    expect(screen.queryByLabelText('Buscar personas')).toBeNull();
+    expect(mockUseInfiniteQuery).not.toHaveBeenCalled();
   });
 
   it('binds the real artist follow action to the initiating Party', async () => {

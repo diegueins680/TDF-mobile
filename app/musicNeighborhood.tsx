@@ -1,4 +1,4 @@
-import { discoveryAccountOptions, setDiscoveryVisibility, setProfilePrivacy, type FollowRequest } from '../src/api/musicNeighborhood';
+import { discoveryAccountOptions, setDiscoveryVisibility } from '../src/api/musicNeighborhood';
 import { useState } from 'react';
 import { Button, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http, captureAuthSession, authSessionRequestConfig } from '../src/api/client';
 import { useAuth } from '../src/providers/AuthProvider';
 import { useAppTheme } from '../src/theme/ThemeProvider';
-import { emptyPreferences, followLabel, project, reason, route, neighborhoodSchema, type Mode, type MusicNode, type MusicPreferences } from '../src/features/musicNeighborhood';
+import { emptyPreferences, project, reason, route, neighborhoodSchema, type Mode, type MusicNode, type MusicPreferences } from '../src/features/musicNeighborhood';
 
 export default function MusicNeighborhoodScreen() {
   const { token, partyId } = useAuth();
@@ -33,16 +33,6 @@ function NeighborhoodView({ token, actor }: { token: string; actor: number }) {
       return setDiscoveryVisibility(account.data, visible, token);
     }, onSettled: refresh,
   });
-  const privacy = useMutation({
-    mutationFn: (hidden: boolean) => {
-      if (!account.data) throw new Error('Cuenta no disponible');
-      return setProfilePrivacy(account.data, hidden, token);
-    }, onSettled: refresh,
-  });
-  const answer = useMutation({ mutationFn: ({ request, operation }: { request: FollowRequest; operation: 'approve' | 'reject' }) =>
-    http.post('/social/v2/relationships/'+request.partyId,
-      { operation, expectedRevision:request.revision, requestKey:randomUUID() },config()), onSettled:refresh });
-  const requests = account.data?.followRequests ?? [];
   const graph = useQuery({ queryKey: [...root,'neighborhood',mode,center ?? actor], gcTime: 0, retry: false,
     queryFn: async () => neighborhoodSchema.parse((await http.get<unknown>(route(mode,center),config())).data) });
   const follow = useMutation({ mutationFn: (n: MusicNode) => http.post('/social/v2/relationships/'+n.partyId,
@@ -59,24 +49,11 @@ function NeighborhoodView({ token, actor }: { token: string; actor: number }) {
     <Button title="Volver a mi nodo" onPress={() => move(undefined)}/>
     {graph.isPending && <Text style={ink}>Cargando red…</Text>}
     {graph.isError && <Button title="Red no disponible · Reintentar" onPress={() => void graph.refetch()}/>}
-    {requests.length > 0 && <View>
-      <Text accessibilityRole="header" style={[ink,{fontWeight:'bold'}]}>Solicitudes para seguirte</Text>
-      {requests.map(request => <View key={request.partyId} style={{paddingVertical:8}}>
-        <Text style={ink}>{request.displayName} quiere seguirte.</Text>
-        <Button title={'Aprobar a '+request.displayName} disabled={answer.isPending} onPress={() => answer.mutate({request,operation:'approve'})}/>
-        <Button title={'Rechazar a '+request.displayName} disabled={answer.isPending} onPress={() => answer.mutate({request,operation:'reject'})}/>
-      </View>)}
-    </View>}
     {data && <>
       <Button title="Editar mi perfil de descubrimiento" onPress={() => edit(data.preferences ?? emptyPreferences)}/>
       {draft && account.data && <View><Text style={ink}>Mostrar mi perfil en Descubrir</Text>
         <Switch accessibilityLabel="Mostrar mi perfil en Descubrir" value={account.data.discoverable}
           disabled={visibility.isPending} onValueChange={v => visibility.mutate(v)}/></View>}
-      {draft && account.data && account.data.private !== undefined && account.data.privateAllowed !== false && <View>
-        <Text style={ink}>Perfil privado</Text>
-        <Switch accessibilityLabel="Perfil privado" value={account.data.private}
-          disabled={privacy.isPending} onValueChange={v => privacy.mutate(v)}/>
-        <Text style={ink}>Con el perfil privado apruebas a quien quiera seguirte. Quien no te sigue ve solo tu nombre y tu foto. Tus seguidores actuales se mantienen.</Text></View>}
       {draft && <View>{([['style','Estilos musicales (p. ej., dub, jazz)'],['offers','Roles que ofrezco (p. ej., batería, producción)'],['seeks','Roles que busco (p. ej., producción)']] as const).map(([k,label]) =>
         <View key={k}><Text style={ink}>{label}</Text><TextInput style={[ink,{borderBottomWidth:1,borderColor:colors.borderSubtle}]} accessibilityLabel={label}
           maxLength={64} value={draft[k]} onChangeText={v => edit({...draft,[k]:v})}/></View>)}
@@ -98,16 +75,16 @@ function NeighborhoodView({ token, actor }: { token: string; actor: number }) {
         <Button title="Girar derecha" onPress={() => rotate(yaw+.4)}/></View>
       {node && <View><Text accessibilityLiveRegion="polite" style={ink}>{node.displayName} · {reason(node)}</Text>
         <Button title="Centrar el mapa aquí" onPress={() => {move(node.partyId);select(undefined);}}/>
-        <Button title={node.following ? 'Seguir perfil seleccionado' : followLabel(node,'perfil seleccionado')} disabled={node.following || Boolean(node.followRequested) || follow.isPending} onPress={() => follow.mutate(node)}/>
+        <Button title="Seguir perfil seleccionado" disabled={node.following || follow.isPending} onPress={() => follow.mutate(node)}/>
       </View>}
       {!data.items.length && <Text style={ink}>No hay perfiles visibles en este vecindario.</Text>}
       {data.items.map(n => <View key={n.partyId} style={{paddingVertical:8}}>
         <Text style={[ink,{fontWeight:'bold'}]}>{n.displayName}</Text>
         <Text style={ink}>{n.edge ? data.center+' sigue este perfil' : 'Sugerencia para ti'} · {reason(n)}</Text>
         <Button title={'Explorar '+n.displayName} onPress={() => {move(n.partyId);select(undefined);}}/>
-        <Button title={followLabel(n,n.displayName)} disabled={n.following || Boolean(n.followRequested) || follow.isPending} onPress={() => follow.mutate(n)}/>
+        <Button title={(n.following?'Siguiendo ':'Seguir ')+n.displayName} disabled={n.following || follow.isPending} onPress={() => follow.mutate(n)}/>
       </View>)}
     </>}
-    {(save.isError || follow.isError || visibility.isError || privacy.isError || answer.isError) && <Text style={ink}>No se pudo guardar el cambio.</Text>}
+    {(save.isError || follow.isError || visibility.isError) && <Text style={ink}>No se pudo guardar el cambio.</Text>}
   </ScrollView>;
 }

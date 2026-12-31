@@ -25,7 +25,8 @@ export const relationshipStatusLabel = (state: SocialV2Relationship): string =>
     : state.connected ? 'Conexión aceptada'
       : state.incoming ? 'Solicitud recibida'
         : state.requested ? 'Solicitud enviada'
-          : state.following ? 'Siguiendo' : '';
+          : state.following ? 'Siguiendo'
+            : state.followRequested ? 'Pediste seguir este perfil privado. Falta su aprobación.' : '';
 
 export function SocialV2RelationshipActions({ partyId, displayName, initial, ownerPartyId, onChanged }: {
   partyId: number;
@@ -98,7 +99,12 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
         {mutation.isPending ? <ActivityIndicator color={colors.actionPrimary} /> : null}
         {data.blocked ? action('Desbloquear', 'unblock') : (
           <>
-            {action(data.following ? 'Dejar de seguir' : 'Seguir', data.following ? 'unfollow' : 'follow', { primary: !data.following })}
+            {data.following ? action('Dejar de seguir', 'unfollow')
+              : data.followRequested ? action('Cancelar solicitud para seguir', 'unfollow')
+                : action(data.private ? 'Solicitar seguir' : 'Seguir', 'follow', { primary: true })}
+            {data.followRequestIncoming ? action('Aprobar seguidor', 'approve', { primary: true }) : null}
+            {data.followRequestIncoming ? action('Rechazar seguidor', 'reject') : null}
+            {data.followedBy ? action('Quitar seguidor', 'remove', { confirm: `¿Quitar a ${displayName} de tus seguidores?` }) : null}
             {data.connected ? action('Desconectar', 'disconnect', { confirm: `¿Desconectarte de ${displayName}?` })
               : data.incoming ? action('Aceptar conexión', 'accept', { primary: true })
                 : data.requested ? action('Cancelar solicitud', 'disconnect')
@@ -108,6 +114,45 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
             {action(data.dismissed ? 'Volver a recomendar' : 'No me interesa', data.dismissed ? 'undismiss' : 'dismiss')}
           </>
         )}
+      </View>
+    </View>
+  );
+}
+
+// The owner's answer to one waiting request to follow a private profile.
+function FollowRequestActions({ partyId, displayName, revision, ownerPartyId }: {
+  partyId: number; displayName: string; revision: number; ownerPartyId: string | null;
+}) {
+  const { colors } = useAppTheme();
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: socialModeQueryKey(ownerPartyId) });
+    void qc.resetQueries({ queryKey: socialV2QueryRoot(ownerPartyId) });
+  };
+  const answer = useMutation<SocialV2Relationship, Error, 'approve' | 'reject'>({
+    mutationFn: (operation) => SocialV2.command(partyId, operation, revision, createSocialRequestKey()),
+    onSuccess: () => { setError(null); refresh(); },
+    onError: (err) => { setError(socialV2ErrorMessage(err)); refresh(); },
+  });
+  const button = (label: string, operation: 'approve' | 'reject') => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${displayName}`}
+      accessibilityState={{ disabled: answer.isPending, busy: answer.isPending }}
+      disabled={answer.isPending}
+      onPress={() => answer.mutate(operation)}
+      style={[styles.action, { backgroundColor: operation === 'approve' ? colors.actionPrimary : colors.surfaceMuted }, answer.isPending && styles.disabled]}
+    >
+      <Text maxFontSizeMultiplier={1.5} style={[styles.actionText, { color: operation === 'approve' ? colors.actionPrimaryContrast : colors.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.actionsWrap}>
+      {error ? <Text accessibilityRole="alert" maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.danger }]}>{error}</Text> : null}
+      <View style={styles.actions}>
+        {button('Aprobar', 'approve')}
+        {button('Rechazar', 'reject')}
       </View>
     </View>
   );
@@ -127,7 +172,7 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
   });
   const discover = useQuery({ queryKey: [...root, 'discover'], queryFn: SocialV2.discover, enabled: tab === 'discover' });
   const preferences = useMutation({
-    mutationFn: (value: { discoverable: boolean; personalized: boolean }) => SocialV2.preferences(value, me.revision),
+    mutationFn: (value: { discoverable: boolean; personalized: boolean; private?: boolean }) => SocialV2.preferences(value, me.revision),
     onError: () => Alert.alert('Error', 'No pudimos guardar tu configuración. Actualiza e inténtalo de nuevo.'),
     onSettled: () => { void qc.invalidateQueries({ queryKey: socialModeQueryKey(ownerPartyId) }); },
   });
@@ -168,6 +213,36 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
           onValueChange={(personalized) => preferences.mutate({ personalized, discoverable: me.discoverable })}
         />
       </View>
+      {me.private !== undefined && me.privateAllowed !== false ? (
+        <>
+          <View style={styles.switchRow}>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.switchLabel, { color: colors.textPrimary }]}>Perfil privado</Text>
+            <Switch
+              accessibilityLabel="Perfil privado"
+              value={me.private}
+              disabled={preferences.isPending}
+              onValueChange={(hidden) => preferences.mutate({ discoverable: me.discoverable, personalized: me.personalized, private: hidden })}
+            />
+          </View>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>
+            {me.private
+              ? 'Tú apruebas quién te sigue. Quien no te sigue solo ve tu nombre y tu foto. Si lo vuelves público, se aprueban las solicitudes pendientes.'
+              : 'Tu perfil es público: cualquiera puede seguirte y ver tus publicaciones. Si lo vuelves privado, conservas a tus seguidores actuales.'}
+          </Text>
+        </>
+      ) : null}
+      {(me.followRequests?.length ?? 0) > 0 ? (
+        <View style={styles.wrap}>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">Solicitudes para seguirte</Text>
+          {me.followRequests?.map((person) => (
+            <View key={person.partyId} style={card} accessibilityLabel={person.displayName}>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{person.displayName}</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>Quiere seguirte.</Text>
+              <FollowRequestActions partyId={person.partyId} displayName={person.displayName} revision={person.revision} ownerPartyId={ownerPartyId} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: colors.borderSubtle }]}>
         {tabButton('connections', `Conexiones (${me.relationships.length})`)}
         {tabButton('following', 'Siguiendo')}
@@ -183,6 +258,8 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
             {relationshipStatusLabel(person) ? (
               <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>{relationshipStatusLabel(person)}</Text>
             ) : null}
+            {person.followRequestIncoming ? <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>Quiere seguirte.</Text> : null}
+            {person.followedBy ? <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>Te sigue.</Text> : null}
             <SocialV2RelationshipActions partyId={person.partyId} displayName={person.displayName} initial={person} ownerPartyId={ownerPartyId} />
           </View>
         ))

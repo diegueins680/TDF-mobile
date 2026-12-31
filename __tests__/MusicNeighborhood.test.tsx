@@ -29,3 +29,18 @@ test('explores an artist neighborhood and follows the drummer from the same scre
     { operation:'follow', expectedRevision:4, requestKey:'fixture-follow' },{}));
   expect(await ui.findByText('Siguiendo Sol')).toBeTruthy();
 });
+
+test('says when a follow needs approval and when the request is already waiting', async () => {
+  mockPost.mockReset();
+  mockPost.mockResolvedValue({});
+  mockGet.mockImplementation(async () => ({ data: { center: 'Yo', preferences: null, items: [
+    { partyId: 5, displayName: 'Rio', edge: false, genre: true, listening: false, skill: false, fit: 1, mutual: 0,
+      following: false, revision: 3, private: true, followRequested: false },
+    { partyId: 6, displayName: 'Val', edge: false, genre: true, listening: false, skill: false, fit: 1, mutual: 0,
+      following: false, revision: 1, private: true, followRequested: true }] } }));
+  const ui = render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{gcTime:0},mutations:{gcTime:0}}})}><Screen/></QueryClientProvider>);
+  expect(await ui.findByText('Solicitud enviada a Val')).toBeTruthy();
+  fireEvent.press(await ui.findByText('Solicitar seguir a Rio'));
+  await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/social/v2/relationships/5',
+    { operation:'follow', expectedRevision:3, requestKey:'fixture-follow' },{}));
+});

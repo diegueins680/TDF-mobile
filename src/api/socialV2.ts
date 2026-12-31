@@ -16,9 +16,19 @@ const relationship = z.object({
   partyId: id, revision, following: z.boolean(), requested: z.boolean(),
   incoming: z.boolean(), connected: z.boolean(), blocked: z.boolean(),
   muted: z.boolean(), dismissed: z.boolean(),
+  // Private profiles and follow approval. Absent from a server released before them.
+  followRequested: z.boolean().optional(), followRequestIncoming: z.boolean().optional(),
+  followedBy: z.boolean().optional(), private: z.boolean().optional(),
 });
-const preferences = z.object({ discoverable: z.boolean(), personalized: z.boolean(), revision });
-const me = preferences.extend({ relationships: z.array(relationship.extend({ displayName: z.string() })).max(50) });
+const preferences = z.object({
+  discoverable: z.boolean(), personalized: z.boolean(), revision, private: z.boolean().optional(),
+});
+const person = relationship.extend({ displayName: z.string() });
+const me = preferences.extend({
+  relationships: z.array(person).max(50),
+  privateAllowed: z.boolean().optional(),
+  followRequests: z.array(person).max(50).optional(),
+});
 const cursor = z.string().regex(/^[1-9]\d{0,18}$/);
 const feed = z.object({
   items: z.array(z.object({
@@ -43,7 +53,7 @@ export type SocialV2Operation = components['schemas']['SocialV2Command']['operat
 
 export const SOCIAL_V2_OPERATIONS: readonly SocialV2Operation[] = [
   'request', 'accept', 'disconnect', 'follow', 'unfollow', 'block', 'unblock',
-  'mute', 'unmute', 'dismiss', 'undismiss',
+  'mute', 'unmute', 'dismiss', 'undismiss', 'approve', 'reject', 'remove',
 ];
 
 export const createSocialRequestKey = (): string => randomUUID();
@@ -68,12 +78,15 @@ export const SocialV2 = {
     return relationship.parse((await http.post<unknown>(`/social/v2/relationships/${id.parse(partyId)}`, body, authSessionRequestConfig(binding))).data);
   },
   preferences: async (
-    value: Pick<SocialV2Me, 'discoverable' | 'personalized'>,
+    value: Pick<SocialV2Me, 'discoverable' | 'personalized'> & { private?: boolean },
     expectedRevision: number,
   ): Promise<components['schemas']['SocialV2Preferences']> => {
+    // `private` is sent only when the owner changes it, so the stored choice is
+    // kept by every other change and by a server released before private profiles.
     const body: components['schemas']['SocialV2PreferenceUpdate'] = {
       discoverable: value.discoverable,
       personalized: value.personalized,
+      ...(value.private === undefined ? {} : { private: value.private }),
       expectedRevision: revision.parse(expectedRevision),
     };
     return preferences.parse((await http.put<unknown>('/social/v2/preferences', body)).data);
@@ -184,7 +197,7 @@ export const SOCIAL_PAUSED_MESSAGE =
 export type SocialV2Intent = 'request' | 'follow';
 
 export const intentSatisfied = (state: SocialV2Relationship, intent: SocialV2Intent): boolean =>
-  intent === 'follow' ? state.following : state.connected || state.requested;
+  intent === 'follow' ? state.following || Boolean(state.followRequested) : state.connected || state.requested;
 
 /**
  * One-tap "Conectar"/"Seguir" from a scanned code or a profile card: read the
@@ -209,6 +222,12 @@ export async function applySocialV2Intent(
 }
 
 export function describeSocialV2Intent(state: SocialV2Relationship, intent: SocialV2Intent, changed: boolean): string {
+  // A private profile approves each follow: the follow waits as a request.
+  if (intent === 'follow' && state.followRequested) {
+    return changed
+      ? 'Enviamos tu solicitud para seguir. Este perfil es privado y debe aprobarla.'
+      : 'Tu solicitud para seguir ya está enviada. Falta su aprobación.';
+  }
   if (intent === 'follow') return changed ? 'Ahora sigues a esta persona.' : 'Ya sigues a esta persona.';
   if (state.connected) return changed ? 'Conexión aceptada.' : 'Ya están conectados.';
   return changed

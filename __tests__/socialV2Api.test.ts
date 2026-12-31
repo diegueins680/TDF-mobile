@@ -177,6 +177,38 @@ describe('one-tap v2 intents', () => {
   });
 });
 
+describe('private profiles', () => {
+  it('reports a follow of a private profile as a request and does not send it twice', async () => {
+    http.get.mockResolvedValueOnce({ data: state({ private: true }) });
+    http.post.mockResolvedValueOnce({ data: state({ revision: 4, private: true, followRequested: true }) });
+    const asked = await applySocialV2Intent(9, 'follow', 'k-3');
+    expect(asked).toMatchObject({ changed: true, state: { following: false, followRequested: true } });
+    expect(describeSocialV2Intent(asked.state, 'follow', true)).toContain('debe aprobarla');
+    http.get.mockResolvedValueOnce({ data: state({ revision: 4, private: true, followRequested: true }) });
+    const again = await applySocialV2Intent(9, 'follow', 'k-4');
+    expect(again.changed).toBe(false);
+    expect(describeSocialV2Intent(again.state, 'follow', false)).toContain('ya está enviada');
+    expect(http.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the privacy choice only when the owner changes it, and the owner operations', async () => {
+    http.put.mockResolvedValue({ data: { discoverable: true, personalized: true, revision: 2, private: true } });
+    await SocialV2.preferences({ discoverable: true, personalized: true }, 1);
+    expect(http.put).toHaveBeenLastCalledWith('/social/v2/preferences', { discoverable: true, personalized: true, expectedRevision: 1 });
+    await expect(SocialV2.preferences({ discoverable: true, personalized: true, private: true }, 1)).resolves.toMatchObject({ private: true });
+    expect(http.put).toHaveBeenLastCalledWith('/social/v2/preferences', { discoverable: true, personalized: true, private: true, expectedRevision: 1 });
+    http.post.mockResolvedValue({ data: state({ revision: 4, followedBy: true }) });
+    for (const operation of ['approve', 'reject', 'remove'] as const) {
+      await expect(SocialV2.command(9, operation, 3, 'k')).resolves.toMatchObject({ revision: 4 });
+    }
+  });
+
+  it('keeps reading a server released before private profiles', async () => {
+    http.get.mockResolvedValueOnce({ data: meBody });
+    await expect(SocialV2.me()).resolves.toMatchObject({ discoverable: false });
+  });
+});
+
 describe('connectWithParty fallback', () => {
   it('uses only v2 when v2 is live', async () => {
     http.get.mockResolvedValueOnce({ data: state() });

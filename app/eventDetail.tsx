@@ -165,6 +165,7 @@ function EventDetailContent() {
   const { token, partyId: normalizedPartyId, session } = useAuth();
   const { locale, timezone, currency, showEventRsvpsOnProfile, getCatalogItems } = useUserSettings();
   const savedCopy = savedEventCopy[eventExperienceLanguage(locale)];
+  const english = locale.toLowerCase().startsWith('en');
   const displayName = session?.displayName ?? null;
   const reactionOptions = useMemo<EventMomentReactionOption[]>(
     () => getCatalogItems('reaction-types').flatMap((item) => {
@@ -203,8 +204,8 @@ function EventDetailContent() {
   useEffect(() => {
     if (createdParam !== '1' || createdToastShown.current) return;
     createdToastShown.current = true;
-    showToast('Evento creado');
-  }, [createdParam, showToast]);
+    showToast(english ? 'Event created' : 'Evento creado');
+  }, [createdParam, english, showToast]);
   const [activeTab, setActiveTab] = useState<EventDetailTab>('details');
   const [showBroadcastStudio, setShowBroadcastStudio] = useState(false);
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>('NONE');
@@ -513,7 +514,7 @@ function EventDetailContent() {
   const rsvpMutation = useMutation({
     mutationFn: ({ status, profile }: { status: RSVPStatus; profile: boolean }) => {
       if (!eventId) throw new Error('Event not found');
-      if (!token) throw new Error('Inicia sesión para confirmar asistencia.');
+      if (!token) throw new Error(english ? 'Sign in to RSVP.' : 'Inicia sesión para confirmar asistencia.');
       return Events.rsvp({ eventId, status, showOnProfile: profile });
     },
     onMutate: () => {
@@ -633,7 +634,7 @@ function EventDetailContent() {
     mutationFn: async () => {
       if (!eventId) throw new Error('Event not found');
       const target = invitee?.partyId;
-      if (!target) throw new Error('Selecciona la persona a invitar');
+      if (!target) throw new Error(english ? 'Choose the person to invite' : 'Selecciona la persona a invitar');
       return Events.sendInvitation({
         eventId,
         toUserId: String(target),
@@ -646,10 +647,10 @@ function EventDetailContent() {
       setInviteMessage('');
       qc.invalidateQueries({ queryKey: ['event-invitations', eventId] });
       setShowInviteModal(false);
-      showToast('Invitación enviada');
+      showToast(english ? 'Invitation sent' : 'Invitación enviada');
     },
     onError: (err) => {
-      Alert.alert('No pudimos enviar la invitación', describeApiError(err, 'Elige a quién invitar e inténtalo de nuevo.'));
+      Alert.alert(english ? 'We couldn’t send the invitation' : 'No pudimos enviar la invitación', describeApiError(err, english ? 'Choose who to invite and try again.' : 'Elige a quién invitar e inténtalo de nuevo.'));
     },
   });
 
@@ -662,7 +663,7 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-invitations', eventId] });
     },
     onError: () => {
-      Alert.alert('No pudimos actualizar la invitación', 'Inténtalo de nuevo.');
+      Alert.alert(english ? 'We couldn’t update the invitation' : 'No pudimos actualizar la invitación', english ? 'Please try again.' : 'Inténtalo de nuevo.');
     },
   });
 
@@ -691,18 +692,18 @@ function EventDetailContent() {
         );
       }
       if (serverAcknowledged) {
-        showToast(saved ? 'Evento guardado en tu cuenta.' : savedCopy.removedSuccess);
+        showToast(saved ? (english ? 'Event saved to your account.' : 'Evento guardado en tu cuenta.') : savedCopy.removedSuccess);
       } else {
         // Not a plain success: the person must know the account does not have it yet.
         Alert.alert(
-          'Cambio pendiente de sincronización',
-          'Lo guardamos en este dispositivo y lo sincronizaremos con tu cuenta cuando vuelva la conexión.',
+          english ? 'Change waiting to sync' : 'Cambio pendiente de sincronización',
+          english ? 'We saved it on this device and will sync it with your account when the connection is back.' : 'Lo guardamos en este dispositivo y lo sincronizaremos con tu cuenta cuando vuelva la conexión.',
         );
       }
     },
     onError: (_error, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert('No pudimos actualizar tus eventos guardados', 'Inténtalo de nuevo.');
+      Alert.alert(english ? 'We couldn’t update your saved events' : 'No pudimos actualizar tus eventos guardados', english ? 'Please try again.' : 'Inténtalo de nuevo.');
     },
   });
 
@@ -710,11 +711,11 @@ function EventDetailContent() {
     mutationFn: async (submission: MomentSubmission): Promise<MomentPublishOutcome[]> => {
       const { eventId, actor, preferRemote } = submission;
       const assertOwner = () => {
-        if (!submission.stillOwns()) throw new Error('Tu sesión cambió. Vuelve al evento con la cuenta activa antes de publicar.');
+        if (!submission.stillOwns()) throw new Error(english ? 'Your session changed. Go back to the event with the active account before posting.' : 'Tu sesión cambió. Vuelve al evento con la cuenta activa antes de publicar.');
       };
       assertOwner();
       if (submission.media.length === 0) {
-        throw new Error('Selecciona una imagen o video antes de publicar.');
+        throw new Error(english ? 'Choose an image or video before posting.' : 'Selecciona una imagen o video antes de publicar.');
       }
 
       const outcomes = new Array<MomentPublishOutcome>(submission.media.length);
@@ -734,7 +735,7 @@ function EventDetailContent() {
             if (preferRemote && originalMedia.kind !== 'text') {
               const preparedMedia = await prepareMomentMediaForUpload(originalMedia);
               assertOwner();
-              if (preparedMedia.kind === 'text') throw new Error('Archivo inválido para subir.');
+              if (preparedMedia.kind === 'text') throw new Error(english ? 'This file can’t be uploaded.' : 'Archivo inválido para subir.');
               // An upload failure keeps the draft in the editor. It must never
               // become a locally saved item presented as a remote publication.
               const mediaUri = await Events.uploadMomentMedia(eventId, { ...preparedMedia, kind: preparedMedia.kind });
@@ -766,7 +767,7 @@ function EventDetailContent() {
             outcomes[index] = {
               index,
               status: 'rejected',
-              message: error instanceof Error ? error.message : 'No pudimos publicar este momento.',
+              message: error instanceof Error ? error.message : (english ? 'We couldn’t post this moment.' : 'No pudimos publicar este momento.'),
             };
           }
         }
@@ -810,13 +811,19 @@ function EventDetailContent() {
       const rejectedMessages = [...new Set(rejected.map((outcome) => outcome.message))];
       const summary = [
         fulfilled.length > localCount
-          ? `${fulfilled.length - localCount} ${fulfilled.length - localCount === 1 ? 'momento publicado' : 'momentos publicados'}.`
+          ? (english
+            ? `${fulfilled.length - localCount} ${fulfilled.length - localCount === 1 ? 'moment posted' : 'moments posted'}.`
+            : `${fulfilled.length - localCount} ${fulfilled.length - localCount === 1 ? 'momento publicado' : 'momentos publicados'}.`)
           : null,
         localCount > 0
-          ? `${localCount} ${localCount === 1 ? 'borrador guardado' : 'borradores guardados'} solo en este dispositivo; no ${localCount === 1 ? 'está publicado' : 'están publicados'} en TDF.`
+          ? (english
+            ? `${localCount} ${localCount === 1 ? 'draft saved' : 'drafts saved'} only on this device; not posted on TDF.`
+            : `${localCount} ${localCount === 1 ? 'borrador guardado' : 'borradores guardados'} solo en este dispositivo; no ${localCount === 1 ? 'está publicado' : 'están publicados'} en TDF.`)
           : null,
         rejected.length > 0
-          ? `${rejected.length} ${rejected.length === 1 ? 'archivo volvió' : 'archivos volvieron'} al editor para reintentar.`
+          ? (english
+            ? `${rejected.length} ${rejected.length === 1 ? 'file went' : 'files went'} back to the editor to retry.`
+            : `${rejected.length} ${rejected.length === 1 ? 'archivo volvió' : 'archivos volvieron'} al editor para reintentar.`)
           : null,
         ...notices,
         ...rejectedMessages,
@@ -834,7 +841,7 @@ function EventDetailContent() {
       setMomentMedia(submission.media.filter((media) => media.kind !== 'text'));
       setMomentCaption(submission.caption);
       setShowMomentComposer(true);
-      const message = error instanceof Error ? error.message : 'No pudimos publicar tu momento.';
+      const message = error instanceof Error ? error.message : (english ? 'We couldn’t post your moment.' : 'No pudimos publicar tu momento.');
       setMomentPublishFeedback({ tone: 'warning', text: message });
     },
   });
@@ -865,7 +872,7 @@ function EventDetailContent() {
       );
     },
     onError: (error) => {
-      Alert.alert('No pudimos registrar tu reacción', describeApiError(error, 'Inténtalo de nuevo.'));
+      Alert.alert(english ? 'We couldn’t record your reaction' : 'No pudimos registrar tu reacción', describeApiError(error, english ? 'Please try again.' : 'Inténtalo de nuevo.'));
     },
   });
 
@@ -885,14 +892,14 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-moments', eventId] });
     },
     onError: (error) => {
-      Alert.alert('No pudimos enviar tu comentario', describeApiError(error, 'Inténtalo de nuevo.'));
+      Alert.alert(english ? 'We couldn’t send your comment' : 'No pudimos enviar tu comentario', describeApiError(error, english ? 'Please try again.' : 'Inténtalo de nuevo.'));
     },
   });
 
   const connectMomentAuthorMutation = useMutation({
     mutationFn: async (partyId: string) => {
       const numericPartyId = parsePositivePartyId(partyId);
-      if (numericPartyId === null) throw new Error('Este perfil ya no está disponible para conectar.');
+      if (numericPartyId === null) throw new Error(english ? 'This profile is no longer available to connect.' : 'Este perfil ya no está disponible para conectar.');
       // Runtime gate: v2 connection request when social v2 is live, legacy otherwise.
       const binding = captureAuthSession(token);
       const socialMode = await qc.fetchQuery({
@@ -911,7 +918,7 @@ function EventDetailContent() {
     },
     onError: (error) => {
       qc.invalidateQueries({ queryKey: socialModeQueryKey(normalizedPartyId) });
-      Alert.alert('No pudimos crear la conexión', describeApiError(error, 'Inténtalo de nuevo.'));
+      Alert.alert(english ? 'We couldn’t create the connection' : 'No pudimos crear la conexión', describeApiError(error, english ? 'Please try again.' : 'Inténtalo de nuevo.'));
     },
   });
 
@@ -967,9 +974,9 @@ function EventDetailContent() {
   const startLiveBroadcastMutation = useMutation({
     mutationFn: async () => {
       if (!eventId) throw new Error('Event not found');
-      if (!token?.trim()) throw new Error('Inicia sesión para transmitir al fanclub.');
-      if (!currentActor.partyId) throw new Error('Tu sesión no tiene una identidad vinculada para transmitir como fan.');
-      if (!selectedLiveArtist) throw new Error('Sigue a un artista del lineup para transmitir a su fanclub.');
+      if (!token?.trim()) throw new Error(english ? 'Sign in to stream to the fan club.' : 'Inicia sesión para transmitir al fanclub.');
+      if (!currentActor.partyId) throw new Error(english ? 'Your session has no linked identity to stream as a fan.' : 'Tu sesión no tiene una identidad vinculada para transmitir como fan.');
+      if (!selectedLiveArtist) throw new Error(english ? 'Follow an artist in the lineup to stream to their fan club.' : 'Sigue a un artista del lineup para transmitir a su fanclub.');
 
       let created:
         | Awaited<ReturnType<typeof startLiveBroadcastSession>>
@@ -1033,13 +1040,13 @@ function EventDetailContent() {
       qc.invalidateQueries({ queryKey: ['event-live-broadcasts', eventId] });
       const notices = [
         source === 'local' && shouldPreferRemoteBroadcasts
-          ? fallbackReason ?? 'No pudimos sincronizar con el backend.'
+          ? fallbackReason ?? (english ? 'We couldn’t sync with the server.' : 'No pudimos sincronizar con el backend.')
           : null,
       ].filter((value): value is string => Boolean(value));
-      Alert.alert('En vivo', notices.join('\n\n') || `Transmitiendo para el fanclub de ${broadcast.artistName}.`);
+      Alert.alert(english ? 'Live' : 'En vivo', notices.join('\n\n') || (english ? `Streaming to ${broadcast.artistName}’s fan club.` : `Transmitiendo para el fanclub de ${broadcast.artistName}.`));
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : 'No pudimos iniciar la transmisión.';
+      const message = error instanceof Error ? error.message : (english ? 'We couldn’t start the stream.' : 'No pudimos iniciar la transmisión.');
       Alert.alert('Error', message);
     },
   });
@@ -1062,10 +1069,10 @@ function EventDetailContent() {
     onSuccess: () => {
       setActiveBroadcastId(null);
       qc.invalidateQueries({ queryKey: ['event-live-broadcasts', eventId] });
-      showToast('Transmisión finalizada.');
+      showToast(english ? 'Stream ended.' : 'Transmisión finalizada.');
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : 'No pudimos finalizar la transmisión.';
+      const message = error instanceof Error ? error.message : (english ? 'We couldn’t end the stream.' : 'No pudimos finalizar la transmisión.');
       Alert.alert('Error', message);
     },
   });
@@ -1131,10 +1138,10 @@ function EventDetailContent() {
   const handleOpenTicketUrl = useCallback((ticketUrl?: string | null) => {
     if (ticketUrl) {
       Linking.openURL(ticketUrl).catch(() => {
-        Alert.alert('No pudimos abrir la venta', 'Comprueba tu conexión e inténtalo otra vez.');
+        Alert.alert(english ? 'We couldn’t open the ticket sale' : 'No pudimos abrir la venta', english ? 'Check your connection and try again.' : 'Comprueba tu conexión e inténtalo otra vez.');
       });
     }
-  }, []);
+  }, [english]);
 
   const handleOpenMomentMedia = useCallback((media: EventMomentMedia) => {
     if (media.kind === 'text') return;
@@ -1146,13 +1153,13 @@ function EventDetailContent() {
     }
 
     Linking.openURL(media.uri).catch(() => {
-      Alert.alert('No pudimos abrir este archivo', 'Inténtalo de nuevo.');
+      Alert.alert(english ? 'We couldn’t open this file' : 'No pudimos abrir este archivo', english ? 'Please try again.' : 'Inténtalo de nuevo.');
     });
-  }, []);
+  }, [english]);
 
   const handleWatchBroadcast = useCallback((broadcast: EventLiveBroadcast) => {
     if (!broadcast.playbackUrl || !/^https?:\/\//i.test(broadcast.playbackUrl.trim())) {
-      Alert.alert('En vivo', 'Esta transmisión todavía no tiene una URL pública de reproducción.');
+      Alert.alert(english ? 'Live' : 'En vivo', english ? 'This stream doesn’t have a public playback URL yet.' : 'Esta transmisión todavía no tiene una URL pública de reproducción.');
       return;
     }
 
@@ -1166,9 +1173,9 @@ function EventDetailContent() {
     }
 
     Linking.openURL(broadcast.playbackUrl).catch(() => {
-      Alert.alert('No pudimos abrir la transmisión', 'Comprueba tu conexión e inténtalo otra vez.');
+      Alert.alert(english ? 'We couldn’t open the stream' : 'No pudimos abrir la transmisión', english ? 'Check your connection and try again.' : 'Comprueba tu conexión e inténtalo otra vez.');
     });
-  }, [eventId, qc, shouldPreferRemoteBroadcasts]);
+  }, [english, eventId, qc, shouldPreferRemoteBroadcasts]);
 
   const handleEndBroadcast = useCallback((broadcast: EventLiveBroadcast) => {
     endLiveBroadcastMutation.mutate(broadcast);
@@ -1216,11 +1223,11 @@ function EventDetailContent() {
 
   const handleToggleSaved = useCallback(async () => {
     if (!eventId) {
-      Alert.alert('No encontramos este evento', 'Vuelve a la lista de eventos e inténtalo de nuevo.');
+      Alert.alert(english ? 'We couldn’t find this event' : 'No encontramos este evento', english ? 'Go back to the events list and try again.' : 'Vuelve a la lista de eventos e inténtalo de nuevo.');
       return;
     }
     if (!normalizedPartyId) {
-      Alert.alert(savedCopy.signInTitle, 'Necesitas una cuenta vinculada para guardar eventos.');
+      Alert.alert(savedCopy.signInTitle, english ? 'You need a linked account to save events.' : 'Necesitas una cuenta vinculada para guardar eventos.');
       return;
     }
     if (savedEventIdsQuery.isError) {
@@ -1228,13 +1235,13 @@ function EventDetailContent() {
       if (result.isError) {
         Alert.alert(
           savedCopy.loadFailureTitle,
-          'Comprueba tu conexión, sesión y almacenamiento e inténtalo nuevamente.',
+          english ? 'Check your connection, session and storage and try again.' : 'Comprueba tu conexión, sesión y almacenamiento e inténtalo nuevamente.',
         );
       }
       return;
     }
     saveEventMutation.mutate({ targetEventId: eventId, ownerPartyId: normalizedPartyId });
-  }, [eventId, normalizedPartyId, saveEventMutation, savedEventIdsQuery, savedCopy]);
+  }, [english, eventId, normalizedPartyId, saveEventMutation, savedEventIdsQuery, savedCopy]);
 
   const selectMomentMedia = useCallback(async (
     mode: 'camera' | 'photos' | 'video',
@@ -1243,7 +1250,7 @@ function EventDetailContent() {
     if (mode === 'camera') {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permiso requerido', 'Activa el acceso a la cámara para tomar fotos del evento.');
+        Alert.alert(english ? 'Permission required' : 'Permiso requerido', english ? 'Turn on camera access to take photos of the event.' : 'Activa el acceso a la cámara para tomar fotos del evento.');
         return [];
       }
     }
@@ -1283,14 +1290,19 @@ function EventDetailContent() {
         fileName: asset.fileName,
       };
     });
-  }, []);
+  }, [english]);
 
   const pickMomentMedia = useCallback(async (mode: 'camera' | 'photos' | 'video' | 'audio') => {
     if (!stillOwnsMoments()) return;
     if (mode === 'audio' && !canPickAudio) return;
     const remaining = MAX_MOMENT_MEDIA_SELECTION - momentMedia.length;
     if (remaining <= 0) {
-      Alert.alert('Galería completa', `Puedes publicar hasta ${MAX_MOMENT_MEDIA_SELECTION} archivos a la vez.`);
+      Alert.alert(
+        english ? 'Gallery full' : 'Galería completa',
+        english
+          ? `You can post up to ${MAX_MOMENT_MEDIA_SELECTION} files at a time.`
+          : `Puedes publicar hasta ${MAX_MOMENT_MEDIA_SELECTION} archivos a la vez.`,
+      );
       return;
     }
 
@@ -1315,7 +1327,7 @@ function EventDetailContent() {
       const additions = selected.filter((media) => !knownUris.has(media.uri));
       return [...current, ...additions].slice(0, MAX_MOMENT_MEDIA_SELECTION);
     });
-  }, [audioCopy, canPickAudio, momentMedia.length, selectMomentMedia, stillOwnsMoments]);
+  }, [audioCopy, canPickAudio, english, momentMedia.length, selectMomentMedia, stillOwnsMoments]);
 
   const removeMomentMedia = useCallback((uri: string) => {
     setMomentMedia((current) => current.filter((media) => media.uri !== uri));
@@ -1375,9 +1387,9 @@ function EventDetailContent() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <Text style={styles.error}>No encontramos este evento</Text>
+          <Text style={styles.error}>{english ? 'We couldn’t find this event' : 'No encontramos este evento'}</Text>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-            <Text style={styles.backButtonText}>Volver</Text>
+            <Text style={styles.backButtonText}>{english ? 'Back' : 'Volver'}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -1395,13 +1407,13 @@ function EventDetailContent() {
   if (isError || !event) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>No pudimos cargar el evento</Text>
-        <Text style={styles.text}>Comprueba tu conexión e inténtalo nuevamente.</Text>
+        <Text style={styles.error}>{english ? 'We couldn’t load the event' : 'No pudimos cargar el evento'}</Text>
+        <Text style={styles.text}>{english ? 'Check your connection and try again.' : 'Comprueba tu conexión e inténtalo nuevamente.'}</Text>
         <TouchableOpacity style={styles.backButton} onPress={() => void refetchEvent()} accessibilityRole="button">
           <Text style={styles.backButtonText}>{savedCopy.retry}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={styles.backButtonText}>Volver a eventos</Text>
+          <Text style={styles.backButtonText}>{english ? 'Back to events' : 'Volver a eventos'}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -1412,7 +1424,6 @@ function EventDetailContent() {
   const acceptedCount = rsvpSummaryQuery.data?.goingCount ?? event.rsvpCount ?? 0;
   const interestedCount = rsvpSummaryQuery.data?.interestedCount ?? event.rsvpInterestedCount ?? 0;
   const rsvpBusy = rsvpMutation.isPending || deleteRsvpMutation.isPending;
-  const english = locale.toLowerCase().startsWith('en');
   const invitations = invitationsQuery.data ?? [];
   const isSaved = savedEventIdsQuery.data?.ids.includes(String(event.id)) ?? false;
   const momentCount = displayedMoments.length;
@@ -1436,22 +1447,22 @@ function EventDetailContent() {
           onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
-          accessibilityLabel="Volver"
+          accessibilityLabel={english ? 'Back' : 'Volver'}
           hitSlop={8}
         >
-          <Text style={styles.backButtonText}>← Volver</Text>
+          <Text style={styles.backButtonText}>{english ? '← Back' : '← Volver'}</Text>
         </TouchableOpacity>
 
         {event.imageUrl ? (
           <Image
             source={{ uri: event.imageUrl }}
             style={styles.image}
-            accessibilityLabel={`Imagen de ${event.title}`}
+            accessibilityLabel={english ? `Image for ${event.title}` : `Imagen de ${event.title}`}
           />
         ) : (
           <View style={styles.imageFallback}>
             <MaterialCommunityIcons name="calendar-star" size={42} color={colors.actionPrimary} />
-            <Text style={styles.imageFallbackText}>Evento destacado</Text>
+            <Text style={styles.imageFallbackText}>{english ? 'Featured event' : 'Evento destacado'}</Text>
           </View>
         )}
 
@@ -1487,9 +1498,9 @@ function EventDetailContent() {
         <EventQrScanEntry eventId={event.id} eventTitle={event.title} />
         {externalTicketSources.length > 1 ? (
           <View style={styles.ticketSourcesCard}>
-            <Text style={styles.ticketSourcesTitle}>Opciones de compra</Text>
+            <Text style={styles.ticketSourcesTitle}>{english ? 'Ticket options' : 'Opciones de compra'}</Text>
             <Text style={styles.ticketSourcesSubtitle}>
-              Este evento está disponible en varias plataformas.
+              {english ? 'This event is available on several platforms.' : 'Este evento está disponible en varias plataformas.'}
             </Text>
             {externalTicketSources.map((source) => (
               <TouchableOpacity
@@ -1497,13 +1508,13 @@ function EventDetailContent() {
                 style={styles.ticketSourceButton}
                 onPress={() => handleOpenTicketUrl(source.url)}
                 accessibilityRole="link"
-                accessibilityLabel={`Comprar en ${source.label}`}
+                accessibilityLabel={english ? `Buy on ${source.label}` : `Comprar en ${source.label}`}
               >
                 <Text style={styles.ticketSourceLabel}>{source.label}</Text>
                 <Text style={styles.ticketSourcePrice}>
                   {typeof source.priceCents === 'number'
                     ? formatTicketMoney(source.priceCents, source.currency ?? event.currency ?? displayCurrency, locale)
-                    : 'Ver entradas'}
+                    : (english ? 'View tickets' : 'Ver entradas')}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -1518,7 +1529,7 @@ function EventDetailContent() {
             hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'details' && styles.tabButtonTextActive]}>
-              Detalles
+              {english ? 'Details' : 'Detalles'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -1529,7 +1540,9 @@ function EventDetailContent() {
             hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'moments' && styles.tabButtonTextActive]}>
-              {momentCount > 0 ? `Momentos (${momentCount})` : 'Momentos'}
+              {english
+                ? (momentCount > 0 ? `Moments (${momentCount})` : 'Moments')
+                : (momentCount > 0 ? `Momentos (${momentCount})` : 'Momentos')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -1540,7 +1553,9 @@ function EventDetailContent() {
             hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text style={[styles.tabButtonText, activeTab === 'live' && styles.tabButtonTextActive]}>
-              {liveBroadcastCount > 0 ? `En Vivo (${liveBroadcastCount})` : 'En Vivo'}
+              {english
+                ? (liveBroadcastCount > 0 ? `Live (${liveBroadcastCount})` : 'Live')
+                : (liveBroadcastCount > 0 ? `En Vivo (${liveBroadcastCount})` : 'En Vivo')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1548,20 +1563,20 @@ function EventDetailContent() {
         {activeTab === 'details' ? (
           <>
             <View style={styles.section}>
-              <Text style={styles.label}>Fecha y hora</Text>
+              <Text style={styles.label}>{english ? 'Date and time' : 'Fecha y hora'}</Text>
               <Text style={styles.text}>
                 {formatEventMoment(startDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone })}
               </Text>
               <Text style={styles.text}>
                 {endDate
-                  ? `Hasta el ${formatEventMoment(endDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone })}`
-                  : 'Fin por confirmar'}
+                  ? `${english ? 'Until' : 'Hasta el'} ${formatEventMoment(endDate, { locale, eventTimeZone: event.timezone, userTimeZone: timezone })}`
+                  : (english ? 'End time to be confirmed' : 'Fin por confirmar')}
               </Text>
             </View>
 
             {event.venue ? (
               <View style={styles.section}>
-                <Text style={styles.label}>Lugar</Text>
+                <Text style={styles.label}>{english ? 'Venue' : 'Lugar'}</Text>
                 <Text style={styles.text}>{event.venue.name}</Text>
                 {[event.venue.address, event.venue.city].some(part => part?.trim()) ? (
                   <Text style={styles.text}>
@@ -1573,7 +1588,7 @@ function EventDetailContent() {
 
             {event.artists && event.artists.length > 0 ? (
               <View style={styles.section}>
-                <Text style={styles.label}>Artistas</Text>
+                <Text style={styles.label}>{english ? 'Artists' : 'Artistas'}</Text>
                 {event.artists.map((artist) => (
                   <View key={artist.id} style={styles.artistItem}>
                     <Text style={styles.artistName}>{artist.name}</Text>
@@ -1585,7 +1600,7 @@ function EventDetailContent() {
 
             {event.description ? (
               <View style={styles.section}>
-                <Text style={styles.label}>Acerca del evento</Text>
+                <Text style={styles.label}>{english ? 'About the event' : 'Acerca del evento'}</Text>
                 <Text style={styles.text}>{event.description}</Text>
               </View>
             ) : null}
@@ -1725,14 +1740,14 @@ function EventDetailContent() {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.inviteButton} onPress={() => setShowInviteModal(true)} accessibilityRole="button">
-                <Text style={styles.inviteButtonText}>Invitar amistades</Text>
+                <Text style={styles.inviteButtonText}>{english ? 'Invite friends' : 'Invitar amistades'}</Text>
               </TouchableOpacity>
             </View>
 
             <ExperienceReviews
               targetKind="event"
               targetId={String(event.id)}
-              title="Reseñas del evento"
+              title={english ? 'Event reviews' : 'Reseñas del evento'}
             />
           </>
         ) : activeTab === 'moments' ? (
@@ -1740,9 +1755,9 @@ function EventDetailContent() {
             <View style={styles.section}>
               <View style={styles.momentHero}>
                 <View style={styles.momentHeroCopy}>
-                  <Text style={styles.momentHeroTitle}>Momentos del evento</Text>
+                  <Text style={styles.momentHeroTitle}>{english ? 'Event moments' : 'Momentos del evento'}</Text>
                   <Text style={styles.momentHeroText}>
-                    Comparte fotos o videos cortos, reacciona y conecta con quienes estuvieron aquí.
+                    {english ? 'Share photos or short videos, react and connect with the people who were here.' : 'Comparte fotos o videos cortos, reacciona y conecta con quienes estuvieron aquí.'}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -1751,14 +1766,14 @@ function EventDetailContent() {
                   disabled={createMomentMutation.isPending}
                 >
                   <Text style={styles.primaryPillButtonText}>
-                    {createMomentMutation.isPending ? 'Publicando…' : 'Compartir'}
+                    {createMomentMutation.isPending ? (english ? 'Posting…' : 'Publicando…') : (english ? 'Share' : 'Compartir')}
                   </Text>
                 </TouchableOpacity>
               </View>
               <View style={styles.momentHintRow}>
                 <Text style={styles.helperText}>
-                  Publicas como {currentActor.displayName}
-                  {token?.trim() ? '' : ' · sin token el momento queda guardado localmente'}
+                  {english ? 'Posting as' : 'Publicas como'} {currentActor.displayName}
+                  {token?.trim() ? '' : (english ? ' · without a session the moment stays saved on this device' : ' · sin token el momento queda guardado localmente')}
                 </Text>
               </View>
               {momentPublishFeedback ? (
@@ -1788,16 +1803,20 @@ function EventDetailContent() {
 
             {featuredMoments.length > 0 ? (
               <View style={styles.section}>
-                <Text style={styles.label}>Top Momentos</Text>
+                <Text style={styles.label}>{english ? 'Top moments' : 'Top Momentos'}</Text>
                 <View style={styles.highlightList}>
                   {featuredMoments.map((moment) => (
                     <View key={`highlight-${moment.id}`} style={styles.highlightCard}>
                       <Text style={styles.highlightAuthor}>{moment.authorName}</Text>
                       <Text style={styles.highlightCaption} numberOfLines={2}>
-                        {moment.caption ?? (moment.media.kind === 'video' ? 'Video destacado del evento' : moment.media.kind === 'audio' ? 'Audio destacado del evento' : 'Foto destacada del evento')}
+                        {moment.caption ?? (moment.media.kind === 'video'
+                          ? (english ? 'Featured event video' : 'Video destacado del evento')
+                          : moment.media.kind === 'audio'
+                            ? (english ? 'Featured event audio' : 'Audio destacado del evento')
+                            : (english ? 'Featured event photo' : 'Foto destacada del evento'))}
                       </Text>
                       <Text style={styles.highlightMeta}>
-                        {countMomentReactions(moment)} reacciones · {moment.comments.length} comentarios
+                        {countMomentReactions(moment)} {english ? 'reactions' : 'reacciones'} · {moment.comments.length} {english ? 'comments' : 'comentarios'}
                       </Text>
                     </View>
                   ))}
@@ -1812,9 +1831,9 @@ function EventDetailContent() {
               ) : momentCount === 0 ? (
                 <View style={styles.emptyMomentsCard}>
                   <MaterialCommunityIcons name="image-multiple-outline" size={32} color={colors.textSecondary} />
-                  <Text style={styles.emptyMomentsTitle}>Todavía no hay momentos</Text>
+                  <Text style={styles.emptyMomentsTitle}>{english ? 'No moments yet' : 'Todavía no hay momentos'}</Text>
                   <Text style={styles.emptyMomentsText}>
-                    Sube la primera foto o video corto para activar el lado social de este evento.
+                    {english ? 'Upload the first photo or short video to bring this event’s social side to life.' : 'Sube la primera foto o video corto para activar el lado social de este evento.'}
                   </Text>
                 </View>
               ) : (
@@ -1865,15 +1884,15 @@ function EventDetailContent() {
         ) : (
           <>
             <View style={styles.section}>
-              <Text style={styles.label}>Transmisiones</Text>
+              <Text style={styles.label}>{english ? 'Streams' : 'Transmisiones'}</Text>
               {liveBroadcastsQuery.isLoading ? (
                 <ActivityIndicator color={colors.actionPrimary} />
               ) : liveBroadcasts.length === 0 ? (
                 <View style={styles.emptyMomentsCard}>
                   <MaterialCommunityIcons name="broadcast-off" size={32} color={colors.textSecondary} />
-                  <Text style={styles.emptyMomentsTitle}>No hay transmisiones</Text>
+                  <Text style={styles.emptyMomentsTitle}>{english ? 'No streams' : 'No hay transmisiones'}</Text>
                   <Text style={styles.emptyMomentsText}>
-                    Cuando un fan salga en vivo desde este evento, aparecerá aquí.
+                    {english ? 'When a fan goes live from this event, it will show up here.' : 'Cuando un fan salga en vivo desde este evento, aparecerá aquí.'}
                   </Text>
                 </View>
               ) : (
@@ -1898,11 +1917,11 @@ function EventDetailContent() {
                   <View style={styles.liveHeroHeader}>
                     <View style={styles.liveHeroTitleRow}>
                       <MaterialCommunityIcons name="broadcast" size={20} color={colors.danger} />
-                      <Text style={styles.liveHeroTitle}>Fanclub en vivo</Text>
+                      <Text style={styles.liveHeroTitle}>{english ? 'Live fan club' : 'Fanclub en vivo'}</Text>
                     </View>
                     {hasLivePublisher ? (
                       <View style={styles.liveNowBadge}>
-                        <Text style={styles.liveNowBadgeText}>Transmitiendo</Text>
+                        <Text style={styles.liveNowBadgeText}>{english ? 'Streaming' : 'Transmitiendo'}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -1917,31 +1936,31 @@ function EventDetailContent() {
                   ) : (
                     <View style={styles.livePreviewPlaceholder}>
                       <MaterialCommunityIcons name="video-wireless-outline" size={34} color="#fecaca" />
-                      <Text style={styles.livePreviewText}>Vista previa al iniciar</Text>
+                      <Text style={styles.livePreviewText}>{english ? 'Preview when you start' : 'Vista previa al iniciar'}</Text>
                     </View>
                   )}
 
                   <Text style={styles.liveHeroMeta}>
-                    Transmites como {currentActor.displayName}
-                    {selectedLiveArtist ? ` para ${selectedLiveArtist.name}` : ''}
+                    {english ? 'Streaming as' : 'Transmites como'} {currentActor.displayName}
+                    {selectedLiveArtist ? (english ? ` for ${selectedLiveArtist.name}` : ` para ${selectedLiveArtist.name}`) : ''}
                   </Text>
                 </View>
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Fanclub</Text>
+                <Text style={styles.label}>{english ? 'Fan club' : 'Fanclub'}</Text>
                 {!token?.trim() ? (
-                  <Text style={styles.helperText}>Inicia sesión para transmitir al fanclub.</Text>
+                  <Text style={styles.helperText}>{english ? 'Sign in to stream to the fan club.' : 'Inicia sesión para transmitir al fanclub.'}</Text>
                 ) : null}
                 {!currentActor.partyId ? (
-                  <Text style={styles.helperText}>Tu sesión necesita una identidad vinculada para transmitir.</Text>
+                  <Text style={styles.helperText}>{english ? 'Your session needs a linked identity to stream.' : 'Tu sesión necesita una identidad vinculada para transmitir.'}</Text>
                 ) : null}
                 {eventArtists.length === 0 ? (
-                  <Text style={styles.text}>Este evento todavía no tiene artistas asociados.</Text>
+                  <Text style={styles.text}>{english ? 'This event has no linked artists yet.' : 'Este evento todavía no tiene artistas asociados.'}</Text>
                 ) : followedLiveArtistIdsQuery.isLoading ? (
                   <ActivityIndicator color={colors.actionPrimary} />
                 ) : followedLiveArtists.length === 0 ? (
-                  <Text style={styles.text}>Sigue a un artista del lineup para transmitir a su fanclub.</Text>
+                  <Text style={styles.text}>{english ? 'Follow an artist in the lineup to stream to their fan club.' : 'Sigue a un artista del lineup para transmitir a su fanclub.'}</Text>
                 ) : (
                   <View style={styles.liveArtistChips}>
                     {followedLiveArtists.map((artist) => {
@@ -1964,11 +1983,11 @@ function EventDetailContent() {
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Tu transmisión</Text>
+                <Text style={styles.label}>{english ? 'Your stream' : 'Tu transmisión'}</Text>
                 <View style={styles.inputGroup}>
                   <TextInput
                     placeholderTextColor={colors.textSecondary}
-                    placeholder="Título"
+                    placeholder={english ? 'Title' : 'Título'}
                     value={broadcastTitle}
                     onChangeText={setBroadcastTitle}
                     style={styles.input}
@@ -1977,7 +1996,7 @@ function EventDetailContent() {
                   />
                   <TextInput
                     placeholderTextColor={colors.textSecondary}
-                    placeholder="Descripción opcional"
+                    placeholder={english ? 'Optional description' : 'Descripción opcional'}
                     value={broadcastDescription}
                     onChangeText={setBroadcastDescription}
                     style={[styles.input, styles.inputMultiline]}
@@ -2010,7 +2029,7 @@ function EventDetailContent() {
                     >
                       <MaterialCommunityIcons name="stop-circle-outline" size={18} color="#fff" />
                       <Text style={styles.liveEndButtonText}>
-                        {endLiveBroadcastMutation.isPending ? 'Cerrando...' : 'Terminar transmisión'}
+                        {endLiveBroadcastMutation.isPending ? (english ? 'Ending...' : 'Cerrando...') : (english ? 'End stream' : 'Terminar transmisión')}
                       </Text>
                     </TouchableOpacity>
                   ) : (
@@ -2024,7 +2043,7 @@ function EventDetailContent() {
                     >
                       <MaterialCommunityIcons name="broadcast" size={18} color="#fff" />
                       <Text style={styles.liveStartButtonText}>
-                        {startLiveBroadcastMutation.isPending ? 'Iniciando...' : 'Iniciar en vivo'}
+                        {startLiveBroadcastMutation.isPending ? (english ? 'Starting...' : 'Iniciando...') : (english ? 'Go live' : 'Iniciar en vivo')}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -2038,9 +2057,9 @@ function EventDetailContent() {
                   style={styles.secondaryButton}
                   onPress={() => setShowBroadcastStudio(true)}
                   accessibilityRole="button"
-                  accessibilityHint="Muestra las opciones para salir en vivo para un fanclub"
+                  accessibilityHint={english ? 'Shows the options to go live for a fan club' : 'Muestra las opciones para salir en vivo para un fanclub'}
                 >
-                  <Text style={[styles.secondaryButtonText, styles.broadcastDisclosureText]}>Transmitir desde este evento</Text>
+                  <Text style={[styles.secondaryButtonText, styles.broadcastDisclosureText]}>{english ? 'Stream from this event' : 'Transmitir desde este evento'}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -2061,7 +2080,7 @@ function EventDetailContent() {
               style={styles.previewCloseButton}
               onPress={() => setPreviewMedia(null)}
               accessibilityRole="button"
-              accessibilityLabel="Cerrar vista previa"
+              accessibilityLabel={english ? 'Close preview' : 'Cerrar vista previa'}
             >
               <MaterialCommunityIcons name="close" size={26} color="#fff" />
             </TouchableOpacity>
@@ -2073,7 +2092,7 @@ function EventDetailContent() {
             {previewFailed ? (
               <View style={styles.previewError}>
                 <MaterialCommunityIcons name="image-off-outline" size={42} color="#cbd5e1" />
-                <Text style={styles.previewErrorText}>No pudimos cargar esta foto.</Text>
+                <Text style={styles.previewErrorText}>{english ? 'We couldn’t load this photo.' : 'No pudimos cargar esta foto.'}</Text>
               </View>
             ) : previewMedia ? (
               <ExpoImage
@@ -2093,7 +2112,7 @@ function EventDetailContent() {
                   setPreviewFailed(true);
                 }}
                 accessibilityRole="image"
-                accessibilityLabel="Vista previa de la foto"
+                accessibilityLabel={english ? 'Photo preview' : 'Vista previa de la foto'}
               />
             ) : null}
           </View>
@@ -2113,30 +2132,32 @@ function EventDetailContent() {
               style={styles.modalHeaderAction}
               onPress={closeMomentComposer}
               accessibilityRole="button"
-              accessibilityLabel="Cerrar compositor de momento"
+              accessibilityLabel={english ? 'Close moment composer' : 'Cerrar compositor de momento'}
             >
-              <Text style={styles.modalClose}>Cerrar</Text>
+              <Text style={styles.modalClose}>{english ? 'Close' : 'Cerrar'}</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Compartir momento</Text>
+            <Text style={styles.modalTitle}>{english ? 'Share a moment' : 'Compartir momento'}</Text>
             <View style={{ width: 60 }} />
           </View>
           <View style={styles.modalContent}>
             <Text style={styles.modalMessage}>
-              Elige hasta {MAX_MOMENT_MEDIA_SELECTION} fotos o agrega un video corto.
-              {canPublishText ? ' También puedes escribir un recuerdo sin adjuntar archivos.' : ''}
-              {canPickAudio ? ' O elige un archivo de audio de hasta 25 MB.' : ''}
-              {' Tu momento estará publicado cuando TDF confirme que se guardó.'}
+              {english
+                ? `Choose up to ${MAX_MOMENT_MEDIA_SELECTION} photos or add a short video.`
+                : `Elige hasta ${MAX_MOMENT_MEDIA_SELECTION} fotos o agrega un video corto.`}
+              {canPublishText ? (english ? ' You can also write a memory without attaching files.' : ' También puedes escribir un recuerdo sin adjuntar archivos.') : ''}
+              {canPickAudio ? (english ? ' Or choose an audio file of up to 25 MB.' : ' O elige un archivo de audio de hasta 25 MB.') : ''}
+              {english ? ' Your moment will be posted once TDF confirms it was saved.' : ' Tu momento estará publicado cuando TDF confirme que se guardó.'}
             </Text>
 
             <View style={styles.momentMediaActions}>
               <TouchableOpacity style={styles.secondaryActionButton} onPress={() => void pickMomentMedia('camera')}>
-                <Text style={styles.secondaryActionButtonText}>Tomar foto</Text>
+                <Text style={styles.secondaryActionButtonText}>{english ? 'Take photo' : 'Tomar foto'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.secondaryActionButton} onPress={() => void pickMomentMedia('photos')}>
-                <Text style={styles.secondaryActionButtonText}>Elegir fotos</Text>
+                <Text style={styles.secondaryActionButtonText}>{english ? 'Choose photos' : 'Elegir fotos'}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.secondaryActionButton} onPress={() => void pickMomentMedia('video')}>
-                <Text style={styles.secondaryActionButtonText}>Agregar video</Text>
+                <Text style={styles.secondaryActionButtonText}>{english ? 'Add video' : 'Agregar video'}</Text>
               </TouchableOpacity>
               {canPickAudio ? <TouchableOpacity style={styles.secondaryActionButton}
                 accessibilityRole="button" accessibilityLabel={audioCopy.addAudio}
@@ -2148,7 +2169,7 @@ function EventDetailContent() {
             {momentMedia.length > 0 ? (
               <View style={styles.selectedMomentCard}>
                 <Text style={styles.selectedMomentSummary} accessibilityLiveRegion="polite">
-                  {momentMedia.length} {momentMedia.length === 1 ? 'archivo listo' : 'archivos listos'}
+                  {momentMedia.length} {momentMedia.length === 1 ? (english ? 'file ready' : 'archivo listo') : (english ? 'files ready' : 'archivos listos')}
                 </Text>
                 <ScrollView
                   horizontal
@@ -2165,7 +2186,7 @@ function EventDetailContent() {
                           cachePolicy="memory-disk"
                           transition={80}
                           accessibilityRole="image"
-                          accessibilityLabel={`Foto seleccionada ${index + 1}`}
+                          accessibilityLabel={english ? `Selected photo ${index + 1}` : `Foto seleccionada ${index + 1}`}
                         />
                       ) : (
                         <View style={styles.selectedVideoThumbnail}>
@@ -2177,7 +2198,7 @@ function EventDetailContent() {
                         style={styles.removeMediaButton}
                         onPress={() => removeMomentMedia(media.uri)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Quitar archivo ${index + 1}`}
+                        accessibilityLabel={english ? `Remove file ${index + 1}` : `Quitar archivo ${index + 1}`}
                       >
                         <MaterialCommunityIcons name="close-circle" size={24} color="#fff" />
                       </TouchableOpacity>
@@ -2194,8 +2215,8 @@ function EventDetailContent() {
             <View style={styles.inputGroup}>
               <TextInput
                 placeholderTextColor={colors.textSecondary}
-                placeholder="Agrega contexto, lineup o una vibra rápida"
-                accessibilityLabel="Descripción del momento"
+                placeholder={english ? 'Add context, the lineup or a quick vibe' : 'Agrega contexto, lineup o una vibra rápida'}
+                accessibilityLabel={english ? 'Moment description' : 'Descripción del momento'}
                 value={momentCaption}
                 onChangeText={setMomentCaption}
                 style={[styles.input, styles.inputMultiline]}
@@ -2214,12 +2235,12 @@ function EventDetailContent() {
               >
                 <Text style={styles.primaryButtonText}>
                   {createMomentMutation.isPending
-                    ? 'Publicando…'
+                    ? (english ? 'Posting…' : 'Publicando…')
                     : momentMedia.some((media) => media.kind === 'audio')
                       ? momentMedia.length > 1 ? audioCopy.publishPublicMoments : audioCopy.publishPublicAudio
                       : momentMedia.length > 1
-                      ? `Publicar ${momentMedia.length} momentos`
-                      : 'Publicar momento'}
+                      ? (english ? `Post ${momentMedia.length} moments` : `Publicar ${momentMedia.length} momentos`)
+                      : (english ? 'Post moment' : 'Publicar momento')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -2286,21 +2307,21 @@ function EventDetailContent() {
               style={styles.modalHeaderAction}
               onPress={() => setShowInviteModal(false)}
               accessibilityRole="button"
-              accessibilityLabel="Cerrar invitaciones"
+              accessibilityLabel={english ? 'Close invitations' : 'Cerrar invitaciones'}
             >
-              <Text style={styles.modalClose}>Cerrar</Text>
+              <Text style={styles.modalClose}>{english ? 'Close' : 'Cerrar'}</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Invitar amigos</Text>
+            <Text style={styles.modalTitle}>{english ? 'Invite friends' : 'Invitar amigos'}</Text>
             <View style={{ width: 60 }} />
           </View>
           <View style={styles.modalContent}>
-            <Text style={styles.modalMessage}>Busca a la persona por nombre para enviarle la invitación.</Text>
+            <Text style={styles.modalMessage}>{english ? 'Search for the person by name to send them the invitation.' : 'Busca a la persona por nombre para enviarle la invitación.'}</Text>
             <View style={styles.inputGroup}>
               <PartySelector value={invitee} onChange={setInvitee} excludedPartyIds={normalizedPartyId ? [Number(normalizedPartyId)] : []} label="Persona a invitar" context="event_invitation" />
               <TextInput
                 placeholderTextColor={colors.textSecondary}
-                placeholder="Mensaje (opcional)"
-                accessibilityLabel="Mensaje opcional"
+                placeholder={english ? 'Message (optional)' : 'Mensaje (opcional)'}
+                accessibilityLabel={english ? 'Optional message' : 'Mensaje opcional'}
                 value={inviteMessage}
                 onChangeText={setInviteMessage}
                 style={[styles.input, styles.inputMultiline]}
@@ -2314,26 +2335,26 @@ function EventDetailContent() {
                 accessibilityState={{ disabled: invitationMutation.isPending || !invitee }}
               >
                 <Text style={styles.primaryButtonText}>
-                  {invitationMutation.isPending ? 'Enviando…' : 'Enviar invitación'}
+                  {invitationMutation.isPending ? (english ? 'Sending…' : 'Enviando…') : (english ? 'Send invitation' : 'Enviar invitación')}
                 </Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.invitationList}>
-              <Text style={[styles.label, { marginTop: 12 }]}>Invitaciones</Text>
+              <Text style={[styles.label, { marginTop: 12 }]}>{english ? 'Invitations' : 'Invitaciones'}</Text>
               {invitationsQuery.isLoading ? (
                 <ActivityIndicator color={colors.actionPrimary} />
               ) : invitations.length === 0 ? (
-                <Text style={styles.text}>Aún no has enviado invitaciones.</Text>
+                <Text style={styles.text}>{english ? 'You haven’t sent any invitations yet.' : 'Aún no has enviado invitaciones.'}</Text>
               ) : (
                 invitations.map((inv) => (
                   <View key={String(inv.id)} style={styles.invitationItem}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.invitationTitle}>Invitación a una cuenta TDF</Text>
+                      <Text style={styles.invitationTitle}>{english ? 'Invitation to a TDF account' : 'Invitación a una cuenta TDF'}</Text>
                       <Text style={styles.invitationMeta}>
-                        Estado: <Text style={styles.invitationStatus}>{inv.status}</Text>
+                        {english ? 'Status' : 'Estado'}: <Text style={styles.invitationStatus}>{inv.status}</Text>
                       </Text>
-                      {inv.message ? <Text style={styles.invitationMeta}>Mensaje: {inv.message}</Text> : null}
+                      {inv.message ? <Text style={styles.invitationMeta}>{english ? 'Message' : 'Mensaje'}: {inv.message}</Text> : null}
                     </View>
                     {normalizedPartyId && String(inv.toUserId) === normalizedPartyId ? (
                       <View style={styles.invitationActions}>
@@ -2342,14 +2363,14 @@ function EventDetailContent() {
                           onPress={() => respondInvitationMutation.mutate({ invitationId: inv.id, status: 'ACCEPTED' })}
                           disabled={respondInvitationMutation.isPending}
                         >
-                          <Text style={styles.secondaryButtonText}>Aceptar</Text>
+                          <Text style={styles.secondaryButtonText}>{english ? 'Accept' : 'Aceptar'}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.secondaryButton, respondInvitationMutation.isPending && styles.buttonDisabled]}
                           onPress={() => respondInvitationMutation.mutate({ invitationId: inv.id, status: 'DECLINED' })}
                           disabled={respondInvitationMutation.isPending}
                         >
-                          <Text style={styles.secondaryButtonText}>Rechazar</Text>
+                          <Text style={styles.secondaryButtonText}>{english ? 'Decline' : 'Rechazar'}</Text>
                         </TouchableOpacity>
                       </View>
                     ) : null}

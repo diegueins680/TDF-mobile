@@ -43,6 +43,7 @@ export default function ArtistDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const settings = useOptionalUserSettings();
+  const english = settings?.locale?.startsWith('en') ?? false;
   const toast = useToast();
   const showToast = toast.show;
 
@@ -137,17 +138,17 @@ export default function ArtistDetailScreen() {
       void qc.invalidateQueries({ queryKey: ['artist-followers', artistId] });
     } catch {
       showToast(isFollowing
-        ? 'No pudimos dejar de seguir a este artista. Inténtalo de nuevo.'
-        : 'No pudimos seguir a este artista. Inténtalo de nuevo.');
+        ? (english ? 'We couldn’t unfollow this artist. Please try again.' : 'No pudimos dejar de seguir a este artista. Inténtalo de nuevo.')
+        : (english ? 'We couldn’t follow this artist. Please try again.' : 'No pudimos seguir a este artista. Inténtalo de nuevo.'));
     } finally {
       setFollowBusy(false);
     }
-  }, [artistId, followBusy, partyId, isFollowing, qc, router, showToast]);
+  }, [artistId, english, followBusy, partyId, isFollowing, qc, router, showToast]);
 
   const handleOpenSocial = useCallback((url: string) => {
     if (!WEB_URL.test(url)) return;
-    void Linking.openURL(url).catch(() => showToast('No pudimos abrir el enlace.'));
-  }, [showToast]);
+    void Linking.openURL(url).catch(() => showToast(english ? 'We couldn’t open the link.' : 'No pudimos abrir el enlace.'));
+  }, [english, showToast]);
 
   // Only the artist's own account edits the profile; the server enforces it too.
   const canEditProfile = Boolean(partyId) && artist?.partyId != null && String(artist.partyId) === String(partyId);
@@ -160,9 +161,9 @@ export default function ArtistDetailScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.canvas }]}>
         <View style={styles.loadingContainer}>
-          <Text style={[styles.error, { color: colors.danger }]}>Falta el ID del artista</Text>
+          <Text style={[styles.error, { color: colors.danger }]}>{english ? 'Artist ID missing' : 'Falta el ID del artista'}</Text>
           <TouchableOpacity style={[styles.backButton, { backgroundColor: colors.actionPrimary }]} onPress={() => router.back()}>
-            <Text style={[styles.backButtonText, { color: colors.actionPrimaryContrast }]}>Volver</Text>
+            <Text style={[styles.backButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'Back' : 'Volver'}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -181,9 +182,9 @@ export default function ArtistDetailScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.canvas }]}>
         <View style={styles.loadingContainer}>
-          <Text style={[styles.error, { color: colors.danger }]}>No se pudo cargar el artista</Text>
+          <Text style={[styles.error, { color: colors.danger }]}>{english ? 'The artist could not be loaded' : 'No se pudo cargar el artista'}</Text>
           <TouchableOpacity style={[styles.backButton, { backgroundColor: colors.actionPrimary }]} onPress={() => router.back()}>
-            <Text style={[styles.backButtonText, { color: colors.actionPrimaryContrast }]}>Volver</Text>
+            <Text style={[styles.backButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'Back' : 'Volver'}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -202,10 +203,10 @@ export default function ArtistDetailScreen() {
           style={styles.backLink}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Volver"
+          accessibilityLabel={english ? 'Back' : 'Volver'}
           hitSlop={8}
         >
-          <Text style={[styles.backLinkText, { color: colors.actionPrimary }]}>← Volver</Text>
+          <Text style={[styles.backLinkText, { color: colors.actionPrimary }]}>← {english ? 'Back' : 'Volver'}</Text>
         </TouchableOpacity>
 
         {artist.imageUrl && (
@@ -236,7 +237,7 @@ export default function ArtistDetailScreen() {
                 style={styles.socialButton}
                 onPress={() => handleOpenSocial(row.url as string)}
                 accessibilityRole="link"
-                accessibilityLabel={`Abrir ${row.label} de ${artist.name}`}
+                accessibilityLabel={english ? `Open ${artist.name} on ${row.label}` : `Abrir ${row.label} de ${artist.name}`}
               >
                 <Text style={[styles.socialLink, styles.socialLinkActive, { color: colors.actionPrimary }]}>{row.label}</Text>
               </TouchableOpacity>
@@ -253,7 +254,7 @@ export default function ArtistDetailScreen() {
               onPress={handleEditProfile}
               accessibilityRole="button"
             >
-              <Text style={[styles.editButtonText, { color: colors.actionPrimaryContrast }]}>Editar perfil</Text>
+              <Text style={[styles.editButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'Edit profile' : 'Editar perfil'}</Text>
             </TouchableOpacity>
           ) : null}
 
@@ -267,17 +268,17 @@ export default function ArtistDetailScreen() {
             disabled={followBusy}
             accessibilityRole="button"
             accessibilityState={{ disabled: followBusy, busy: followBusy, selected: isFollowing }}
-            accessibilityHint={partyId ? undefined : 'Te pediremos iniciar sesión y volverás a este artista'}
+            accessibilityHint={partyId ? undefined : (english ? 'We’ll ask you to sign in and bring you back to this artist' : 'Te pediremos iniciar sesión y volverás a este artista')}
           >
             <Text style={[styles.followButtonText, { color: isFollowing ? colors.textPrimary : colors.actionPrimaryContrast }]}>
-              {isFollowing ? 'Siguiendo' : 'Seguir'}
+              {isFollowing ? (english ? 'Following' : 'Siguiendo') : (english ? 'Follow' : 'Seguir')}
             </Text>
           </TouchableOpacity>
         </View>
 
         {upcomingEvents.length > 0 && (
           <View style={styles.eventsSection}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Próximos eventos ({upcomingEvents.length})</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{english ? 'Upcoming events' : 'Próximos eventos'} ({upcomingEvents.length})</Text>
             {upcomingEvents.map(event => (
               <TouchableOpacity
                 key={event.id}
@@ -289,7 +290,7 @@ export default function ArtistDetailScreen() {
                   {typeof event.ticketPrice === 'number' && (
                     <Text style={[styles.eventPrice, { color: colors.actionPrimary }]}>
                       {event.ticketPrice === 0
-                        ? 'Gratis'
+                        ? (english ? 'Free' : 'Gratis')
                         : formatTicketMoney(Math.round(event.ticketPrice * 100), event.currency ?? 'USD')}
                     </Text>
                   )}
@@ -310,7 +311,7 @@ export default function ArtistDetailScreen() {
         )}
 
         {upcomingEvents.length === 0 && !eventsQuery.isLoading && (
-          <Text style={[styles.noEventsText, { color: colors.textSecondary }]}>No hay próximos eventos</Text>
+          <Text style={[styles.noEventsText, { color: colors.textSecondary }]}>{english ? 'No upcoming events' : 'No hay próximos eventos'}</Text>
         )}
 
         {artist.partyId != null ? <ArtistMerchStores artistPartyId={artist.partyId} /> : null}

@@ -203,6 +203,14 @@ describe('private profiles', () => {
     }
   });
 
+  it('reads a follow request that carries only the fields the contract requires', async () => {
+    const followRequests = [{ partyId: 11, revision: 6, displayName: 'Mar' }];
+    http.get.mockResolvedValueOnce({ data: { ...meBody, followRequests } });
+    await expect(SocialV2.me()).resolves.toMatchObject({ followRequests });
+    http.get.mockResolvedValueOnce({ data: { ...meBody, followRequests: [{ partyId: 11, revision: 6 }] } });
+    await expect(SocialV2.me()).rejects.toThrow();
+  });
+
   it('keeps reading a server released before private profiles', async () => {
     http.get.mockResolvedValueOnce({ data: meBody });
     await expect(SocialV2.me()).resolves.toMatchObject({ discoverable: false });

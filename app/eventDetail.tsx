@@ -2294,7 +2294,7 @@ function EventDetailContent() {
             <View style={{ width: 60 }} />
           </View>
           <View style={styles.modalContent}>
-            <Text style={styles.modalMessage}>Busca a la persona por nombre o @username para enviarle la invitación.</Text>
+            <Text style={styles.modalMessage}>Busca a la persona por nombre para enviarle la invitación.</Text>
             <View style={styles.inputGroup}>
               <PartySelector value={invitee} onChange={setInvitee} excludedPartyIds={normalizedPartyId ? [Number(normalizedPartyId)] : []} label="Persona a invitar" context="event_invitation" />
               <TextInput

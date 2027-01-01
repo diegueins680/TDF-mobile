@@ -5,6 +5,7 @@ import { type Href, useRouter } from 'expo-router';
 import type { FeatureAccessDecision, FeatureAction } from '../features/featureRegistry';
 import { featureLabel } from '../features/featureRegistry';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { LeaveUnavailableDestination } from './LeaveUnavailableDestination';
 
 export function FeatureAccessNotice({
   decision,
@@ -50,6 +51,7 @@ export function FeatureAccessNotice({
           </Text>
         </TouchableOpacity>
       ) : null}
+      <LeaveUnavailableDestination locale={locale} />
     </View>
   );
 }

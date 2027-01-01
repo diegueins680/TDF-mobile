@@ -13,19 +13,95 @@ import {
   type SocialV2Relationship,
 } from '../../api/socialV2';
 import { useAppTheme } from '../../theme/ThemeProvider';
+import { useUserSettings } from '../../providers/UserSettingsProvider';
+import { onboardingLanguage } from '../../localization/onboardingCopy';
 
 // Mirrors tdf-hq-ui SocialWorkspace (web, VITE_SOCIAL_V2_ENABLED): same
-// operations, same Spanish copy, consent-based connections instead of the
-// retired one-sided "friend" edges.
+// operations, same Spanish copy (plus English when the app language is
+// English), consent-based connections instead of the retired one-sided
+// "friend" edges.
+
+const SOCIAL_V2_COPY = {
+  es: {
+    blocked: 'Bloqueado', connected: 'Conexión aceptada', incoming: 'Solicitud recibida', requested: 'Solicitud enviada', following: 'Siguiendo',
+    cancel: 'Cancelar', refresh: 'Actualizar',
+    unblock: 'Desbloquear', unfollow: 'Dejar de seguir', follow: 'Seguir',
+    disconnect: 'Desconectar', disconnectConfirm: (name: string) => `¿Desconectarte de ${name}?`,
+    accept: 'Aceptar conexión', cancelRequest: 'Cancelar solicitud', connect: 'Conectar',
+    unmute: 'Dejar de silenciar', mute: 'Silenciar',
+    block: 'Bloquear', blockConfirm: (name: string) => `¿Bloquear a ${name}? Dejarán de seguirse y de estar conectados.`,
+    undismiss: 'Volver a recomendar', dismiss: 'No me interesa',
+    preferencesFailed: 'No pudimos guardar tu configuración. Actualiza e inténtalo de nuevo.',
+    title: 'Tu comunidad musical',
+    intro: 'Encuentra personas con quienes crear, colaborar y compartir música. Cada persona debe aceptar para conectarse.',
+    discoverable: 'Mostrar mi perfil en Descubrir',
+    personalized: 'Personalizar con mis intereses musicales',
+    connectionsTab: (count: number) => `Conexiones (${count})`,
+    followingTab: 'Siguiendo', discoverTab: 'Descubrir',
+    noConnections: 'Aún no hay conexiones. Cada persona debe aceptar para conectarse.',
+    feedIntro: 'Publicaciones de los clubes y personas que sigues, de más recientes a más antiguas.',
+    loadingPosts: 'Cargando publicaciones…',
+    postsFailed: 'No pudimos cargar las publicaciones. Toca para reintentar.',
+    noPosts: 'Sigue artistas o descubre personas para empezar.',
+    seeMore: 'Ver más',
+    searchingProfiles: 'Buscando perfiles…',
+    suggestionsFailed: 'No pudimos cargar las sugerencias. Toca para reintentar.',
+    noSuggestions: 'No hay sugerencias nuevas. Puedes actualizar tus intereses o volver más tarde.',
+    sharedInterests: 'Intereses musicales compartidos',
+    publicProfile: 'Perfil público de la comunidad',
+    dateLocale: 'es-EC',
+  },
+  en: {
+    blocked: 'Blocked', connected: 'Connection accepted', incoming: 'Request received', requested: 'Request sent', following: 'Following',
+    cancel: 'Cancel', refresh: 'Refresh',
+    unblock: 'Unblock', unfollow: 'Unfollow', follow: 'Follow',
+    disconnect: 'Disconnect', disconnectConfirm: (name: string) => `Disconnect from ${name}?`,
+    accept: 'Accept connection', cancelRequest: 'Cancel request', connect: 'Connect',
+    unmute: 'Unmute', mute: 'Mute',
+    block: 'Block', blockConfirm: (name: string) => `Block ${name}? You’ll stop following each other and will no longer be connected.`,
+    undismiss: 'Recommend again', dismiss: 'Not interested',
+    preferencesFailed: 'We couldn’t save your settings. Refresh and try again.',
+    title: 'Your music community',
+    intro: 'Find people to create, collaborate and share music with. Each person must accept before you connect.',
+    discoverable: 'Show my profile in Discover',
+    personalized: 'Personalize with my music interests',
+    connectionsTab: (count: number) => `Connections (${count})`,
+    followingTab: 'Following', discoverTab: 'Discover',
+    noConnections: 'No connections yet. Each person must accept before you connect.',
+    feedIntro: 'Posts from the clubs and people you follow, newest first.',
+    loadingPosts: 'Loading posts…',
+    postsFailed: 'We couldn’t load the posts. Tap to retry.',
+    noPosts: 'Follow artists or discover people to get started.',
+    seeMore: 'See more',
+    searchingProfiles: 'Finding profiles…',
+    suggestionsFailed: 'We couldn’t load the suggestions. Tap to retry.',
+    noSuggestions: 'No new suggestions. You can update your interests or come back later.',
+    sharedInterests: 'Shared music interests',
+    publicProfile: 'Public community profile',
+    dateLocale: 'en-US',
+  },
+};
+
+type SocialV2Copy = (typeof SOCIAL_V2_COPY)['es'];
+
+const socialV2Copy = (locale?: string | null): SocialV2Copy =>
+  SOCIAL_V2_COPY[onboardingLanguage(locale ?? 'es')];
+
+function useSocialV2Copy() {
+  const { locale } = useUserSettings();
+  return { copy: socialV2Copy(locale), locale };
+}
 
 type Tab = 'following' | 'discover' | 'connections';
 
-export const relationshipStatusLabel = (state: SocialV2Relationship): string =>
-  state.blocked ? 'Bloqueado'
-    : state.connected ? 'Conexión aceptada'
-      : state.incoming ? 'Solicitud recibida'
-        : state.requested ? 'Solicitud enviada'
-          : state.following ? 'Siguiendo' : '';
+export const relationshipStatusLabel = (state: SocialV2Relationship, locale?: string | null): string => {
+  const copy = socialV2Copy(locale);
+  return state.blocked ? copy.blocked
+    : state.connected ? copy.connected
+      : state.incoming ? copy.incoming
+        : state.requested ? copy.requested
+          : state.following ? copy.following : '';
+};
 
 export function SocialV2RelationshipActions({ partyId, displayName, initial, ownerPartyId, onChanged }: {
   partyId: number;
@@ -35,6 +111,7 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
   onChanged?: (state: SocialV2Relationship) => void;
 }) {
   const { colors } = useAppTheme();
+  const { copy, locale } = useSocialV2Copy();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const refresh = () => {
@@ -51,7 +128,7 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
       void qc.invalidateQueries({ queryKey: socialModeQueryKey(ownerPartyId) });
     },
     onError: (err) => {
-      setError(socialV2ErrorMessage(err));
+      setError(socialV2ErrorMessage(err, locale));
       refresh();
     },
   });
@@ -68,7 +145,7 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
           return;
         }
         Alert.alert(label, options.confirm, [
-          { text: 'Cancelar', style: 'cancel' },
+          { text: copy.cancel, style: 'cancel' },
           { text: label, style: 'destructive', onPress: () => mutation.mutate(operation) },
         ]);
       }}
@@ -90,22 +167,22 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
         <View accessibilityRole="alert" style={styles.errorRow}>
           <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.danger }]}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => { setError(null); refresh(); }} style={styles.inlineButton}>
-            <Text style={[styles.actionText, { color: colors.actionPrimary }]}>Actualizar</Text>
+            <Text style={[styles.actionText, { color: colors.actionPrimary }]}>{copy.refresh}</Text>
           </Pressable>
         </View>
       ) : null}
       <View style={styles.actions}>
         {mutation.isPending ? <ActivityIndicator color={colors.actionPrimary} /> : null}
-        {data.blocked ? action('Desbloquear', 'unblock') : (
+        {data.blocked ? action(copy.unblock, 'unblock') : (
           <>
-            {action(data.following ? 'Dejar de seguir' : 'Seguir', data.following ? 'unfollow' : 'follow', { primary: !data.following })}
-            {data.connected ? action('Desconectar', 'disconnect', { confirm: `¿Desconectarte de ${displayName}?` })
-              : data.incoming ? action('Aceptar conexión', 'accept', { primary: true })
-                : data.requested ? action('Cancelar solicitud', 'disconnect')
-                  : action('Conectar', 'request')}
-            {action(data.muted ? 'Dejar de silenciar' : 'Silenciar', data.muted ? 'unmute' : 'mute')}
-            {action('Bloquear', 'block', { confirm: `¿Bloquear a ${displayName}? Dejarán de seguirse y de estar conectados.` })}
-            {action(data.dismissed ? 'Volver a recomendar' : 'No me interesa', data.dismissed ? 'undismiss' : 'dismiss')}
+            {action(data.following ? copy.unfollow : copy.follow, data.following ? 'unfollow' : 'follow', { primary: !data.following })}
+            {data.connected ? action(copy.disconnect, 'disconnect', { confirm: copy.disconnectConfirm(displayName) })
+              : data.incoming ? action(copy.accept, 'accept', { primary: true })
+                : data.requested ? action(copy.cancelRequest, 'disconnect')
+                  : action(copy.connect, 'request')}
+            {action(data.muted ? copy.unmute : copy.mute, data.muted ? 'unmute' : 'mute')}
+            {action(copy.block, 'block', { confirm: copy.blockConfirm(displayName) })}
+            {action(data.dismissed ? copy.undismiss : copy.dismiss, data.dismissed ? 'undismiss' : 'dismiss')}
           </>
         )}
       </View>
@@ -115,6 +192,7 @@ export function SocialV2RelationshipActions({ partyId, displayName, initial, own
 
 export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPartyId: string | null }) {
   const { colors } = useAppTheme();
+  const { copy, locale } = useSocialV2Copy();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('connections');
   const root = socialV2QueryRoot(ownerPartyId);
@@ -128,7 +206,7 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
   const discover = useQuery({ queryKey: [...root, 'discover'], queryFn: SocialV2.discover, enabled: tab === 'discover' });
   const preferences = useMutation({
     mutationFn: (value: { discoverable: boolean; personalized: boolean }) => SocialV2.preferences(value, me.revision),
-    onError: () => Alert.alert('Error', 'No pudimos guardar tu configuración. Actualiza e inténtalo de nuevo.'),
+    onError: () => Alert.alert('Error', copy.preferencesFailed),
     onSettled: () => { void qc.invalidateQueries({ queryKey: socialModeQueryKey(ownerPartyId) }); },
   });
   const posts = feed.isError ? [] : feed.data?.pages.flatMap((page) => page.items) ?? [];
@@ -146,42 +224,42 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
   const card = [styles.item, { borderColor: colors.borderSubtle }];
   return (
     <View style={styles.wrap}>
-      <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">Tu comunidad musical</Text>
+      <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">{copy.title}</Text>
       <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>
-        Encuentra personas con quienes crear, colaborar y compartir música. Cada persona debe aceptar para conectarse.
+        {copy.intro}
       </Text>
       <View style={styles.switchRow}>
-        <Text maxFontSizeMultiplier={1.5} style={[styles.switchLabel, { color: colors.textPrimary }]}>Mostrar mi perfil en Descubrir</Text>
+        <Text maxFontSizeMultiplier={1.5} style={[styles.switchLabel, { color: colors.textPrimary }]}>{copy.discoverable}</Text>
         <Switch
-          accessibilityLabel="Mostrar mi perfil en Descubrir"
+          accessibilityLabel={copy.discoverable}
           value={me.discoverable}
           disabled={preferences.isPending}
           onValueChange={(discoverable) => preferences.mutate({ discoverable, personalized: me.personalized })}
         />
       </View>
       <View style={styles.switchRow}>
-        <Text maxFontSizeMultiplier={1.5} style={[styles.switchLabel, { color: colors.textPrimary }]}>Personalizar con mis intereses musicales</Text>
+        <Text maxFontSizeMultiplier={1.5} style={[styles.switchLabel, { color: colors.textPrimary }]}>{copy.personalized}</Text>
         <Switch
-          accessibilityLabel="Personalizar con mis intereses musicales"
+          accessibilityLabel={copy.personalized}
           value={me.personalized}
           disabled={preferences.isPending}
           onValueChange={(personalized) => preferences.mutate({ personalized, discoverable: me.discoverable })}
         />
       </View>
       <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: colors.borderSubtle }]}>
-        {tabButton('connections', `Conexiones (${me.relationships.length})`)}
-        {tabButton('following', 'Siguiendo')}
-        {tabButton('discover', 'Descubrir')}
+        {tabButton('connections', copy.connectionsTab(me.relationships.length))}
+        {tabButton('following', copy.followingTab)}
+        {tabButton('discover', copy.discoverTab)}
       </View>
 
       {tab === 'connections' ? (
         me.relationships.length === 0 ? (
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>Aún no hay conexiones. Cada persona debe aceptar para conectarse.</Text>
+          <Text style={[styles.helper, { color: colors.textSecondary }]}>{copy.noConnections}</Text>
         ) : me.relationships.map((person) => (
           <View key={person.partyId} style={card} accessibilityLabel={person.displayName}>
             <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{person.displayName}</Text>
-            {relationshipStatusLabel(person) ? (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>{relationshipStatusLabel(person)}</Text>
+            {relationshipStatusLabel(person, locale) ? (
+              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>{relationshipStatusLabel(person, locale)}</Text>
             ) : null}
             <SocialV2RelationshipActions partyId={person.partyId} displayName={person.displayName} initial={person} ownerPartyId={ownerPartyId} />
           </View>
@@ -190,28 +268,28 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
 
       {tab === 'following' ? (
         <>
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>Publicaciones de los clubes y personas que sigues, de más recientes a más antiguas.</Text>
-          {feed.isPending ? <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.textSecondary }]}>Cargando publicaciones…</Text> : null}
+          <Text style={[styles.helper, { color: colors.textSecondary }]}>{copy.feedIntro}</Text>
+          {feed.isPending ? <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.textSecondary }]}>{copy.loadingPosts}</Text> : null}
           {feed.isError ? (
             <Pressable accessibilityRole="button" onPress={() => { void feed.refetch(); }}>
-              <Text style={[styles.helper, { color: colors.danger }]}>No pudimos cargar las publicaciones. Toca para reintentar.</Text>
+              <Text style={[styles.helper, { color: colors.danger }]}>{copy.postsFailed}</Text>
             </Pressable>
           ) : null}
           {!feed.isPending && !feed.isError && posts.length === 0 ? (
-            <Text style={[styles.helper, { color: colors.textSecondary }]}>Sigue artistas o descubre personas para empezar.</Text>
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>{copy.noPosts}</Text>
           ) : null}
           {posts.map((post) => (
             <View key={post.postId} style={card}>
               <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{post.title ?? post.authorName}</Text>
               <Text maxFontSizeMultiplier={1.5} style={[styles.meta, { color: colors.textSecondary }]}>
-                {post.authorName} · {new Date(post.publishedAt).toLocaleString('es-EC')}
+                {post.authorName} · {new Date(post.publishedAt).toLocaleString(copy.dateLocale)}
               </Text>
               <Text maxFontSizeMultiplier={1.5} style={{ color: colors.textPrimary }}>{post.content}</Text>
             </View>
           ))}
           {feed.hasNextPage ? (
             <Pressable accessibilityRole="button" disabled={feed.isFetchingNextPage} onPress={() => { void feed.fetchNextPage(); }} style={styles.inlineButton}>
-              <Text style={[styles.actionText, { color: colors.actionPrimary }]}>Ver más</Text>
+              <Text style={[styles.actionText, { color: colors.actionPrimary }]}>{copy.seeMore}</Text>
             </Pressable>
           ) : null}
         </>
@@ -219,20 +297,20 @@ export function SocialV2Network({ me, ownerPartyId }: { me: SocialV2Me; ownerPar
 
       {tab === 'discover' ? (
         <>
-          {discover.isPending ? <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.textSecondary }]}>Buscando perfiles…</Text> : null}
+          {discover.isPending ? <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.textSecondary }]}>{copy.searchingProfiles}</Text> : null}
           {discover.isError ? (
             <Pressable accessibilityRole="button" onPress={() => { void discover.refetch(); }}>
-              <Text style={[styles.helper, { color: colors.danger }]}>No pudimos cargar las sugerencias. Toca para reintentar.</Text>
+              <Text style={[styles.helper, { color: colors.danger }]}>{copy.suggestionsFailed}</Text>
             </Pressable>
           ) : null}
           {discover.data?.items.length === 0 ? (
-            <Text style={[styles.helper, { color: colors.textSecondary }]}>No hay sugerencias nuevas. Puedes actualizar tus intereses o volver más tarde.</Text>
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>{copy.noSuggestions}</Text>
           ) : null}
           {!discover.isError && discover.data?.items.map((person) => (
             <View key={person.partyId} style={card} accessibilityLabel={person.displayName}>
               <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{person.displayName}</Text>
               <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]}>
-                {person.reason === 'shared_interests' ? 'Intereses musicales compartidos' : 'Perfil público de la comunidad'}
+                {person.reason === 'shared_interests' ? copy.sharedInterests : copy.publicProfile}
               </Text>
               <SocialV2RelationshipActions partyId={person.partyId} displayName={person.displayName} initial={person.relationship} ownerPartyId={ownerPartyId} />
             </View>

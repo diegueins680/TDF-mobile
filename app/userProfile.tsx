@@ -42,6 +42,7 @@ import {
 
 const ACCOUNT_DELETION_URL = 'https://www.tdfrecords.net/cuenta/eliminar';
 const TIMEZONE_ERROR = 'No reconocemos esa zona horaria. Ejemplo: America/Guayaquil';
+const TIMEZONE_ERROR_EN = 'We don’t recognize that time zone. Example: America/Guayaquil';
 
 export default function UserProfileScreen() {
   const router = useRouter();
@@ -68,6 +69,8 @@ export default function UserProfileScreen() {
     setRegionalPreferences,
   } = useUserSettings();
   const savedCopy = savedEventCopy[eventExperienceLanguage(locale)];
+  const english = locale.startsWith('en');
+  const timezoneErrorText = english ? TIMEZONE_ERROR_EN : TIMEZONE_ERROR;
   const countries = useMemo(() => getCatalogItems('countries'), [getCatalogItems]);
   const localeOptions = useMemo(() => getCatalogItems('locales'), [getCatalogItems]);
   const currencyOptions = useMemo(() => getCatalogItems('currencies'), [getCatalogItems]);
@@ -196,7 +199,10 @@ export default function UserProfileScreen() {
     },
     onError: (_error, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert('No pudimos quitar el evento guardado', 'Inténtalo de nuevo.');
+      Alert.alert(
+        english ? 'We couldn’t remove the saved event' : 'No pudimos quitar el evento guardado',
+        english ? 'Please try again.' : 'Inténtalo de nuevo.',
+      );
     }
   });
 
@@ -214,7 +220,6 @@ export default function UserProfileScreen() {
 
   // Removing attendance is not undoable from here, so it asks first.
   const confirmDeleteRsvp = useCallback((item: EventRSVPFeedItem) => {
-    const english = locale.startsWith('en');
     Alert.alert(
       english ? 'Remove your RSVP?' : '¿Quitar tu asistencia?',
       english
@@ -229,7 +234,7 @@ export default function UserProfileScreen() {
         },
       ],
     );
-  }, [deleteRsvpMutation, locale]);
+  }, [deleteRsvpMutation, english]);
 
   const shareRsvpEvent = useCallback(async (item: EventRSVPFeedItem, copyOnly = false) => {
     const url = canonicalEventUrl(String(item.eventId), {
@@ -278,49 +283,58 @@ export default function UserProfileScreen() {
       if (!ownsParty(ownerPartyId)) return;
       showToast(
         result.pendingCount > 0
-          ? `Vinculamos ${result.importedCount} eventos a esta cuenta; ${result.pendingCount} se sincronizarán cuando vuelva la conexión.`
-          : `Vinculamos ${result.acknowledgedCount} eventos guardados a esta cuenta.`,
+          ? (english
+            ? `We linked ${result.importedCount} events to this account; ${result.pendingCount} will sync when the connection is back.`
+            : `Vinculamos ${result.importedCount} eventos a esta cuenta; ${result.pendingCount} se sincronizarán cuando vuelva la conexión.`)
+          : (english
+            ? `We linked ${result.acknowledgedCount} saved events to this account.`
+            : `Vinculamos ${result.acknowledgedCount} eventos guardados a esta cuenta.`),
         5000,
       );
     },
     onError: (_error, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      Alert.alert('No pudimos importar', 'Los datos anteriores se conservaron. Revisa la sesión y vuelve a intentarlo.');
+      Alert.alert(
+        english ? 'We couldn’t import' : 'No pudimos importar',
+        english ? 'The earlier data was kept. Check your session and try again.' : 'Los datos anteriores se conservaron. Revisa la sesión y vuelve a intentarlo.',
+      );
     },
   });
 
   const handleLegacyImport = useCallback(() => {
     if (!partyId || !legacySavedEventsQuery.data) return;
     Alert.alert(
-      'Vincular guardados anteriores',
-      `Este dispositivo tiene ${legacySavedEventsQuery.data.count} evento(s) guardado(s) sin una cuenta identificable. Continúa solo si te pertenecen; se vincularán a la cuenta actual.`,
+      english ? 'Link earlier saved events' : 'Vincular guardados anteriores',
+      english
+        ? `This device has ${legacySavedEventsQuery.data.count} saved event(s) without an identifiable account. Continue only if they are yours; they will be linked to the current account.`
+        : `Este dispositivo tiene ${legacySavedEventsQuery.data.count} evento(s) guardado(s) sin una cuenta identificable. Continúa solo si te pertenecen; se vincularán a la cuenta actual.`,
       [
         { text: savedCopy.cancel, style: 'cancel' },
         {
-          text: 'Vincular a mi cuenta',
+          text: english ? 'Link to my account' : 'Vincular a mi cuenta',
           onPress: () => legacyImportMutation.mutate({ ownerPartyId: partyId }),
         },
       ],
     );
-  }, [legacyImportMutation, legacySavedEventsQuery.data, partyId, savedCopy]);
+  }, [english, legacyImportMutation, legacySavedEventsQuery.data, partyId, savedCopy]);
 
   const handleCreateArtistProfile = useCallback(() => {
     if (!partyId) {
-      Alert.alert(savedCopy.signInTitle, 'Inicia sesión para crear tu perfil de artista.');
+      Alert.alert(savedCopy.signInTitle, english ? 'Sign in to create your artist profile.' : 'Inicia sesión para crear tu perfil de artista.');
       return;
     }
     router.push('/createArtistProfile');
-  }, [partyId, router, savedCopy]);
+  }, [english, partyId, router, savedCopy]);
 
   const handleEditArtistProfile = useCallback(() => {
     if (!partyId) {
-      Alert.alert(savedCopy.signInTitle, 'Inicia sesión para editar tu perfil de artista.');
+      Alert.alert(savedCopy.signInTitle, english ? 'Sign in to edit your artist profile.' : 'Inicia sesión para editar tu perfil de artista.');
       return;
     }
     if (artistQuery.data) {
       router.push({ pathname: '/editArtistProfile', params: { artistId: artistQuery.data.id } });
     }
-  }, [artistQuery.data, partyId, router, savedCopy]);
+  }, [artistQuery.data, english, partyId, router, savedCopy]);
 
   const handleEventPress = useCallback((eventId: ID) => {
     router.push({ pathname: '/eventDetail', params: { eventId: String(eventId) } });
@@ -328,33 +342,39 @@ export default function UserProfileScreen() {
 
   const handleUnsaveEvent = useCallback((eventId: ID) => {
     if (!partyId) {
-      Alert.alert(savedCopy.signInTitle, 'Necesitas una cuenta vinculada para cambiar tus eventos guardados.');
+      Alert.alert(savedCopy.signInTitle, english ? 'You need a linked account to change your saved events.' : 'Necesitas una cuenta vinculada para cambiar tus eventos guardados.');
       return;
     }
     unsaveMutation.mutate({ eventId, ownerPartyId: partyId });
-  }, [partyId, unsaveMutation, savedCopy]);
+  }, [english, partyId, unsaveMutation, savedCopy]);
 
   const handleSaveRegion = useCallback(() => {
     if (countrySearch.trim() && !draftCountryId) {
-      Alert.alert('Selecciona un país', 'Elige una coincidencia del catálogo o borra la búsqueda para continuar sin país.');
+      Alert.alert(
+        english ? 'Choose a country' : 'Selecciona un país',
+        english ? 'Pick a match from the catalog or clear the search to continue without a country.' : 'Elige una coincidencia del catálogo o borra la búsqueda para continuar sin país.',
+      );
       return;
     }
     // An unknown zone would later break every date on screen, so it is never saved.
     const nextTimezone = draftTimezone.trim();
     if (!isValidTimeZone(nextTimezone)) {
-      setTimezoneError(TIMEZONE_ERROR);
+      setTimezoneError(timezoneErrorText);
       return;
     }
     setTimezoneError(null);
     setRegionalPreferences({ timezone: nextTimezone, countryId: draftCountryId || null });
-    showToast('Actualizamos tus preferencias regionales.');
-  }, [countrySearch, draftCountryId, draftTimezone, setRegionalPreferences, showToast]);
+    showToast(english ? 'We updated your regional preferences.' : 'Actualizamos tus preferencias regionales.');
+  }, [countrySearch, draftCountryId, draftTimezone, english, setRegionalPreferences, showToast, timezoneErrorText]);
 
   const openAccountDeletionPage = useCallback(() => {
     void Linking.openURL(ACCOUNT_DELETION_URL).catch(() => {
-      Alert.alert('No pudimos abrir la página', 'Comprueba tu conexión e inténtalo otra vez.');
+      Alert.alert(
+        english ? 'We couldn’t open the page' : 'No pudimos abrir la página',
+        english ? 'Check your connection and try again.' : 'Comprueba tu conexión e inténtalo otra vez.',
+      );
     });
-  }, []);
+  }, [english]);
 
   const submitAccountDeletion = useCallback(async () => {
     setDeletionState('sending');
@@ -362,26 +382,33 @@ export default function UserProfileScreen() {
       await requestAccountDeletion({ partyId, locale });
       setDeletionState('received');
       Alert.alert(
-        'Solicitud recibida',
-        'El equipo verificará que la cuenta es tuya, tramitará la eliminación y te confirmará el resultado por el contacto de tu cuenta. Tu cuenta aún no está eliminada y no necesitas enviar la solicitud otra vez.',
+        english ? 'Request received' : 'Solicitud recibida',
+        english
+          ? 'The team will verify that the account is yours, process the deletion and confirm the result through your account contact. Your account is not deleted yet and you don’t need to send the request again.'
+          : 'El equipo verificará que la cuenta es tuya, tramitará la eliminación y te confirmará el resultado por el contacto de tu cuenta. Tu cuenta aún no está eliminada y no necesitas enviar la solicitud otra vez.',
       );
     } catch (error) {
       setDeletionState('idle');
       const reason = error instanceof AccountDeletionRequestError ? error.reason : 'failed';
       if (reason === 'session') {
-        Alert.alert('Vuelve a iniciar sesión', 'No pudimos confirmar tu sesión. No se envió ninguna solicitud.');
+        Alert.alert(
+          english ? 'Sign in again' : 'Vuelve a iniciar sesión',
+          english ? 'We couldn’t confirm your session. No request was sent.' : 'No pudimos confirmar tu sesión. No se envió ninguna solicitud.',
+        );
         return;
       }
       Alert.alert(
-        'No pudimos enviar la solicitud',
-        'No hemos confirmado ninguna eliminación. Inténtalo de nuevo o usa la página de eliminación de cuenta.',
+        english ? 'We couldn’t send the request' : 'No pudimos enviar la solicitud',
+        english
+          ? 'No deletion has been confirmed. Try again or use the account deletion page.'
+          : 'No hemos confirmado ninguna eliminación. Inténtalo de nuevo o usa la página de eliminación de cuenta.',
         [
-          { text: 'Cerrar', style: 'cancel' },
-          { text: 'Abrir la página', onPress: openAccountDeletionPage },
+          { text: english ? 'Close' : 'Cerrar', style: 'cancel' },
+          { text: english ? 'Open the page' : 'Abrir la página', onPress: openAccountDeletionPage },
         ],
       );
     }
-  }, [locale, openAccountDeletionPage, partyId]);
+  }, [english, locale, openAccountDeletionPage, partyId]);
 
   const handleDeleteAccount = useCallback(() => {
     if (!isInAppAccountDeletionEnabled() || !partyId) {
@@ -389,18 +416,22 @@ export default function UserProfileScreen() {
       return;
     }
     Alert.alert(
-      '¿Eliminar tu cuenta?',
-      'Solicitarás eliminar tu cuenta completa y tus datos personales, incluido el contenido que publicaste. El equipo la tramita manualmente en un plazo de hasta 30 días y conserva solo los registros que la ley exige. Una vez tramitada, no se puede deshacer.',
+      english ? 'Delete your account?' : '¿Eliminar tu cuenta?',
+      english
+        ? 'You will request deletion of your whole account and your personal data, including the content you posted. The team processes it manually within up to 30 days and keeps only the records the law requires. Once processed, it cannot be undone.'
+        : 'Solicitarás eliminar tu cuenta completa y tus datos personales, incluido el contenido que publicaste. El equipo la tramita manualmente en un plazo de hasta 30 días y conserva solo los registros que la ley exige. Una vez tramitada, no se puede deshacer.',
       [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Solicitar eliminación', style: 'destructive', onPress: () => void submitAccountDeletion() },
+        { text: english ? 'Cancel' : 'Cancelar', style: 'cancel' },
+        { text: english ? 'Request deletion' : 'Solicitar eliminación', style: 'destructive', onPress: () => void submitAccountDeletion() },
       ],
     );
-  }, [openAccountDeletionPage, partyId, submitAccountDeletion]);
+  }, [english, openAccountDeletionPage, partyId, submitAccountDeletion]);
 
   const inAppDeletion = isInAppAccountDeletionEnabled() && Boolean(partyId);
-  const headerName = displayName || 'Tu perfil';
-  const headerSubtitle = partyId ? 'Sesión conectada' : 'Inicia sesión para confirmar asistencia y enviar invitaciones';
+  const headerName = displayName || (english ? 'Your profile' : 'Tu perfil');
+  const headerSubtitle = partyId
+    ? (english ? 'Signed in' : 'Sesión conectada')
+    : (english ? 'Sign in to RSVP and send invitations' : 'Inicia sesión para confirmar asistencia y enviar invitaciones');
 
   if (loading) {
     return (
@@ -467,9 +498,11 @@ export default function UserProfileScreen() {
 
         {partyId ? null : (
           <View style={styles.identityCard}>
-            <Text style={styles.sectionTitle}>Tu cuenta</Text>
+            <Text style={styles.sectionTitle}>{english ? 'Your account' : 'Tu cuenta'}</Text>
             <Text style={styles.helperText}>
-              Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.
+              {english
+                ? 'Sign in to RSVP to events, send invitations and share your contact card.'
+                : 'Inicia sesión para confirmar asistencia a eventos, enviar invitaciones y compartir tu tarjeta de contacto.'}
             </Text>
           </View>
         )}
@@ -478,15 +511,15 @@ export default function UserProfileScreen() {
           style={styles.myTicketsCard}
           onPress={() => router.push('/tickets')}
           accessibilityRole="button"
-          accessibilityLabel="Abrir Mis entradas"
-          accessibilityHint="Muestra tus códigos QR para ingresar a eventos"
+          accessibilityLabel={english ? 'Open My tickets' : 'Abrir Mis entradas'}
+          accessibilityHint={english ? 'Shows your QR codes for event entry' : 'Muestra tus códigos QR para ingresar a eventos'}
         >
           <View style={styles.myTicketsIcon}>
             <MaterialCommunityIcons name="ticket-confirmation" size={25} color={colors.actionPrimary} />
           </View>
           <View style={styles.myTicketsCopy}>
-            <Text style={styles.myTicketsTitle}>Mis entradas</Text>
-            <Text style={styles.myTicketsText}>Consulta tus compras y códigos QR</Text>
+            <Text style={styles.myTicketsTitle}>{english ? 'My tickets' : 'Mis entradas'}</Text>
+            <Text style={styles.myTicketsText}>{english ? 'See your purchases and QR codes' : 'Consulta tus compras y códigos QR'}</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -496,15 +529,15 @@ export default function UserProfileScreen() {
             style={styles.catalogsCard}
             onPress={() => router.push('/catalogs')}
             accessibilityRole="button"
-            accessibilityLabel="Abrir administración de Catálogos"
-            accessibilityHint="El servidor comprobará tus permisos de catálogo"
+            accessibilityLabel={english ? 'Open Catalogs admin' : 'Abrir administración de Catálogos'}
+            accessibilityHint={english ? 'The server will check your catalog permissions' : 'El servidor comprobará tus permisos de catálogo'}
           >
             <View style={styles.catalogsIcon}>
               <MaterialCommunityIcons name="format-list-bulleted-square" size={25} color={colors.actionPrimary} />
             </View>
             <View style={styles.myTicketsCopy}>
-              <Text style={styles.catalogsTitle}>Catálogos</Text>
-              <Text style={styles.myTicketsText}>Consulta y administra los catálogos según tus permisos</Text>
+              <Text style={styles.catalogsTitle}>{english ? 'Catalogs' : 'Catálogos'}</Text>
+              <Text style={styles.myTicketsText}>{english ? 'View and manage catalogs based on your permissions' : 'Consulta y administra los catálogos según tus permisos'}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -516,7 +549,7 @@ export default function UserProfileScreen() {
             onPress={() => setActiveTab('artist')}
           >
             <Text style={[styles.tabLabel, activeTab === 'artist' && styles.tabLabelActive]}>
-              Perfil de artista
+              {english ? 'Artist profile' : 'Perfil de artista'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -524,7 +557,7 @@ export default function UserProfileScreen() {
             onPress={() => setActiveTab('events')}
           >
             <Text style={[styles.tabLabel, activeTab === 'events' && styles.tabLabelActive]}>
-              Eventos
+              {english ? 'Events' : 'Eventos'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -532,7 +565,7 @@ export default function UserProfileScreen() {
             onPress={() => setActiveTab('saved')}
           >
             <Text style={[styles.tabLabel, activeTab === 'saved' && styles.tabLabelActive]}>
-              Guardados
+              {english ? 'Saved' : 'Guardados'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -646,7 +679,7 @@ export default function UserProfileScreen() {
         {activeTab === 'artist' && (
           <View style={styles.section}>
             {!partyId ? (
-              <Text style={styles.noDataText}>Inicia sesión para enlazar tu perfil de artista.</Text>
+              <Text style={styles.noDataText}>{english ? 'Sign in to link your artist profile.' : 'Inicia sesión para enlazar tu perfil de artista.'}</Text>
             ) : artistQuery.isLoading ? (
               <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : artistQuery.data ? (
@@ -665,14 +698,14 @@ export default function UserProfileScreen() {
                   </View>
                 )}
                 <TouchableOpacity style={styles.actionButton} onPress={handleEditArtistProfile}>
-                  <Text style={styles.actionButtonText}>Editar perfil</Text>
+                  <Text style={styles.actionButtonText}>{english ? 'Edit profile' : 'Editar perfil'}</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
-                <Text style={styles.noDataText}>Aún no has creado un perfil de artista</Text>
+                <Text style={styles.noDataText}>{english ? 'You haven’t created an artist profile yet' : 'Aún no has creado un perfil de artista'}</Text>
                 <TouchableOpacity style={styles.actionButton} onPress={handleCreateArtistProfile}>
-                  <Text style={styles.actionButtonText}>Crear perfil de artista</Text>
+                  <Text style={styles.actionButtonText}>{english ? 'Create artist profile' : 'Crear perfil de artista'}</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -694,7 +727,7 @@ export default function UserProfileScreen() {
               <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : upcomingEvents.length > 0 ? (
               <>
-                <Text style={styles.sectionTitle}>Próximos eventos ({upcomingEvents.length})</Text>
+                <Text style={styles.sectionTitle}>{english ? 'Upcoming events' : 'Próximos eventos'} ({upcomingEvents.length})</Text>
                 <FlatList
                   data={upcomingEvents}
                   renderItem={({ item }) => renderEventItem(item, false)}
@@ -704,7 +737,9 @@ export default function UserProfileScreen() {
               </>
             ) : (
               <Text style={styles.noDataText}>
-                Aún no hay eventos disponibles. Inicia sesión para confirmar asistencia y enviar invitaciones.
+                {english
+                  ? 'No events available yet. Sign in to RSVP and send invitations.'
+                  : 'Aún no hay eventos disponibles. Inicia sesión para confirmar asistencia y enviar invitaciones.'}
               </Text>
             )}
           </View>
@@ -720,19 +755,23 @@ export default function UserProfileScreen() {
             ) : null}
             {legacySavedEventsQuery.data && (
               <View style={styles.legacyImportCard}>
-                <Text style={styles.legacyImportTitle}>Guardados anteriores detectados</Text>
+                <Text style={styles.legacyImportTitle}>{english ? 'Earlier saved events found' : 'Guardados anteriores detectados'}</Text>
                 <Text style={styles.legacyImportText}>
-                  No sabemos qué cuenta creó esos datos. Puedes vincularlos explícitamente a esta cuenta si son tuyos.
+                  {english
+                    ? 'We don’t know which account created that data. You can explicitly link it to this account if it is yours.'
+                    : 'No sabemos qué cuenta creó esos datos. Puedes vincularlos explícitamente a esta cuenta si son tuyos.'}
                 </Text>
                 <TouchableOpacity
                   style={[styles.actionButton, legacyImportMutation.isPending && styles.buttonDisabled]}
                   onPress={handleLegacyImport}
                   disabled={legacyImportMutation.isPending}
                   accessibilityRole="button"
-                  accessibilityLabel="Vincular eventos guardados anteriores a esta cuenta"
+                  accessibilityLabel={english ? 'Link earlier saved events to this account' : 'Vincular eventos guardados anteriores a esta cuenta'}
                 >
                   <Text style={styles.actionButtonText}>
-                    {legacyImportMutation.isPending ? 'Vinculando…' : 'Revisar y vincular'}
+                    {legacyImportMutation.isPending
+                      ? (english ? 'Linking…' : 'Vinculando…')
+                      : (english ? 'Review and link' : 'Revisar y vincular')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -742,7 +781,7 @@ export default function UserProfileScreen() {
             ) : savedEventIdsQuery.isError ? (
               <>
                 <Text style={styles.noDataText} accessibilityLiveRegion="polite">
-                  No pudimos cargar tus eventos guardados.
+                  {english ? 'We couldn’t load your saved events.' : 'No pudimos cargar tus eventos guardados.'}
                 </Text>
                 <TouchableOpacity
                   style={styles.actionButton}
@@ -759,7 +798,7 @@ export default function UserProfileScreen() {
               <ActivityIndicator size="large" color={colors.actionPrimary} />
             ) : savedEvents.length > 0 ? (
               <>
-                <Text style={styles.sectionTitle}>Eventos guardados ({savedEvents.length})</Text>
+                <Text style={styles.sectionTitle}>{english ? 'Saved events' : 'Eventos guardados'} ({savedEvents.length})</Text>
                 <FlatList
                   data={savedEvents}
                   renderItem={({ item }) => renderEventItem(item, true)}
@@ -769,15 +808,17 @@ export default function UserProfileScreen() {
               </>
             ) : (
               <Text style={styles.noDataText}>
-                No pudimos cargar tus eventos guardados. Abre un evento y vuelve a guardarlo.
+                {english
+                  ? 'We couldn’t load your saved events. Open an event and save it again.'
+                  : 'No pudimos cargar tus eventos guardados. Abre un evento y vuelve a guardarlo.'}
               </Text>
             )}
           </View>
         )}
         {/* Preferences sit below the member's own content: they are set once, not visited daily. */}
         <View style={[styles.identityCard, styles.preferencesCard]}>
-          <Text style={styles.sectionTitle}>Idioma y región</Text>
-          <Text style={styles.helperText}>Apariencia</Text>
+          <Text style={styles.sectionTitle}>{english ? 'Language and region' : 'Idioma y región'}</Text>
+          <Text style={styles.helperText}>{english ? 'Appearance' : 'Apariencia'}</Text>
           <View style={styles.optionRow} accessibilityRole="radiogroup">
             {themeOptions.map((option) => (
               <TouchableOpacity
@@ -786,7 +827,7 @@ export default function UserProfileScreen() {
                 onPress={() => setThemePreferenceById(option.id)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: themePreferenceId === option.id }}
-                accessibilityLabel={`Apariencia: ${option.label}`}
+                accessibilityLabel={`${english ? 'Appearance' : 'Apariencia'}: ${option.label}`}
               >
                 <Text style={[styles.optionButtonText, themePreferenceId === option.id && styles.optionButtonTextActive]}>
                   {option.label}
@@ -795,9 +836,9 @@ export default function UserProfileScreen() {
             ))}
           </View>
           {themeCatalogSource === 'emergency' && (
-            <Text style={styles.helperText}>Usando opciones de apariencia de emergencia hasta sincronizar.</Text>
+            <Text style={styles.helperText}>{english ? 'Using fallback appearance options until sync.' : 'Usando opciones de apariencia de emergencia hasta sincronizar.'}</Text>
           )}
-          <Text style={styles.helperText}>Idioma</Text>
+          <Text style={styles.helperText}>{english ? 'Language' : 'Idioma'}</Text>
           <View style={styles.optionRow}>
             {localeOptions.map((option) => (
               <TouchableOpacity key={option.id} style={[styles.optionButton, localeId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ localeId: option.id })}>
@@ -805,7 +846,7 @@ export default function UserProfileScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={styles.helperText}>Moneda preferida</Text>
+          <Text style={styles.helperText}>{english ? 'Preferred currency' : 'Moneda preferida'}</Text>
           <View style={styles.optionRow}>
             {currencyOptions.map((option) => (
               <TouchableOpacity key={option.id} style={[styles.optionButton, currencyId === option.id && styles.optionButtonActive]} onPress={() => setRegionalPreferences({ currencyId: option.id })}>
@@ -813,17 +854,17 @@ export default function UserProfileScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={styles.helperText}>Zona horaria</Text>
+          <Text style={styles.helperText}>{english ? 'Time zone' : 'Zona horaria'}</Text>
           <TextInput
             placeholder="America/Guayaquil"
             placeholderTextColor={colors.textSecondary}
             value={draftTimezone}
             onChangeText={(value) => { setDraftTimezone(value); setTimezoneError(null); }}
-            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : TIMEZONE_ERROR)}
+            onBlur={() => setTimezoneError(isValidTimeZone(draftTimezone) ? null : timezoneErrorText)}
             autoCapitalize="none"
             autoCorrect={false}
-            accessibilityLabel="Zona horaria"
-            accessibilityHint="Por ejemplo America/Guayaquil"
+            accessibilityLabel={english ? 'Time zone' : 'Zona horaria'}
+            accessibilityHint={english ? 'For example America/Guayaquil' : 'Por ejemplo America/Guayaquil'}
             style={[styles.input, timezoneError ? styles.inputError : null]}
           />
           {timezoneError ? <Text style={styles.fieldError} accessibilityRole="alert">{timezoneError}</Text> : null}
@@ -832,10 +873,10 @@ export default function UserProfileScreen() {
             onPress={() => { setDraftTimezone(deviceTimeZone()); setTimezoneError(null); }}
             accessibilityRole="button"
           >
-            <Text style={styles.optionButtonText}>Usar la zona de este teléfono</Text>
+            <Text style={styles.optionButtonText}>{english ? 'Use this phone’s time zone' : 'Usar la zona de este teléfono'}</Text>
           </TouchableOpacity>
           <TextInput
-            placeholder="Buscar país (opcional)"
+            placeholder={english ? 'Search country (optional)' : 'Buscar país (opcional)'}
             placeholderTextColor={colors.textSecondary}
             value={countrySearch}
             onChangeText={(value) => {
@@ -843,7 +884,7 @@ export default function UserProfileScreen() {
               setDraftCountryId('');
             }}
             autoCapitalize="words"
-            accessibilityLabel="Buscar país"
+            accessibilityLabel={english ? 'Search country' : 'Buscar país'}
             style={styles.input}
           />
           {countryMatches.length > 0 && (
@@ -875,43 +916,47 @@ export default function UserProfileScreen() {
                 setCountrySearch('');
               }}
               accessibilityRole="button"
-              accessibilityLabel="Quitar país seleccionado"
+              accessibilityLabel={english ? 'Clear selected country' : 'Quitar país seleccionado'}
             >
-              <Text style={styles.optionButtonText}>Sin país</Text>
+              <Text style={styles.optionButtonText}>{english ? 'No country' : 'Sin país'}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>Guardar preferencias</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.saveButton} onPress={handleSaveRegion}><Text style={styles.saveButtonText}>{english ? 'Save preferences' : 'Guardar preferencias'}</Text></TouchableOpacity>
         </View>
 
       <FeedbackEntry />
         {token ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Cuenta</Text>
+            <Text style={styles.sectionTitle}>{english ? 'Account' : 'Cuenta'}</Text>
             {partyId && <CommunityReferralPanel key={`${partyId}-${getAuthSessionVersion()}`} partyId={partyId} token={token} />}
             <TouchableOpacity
               style={styles.accountRow}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/auth', params: { confirmSignOut: '1' } })}
             >
-              <Text style={styles.accountRowText}>Cerrar sesión</Text>
+              <Text style={styles.accountRowText}>{english ? 'Sign out' : 'Cerrar sesión'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.accountRow}
               accessibilityRole={inAppDeletion ? 'button' : 'link'}
               accessibilityHint={inAppDeletion
-                ? 'Pide confirmación antes de enviar la solicitud de eliminación'
-                : 'Abre la página de eliminación de cuenta en el navegador'}
+                ? (english ? 'Asks for confirmation before sending the deletion request' : 'Pide confirmación antes de enviar la solicitud de eliminación')
+                : (english ? 'Opens the account deletion page in the browser' : 'Abre la página de eliminación de cuenta en el navegador')}
               accessibilityState={{ disabled: deletionState !== 'idle', busy: deletionState === 'sending' }}
               disabled={deletionState !== 'idle'}
               onPress={handleDeleteAccount}
             >
               <Text style={[styles.accountRowText, styles.accountRowDanger]}>
-                {deletionState === 'sending' ? 'Enviando solicitud…' : 'Eliminar mi cuenta'}
+                {deletionState === 'sending'
+                  ? (english ? 'Sending request…' : 'Enviando solicitud…')
+                  : (english ? 'Delete my account' : 'Eliminar mi cuenta')}
               </Text>
             </TouchableOpacity>
             {deletionState === 'received' ? (
               <Text style={styles.helperText} accessibilityLiveRegion="polite">
-                Recibimos tu solicitud de eliminación. Te confirmaremos el resultado por el contacto de tu cuenta.
+                {english
+                  ? 'We received your deletion request. We’ll confirm the result through your account contact.'
+                  : 'Recibimos tu solicitud de eliminación. Te confirmaremos el resultado por el contacto de tu cuenta.'}
               </Text>
             ) : null}
           </View>

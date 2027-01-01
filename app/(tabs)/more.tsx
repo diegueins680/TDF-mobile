@@ -214,7 +214,7 @@ export default function FeatureExplorerScreen() {
   };
 
   if (loading) {
-    return <ActivityIndicator style={styles.loader} color={colors.actionPrimary} accessibilityLabel="Cargando funciones" />;
+    return <ActivityIndicator style={styles.loader} color={colors.actionPrimary} accessibilityLabel={locale.startsWith('en') ? 'Loading features' : 'Cargando funciones'} />;
   }
 
   return (
@@ -292,12 +292,12 @@ export default function FeatureExplorerScreen() {
                 <MaterialCommunityIcons name={locked ? 'lock-outline' : 'chevron-right'} size={22} color={colors.textSecondary} />
               </TouchableOpacity>
               {!locked && feature.favoriteEligible ? (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${preference?.favorite ? 'Quitar favorito' : 'Favorito'} ${featureLabel(feature, locale)}`} onPress={() => togglePreference(feature, 'favorite')} style={styles.preferenceButton}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${preference?.favorite ? (locale.startsWith('en') ? 'Remove favorite' : 'Quitar favorito') : (locale.startsWith('en') ? 'Favorite' : 'Favorito')} ${featureLabel(feature, locale)}`} onPress={() => togglePreference(feature, 'favorite')} style={styles.preferenceButton}>
                   <MaterialCommunityIcons name={preference?.favorite ? 'star' : 'star-outline'} size={22} color={colors.actionPrimary} />
                 </TouchableOpacity>
               ) : null}
               {!locked && feature.pinEligible ? (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${preference?.pinned ? 'Desfijar' : 'Fijar'} ${featureLabel(feature, locale)}`} onPress={() => togglePreference(feature, 'pinned')} style={styles.preferenceButton}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${preference?.pinned ? (locale.startsWith('en') ? 'Unpin' : 'Desfijar') : (locale.startsWith('en') ? 'Pin' : 'Fijar')} ${featureLabel(feature, locale)}`} onPress={() => togglePreference(feature, 'pinned')} style={styles.preferenceButton}>
                   <MaterialCommunityIcons name={preference?.pinned ? 'pin' : 'pin-outline'} size={22} color={colors.actionPrimary} />
                 </TouchableOpacity>
               ) : null}

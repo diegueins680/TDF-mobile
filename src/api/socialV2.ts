@@ -159,7 +159,20 @@ export async function resolveSocialMode(): Promise<SocialMode> {
 export const socialModeQueryKey = (partyId: string | null | undefined) => ['social-mode', partyId ?? null] as const;
 export const socialV2QueryRoot = (partyId: string | null | undefined) => ['social-v2', partyId ?? null] as const;
 
-export function socialV2ErrorMessage(error: unknown): string {
+const SOCIAL_V2_ERRORS_EN: Record<number, string> = {
+  400: 'We couldn’t recognize that profile.',
+  401: 'Your session ended. Sign in again.',
+  404: 'This profile isn’t available on the social network right now.',
+  409: 'This relationship changed in the meantime. Refresh to check its status.',
+  429: 'You made many changes in a row. Wait a minute and try again.',
+};
+
+/** Spanish by default; pass an English locale ('en', 'en-US') for English. */
+export function socialV2ErrorMessage(error: unknown, locale?: string | null): string {
+  if (locale?.toLowerCase().startsWith('en')) {
+    return SOCIAL_V2_ERRORS_EN[responseStatus(error) ?? 0]
+      ?? 'This relationship could not be updated. Refresh to check its status.';
+  }
   switch (responseStatus(error)) {
     case 400: return 'No pudimos reconocer ese perfil.';
     case 401: return 'Tu sesión terminó. Vuelve a iniciar sesión.';
@@ -171,11 +184,11 @@ export function socialV2ErrorMessage(error: unknown): string {
 }
 
 /** User-facing message for a failed v2 action (HTTP status first, then local validation). */
-export function socialV2ActionErrorMessage(error: unknown): string {
-  if (responseStatus(error) !== null) return socialV2ErrorMessage(error);
+export function socialV2ActionErrorMessage(error: unknown, locale?: string | null): string {
+  if (responseStatus(error) !== null) return socialV2ErrorMessage(error, locale);
   const isTransportError = Boolean(error && typeof error === 'object' && 'isAxiosError' in error);
   if (error instanceof Error && !(error instanceof z.ZodError) && !isTransportError) return error.message;
-  return socialV2ErrorMessage(error);
+  return socialV2ErrorMessage(error, locale);
 }
 
 export const SOCIAL_PAUSED_MESSAGE =

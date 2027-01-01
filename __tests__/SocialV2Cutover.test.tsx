@@ -228,3 +228,28 @@ describe('vCard screen runtime cutover', () => {
     expect(http.post).not.toHaveBeenCalled();
   });
 });
+
+describe('Social v2 network in English', () => {
+  it('shows the v2 network in English when English is selected', async () => {
+    jest.requireMock('../src/providers/UserSettingsProvider').useUserSettings.mockReturnValue({ locale: 'en' });
+    try {
+      routeGets({
+        '/social/v2/me': () => ({
+          discoverable: false, personalized: true, revision: 0,
+          relationships: [{ ...state({ following: true }), displayName: 'Ana' }],
+        }),
+      });
+      renderWithClient(<SocialScreen />);
+      expect(await screen.findByText('Your music community')).toBeTruthy();
+      expect(screen.getByLabelText('Show my profile in Discover')).toBeTruthy();
+      expect(screen.getByText('Connections (1)')).toBeTruthy();
+      // The tab and the relationship status both read "Following".
+      expect(screen.getAllByText('Following')).toHaveLength(2);
+      expect(screen.getByLabelText('Unfollow: Ana')).toBeTruthy();
+      expect(screen.getByLabelText('Connect: Ana')).toBeTruthy();
+      expect(screen.queryByText('Tu comunidad musical')).toBeNull();
+    } finally {
+      jest.requireMock('../src/providers/UserSettingsProvider').useUserSettings.mockReturnValue({ locale: 'es' });
+    }
+  });
+});

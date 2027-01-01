@@ -20,3 +20,14 @@ describe('directory labels', () => {
     expect(directoryResultCountLabel(24)).toBe('24 resultados');
   });
 });
+
+describe('directory labels in English', () => {
+  it('names kinds and counts results in English for an English locale', () => {
+    expect(directoryKindLabel('profile', 'en')).toBe('Profile');
+    expect(directoryKindLabel('venue', 'en-US')).toBe('Venue');
+    expect(directoryKindLabel('something_new', 'en')).toBe('Result');
+    expect(directoryResultCountLabel(1, 'en')).toBe('1 result');
+    expect(directoryResultCountLabel(3, 'en')).toBe('3 results');
+    expect(directoryResultCountLabel(3, 'es')).toBe('3 resultados');
+  });
+});

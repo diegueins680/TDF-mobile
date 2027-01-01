@@ -142,6 +142,25 @@ describe('Social screen', () => {
     mockPeopleFound = [{ partyId: 17, partyType: 'person', displayName: 'Ana María Ruiz', username: null, avatarUrl: null, secondaryLabel: null, accountStatus: 'active' }];
     setAuthToken('Bearer demo');
     jest.requireMock('../src/providers/AuthProvider').useAuth.mockReturnValue({ token: 'Bearer demo', partyId: '42', session: { displayName: 'Demo Fan' }, loading: false });
+
+    jest.requireMock('../src/providers/UserSettingsProvider').useUserSettings.mockReturnValue({ partyId: '42', displayName: 'Demo Fan', locale: 'es' });
+  });
+
+  it('shows the social tab in English when English is selected', () => {
+    jest.requireMock('../src/providers/UserSettingsProvider').useUserSettings.mockReturnValue({ partyId: '42', displayName: 'Demo Fan', locale: 'en-US' });
+    render(<SocialScreen />);
+
+    expect(screen.getByRole('header', { name: 'Follow' })).toBeTruthy();
+    expect(screen.getByText(/See who you follow and who follows you/)).toBeTruthy();
+    expect(screen.getByText(/Following \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Followers \(1\)/)).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Your network of people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unfollow Fan Uno' })).toBeTruthy();
+    expect(screen.queryByText(/Siguiendo \(1\)/)).toBeNull();
+    expect(screen.queryByText('Dejar de seguir')).toBeNull();
+
+    fireEvent.press(screen.getByRole('tab', { name: 'Followers, 1 connection' }));
+    expect(screen.getByRole('button', { name: 'Follow Fan Dos' })).toBeTruthy();
   });
 
   it('keeps the visible social surface focused on following', () => {

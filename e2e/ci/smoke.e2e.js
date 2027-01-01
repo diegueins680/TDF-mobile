@@ -116,14 +116,14 @@ describe('Isolated native UI smoke', () => {
     await waitFor(guest).toBeVisible(100)
       .whileElement(by.id('onboardingScroll')).scroll(200, 'down');
     await guest.tap();
-    await waitFor(element(by.label('Buscar en el directorio musical'))).toBeVisible().withTimeout(30000);
+    await waitFor(element(by.label(/^(Buscar en el directorio musical|Search the music directory)$/))).toBeVisible().withTimeout(30000);
     await device.takeScreenshot('guest-directory');
     const event = element(device.getPlatform() === 'android'
       ? by.text('Concierto de prueba') : by.label('Concierto de prueba, Quito'));
     if (device.getPlatform() === 'android') {
       // The only fixture card is last. Finish scrolling before tapping its actions.
       await element(by.id('directoryResults')).scrollTo('bottom');
-      await waitFor(element(by.text('Compartir'))).toBeVisible(100).withTimeout(10000);
+      await waitFor(element(by.text(/^(Compartir|Share)$/))).toBeVisible(100).withTimeout(10000);
       // The chooser belongs to Android, outside Detox's application hierarchy.
       const adb = (...args) => execFileSync('adb', ['-s', device.id, ...args], { timeout: 15000 });
       const dump = '/data/local/tmp/tdf-directory-share.xml';
@@ -131,18 +131,19 @@ describe('Isolated native UI smoke', () => {
         adb('shell', 'uiautomator', 'dump', dump);
         return adb('exec-out', 'cat', dump).toString();
       };
-      const tapAction = (label) => {
+      const tapAction = (...labels) => {
         // Tap the clickable accessibility node using Android's input dispatcher.
         // The nested React TextView is visible but is not the touch target.
+        // Several labels: the same control in each app language (the emulator may run in English).
         const nodes = (readWindow().match(/<node\b[^>]*>/g) || []).filter(node =>
-          node.includes(`content-desc="${label}"`) && node.includes('clickable="true"'));
+          labels.some(label => node.includes(`content-desc="${label}"`)) && node.includes('clickable="true"'));
         assert(nodes).toHaveLength(1);
         const bounds = nodes[0].match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
         assert(bounds).not.toBeNull();
         const [left, top, right, bottom] = bounds.slice(1).map(Number);
         adb('shell', 'input', 'tap', String(Math.floor((left + right) / 2)), String(Math.floor((top + bottom) / 2)));
       };
-      tapAction('Compartir');
+      tapAction('Compartir', 'Share');
       const chooser = readWindow();
       writeFileSync(path.join(process.env.TDF_UI_EVIDENCE, 'directory-share.xml'), chooser);
       assert(chooser).toContain('https://www.tdfrecords.net/eventos/42');
@@ -154,12 +155,12 @@ describe('Isolated native UI smoke', () => {
         .whileElement(by.id('directoryResults')).scroll(200, 'down');
       await event.tap();
     }
-    await waitFor(element(by.text('Ver evento y entradas'))).toBeVisible().withTimeout(15000);
+    await waitFor(element(by.text(/^(Ver evento y entradas|View event and tickets)$/))).toBeVisible().withTimeout(15000);
     await expect(element(by.text('Concierto de prueba'))).toBeVisible();
     await expect(element(by.id('usernameInput'))).not.toExist();
     assert(fixture.requests.some(request => request.pathname === '/directory/events/42')).toBe(true);
     await device.takeScreenshot('guest-event-ticket-entry');
-    await element(by.text('Ver evento y entradas')).tap();
+    await element(by.text(/^(Ver evento y entradas|View event and tickets)$/)).tap();
     await waitFor(element(by.id('guestTicketSignIn'))).toBeVisible(100)
       .whileElement(by.id('eventDetailScroll')).scroll(200, 'down');
     await expect(element(by.text('Inicia sesión para consultar disponibilidad y comprar.'))).toBeVisible();

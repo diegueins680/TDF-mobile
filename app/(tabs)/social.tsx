@@ -138,7 +138,7 @@ export default function SocialScreen() {
     if (isSocialLegacyRetiredError(err)) {
       // The server retired legacy friend writes (410): switch this screen to v2.
       qc.invalidateQueries({ queryKey: socialModeQueryKey(effectivePartyId) });
-      Alert.alert('Vista social actualizada', err.message);
+      Alert.alert(english ? 'Social view updated' : 'Vista social actualizada', err.message);
       return;
     }
     Alert.alert('Error', err instanceof Error ? err.message : fallback);
@@ -146,19 +146,19 @@ export default function SocialScreen() {
 
   const followMutation = useMutation<void, Error, { targetId: number; ownerPartyId: string }>({
     mutationFn: async ({ targetId }) => {
-      if (!canUseSocial) throw new Error('Inicia sesión para actualizar tu red.');
-      if (!isPositivePartyId(targetId)) throw new Error('No pudimos reconocer ese perfil.');
+      if (!canUseSocial) throw new Error(english ? 'Sign in to update your network.' : 'Inicia sesión para actualizar tu red.');
+      if (!isPositivePartyId(targetId)) throw new Error(english ? 'We couldn’t recognize that profile.' : 'No pudimos reconocer ese perfil.');
       await Social.addFriend(targetId);
     },
     onSuccess: (_data, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
       invalidateAll();
       void impactMedium();
-      showToast('Ahora sigues a esta persona.');
+      showToast(english ? 'You now follow this person.' : 'Ahora sigues a esta persona.');
     },
     onError: (err, { ownerPartyId }) => {
       if (!ownsParty(ownerPartyId)) return;
-      handleLegacyWriteError(err, 'No pudimos seguir a esta persona.');
+      handleLegacyWriteError(err, english ? 'We couldn’t follow this person.' : 'No pudimos seguir a esta persona.');
     }
   });
 
@@ -194,25 +194,25 @@ export default function SocialScreen() {
   const unfollowMutation = useMutation<void, Error, number>({
     mutationFn: (targetId: number) => {
       if (!canUseSocial) {
-        throw new Error('Inicia sesión para actualizar tu red.');
+        throw new Error(english ? 'Sign in to update your network.' : 'Inicia sesión para actualizar tu red.');
       }
-      if (!isPositivePartyId(targetId)) throw new Error('No pudimos reconocer ese perfil.');
+      if (!isPositivePartyId(targetId)) throw new Error(english ? 'We couldn’t recognize that profile.' : 'No pudimos reconocer ese perfil.');
       return Social.removeFriend(targetId);
     },
     onSuccess: (_data, targetId) => {
       invalidateAll();
       void impactMedium();
       analytics.capture('artist_unfollowed', { platform: 'mobile', target_party_id: targetId });
-      showToast('Dejaste de seguir a esta persona.');
+      showToast(english ? 'You unfollowed this person.' : 'Dejaste de seguir a esta persona.');
     },
     onError: (err) => {
-      handleLegacyWriteError(err, 'No pudimos actualizar tus conexiones.');
+      handleLegacyWriteError(err, english ? 'We couldn’t update your connections.' : 'No pudimos actualizar tus conexiones.');
     }
   });
 
   const tabData: Record<TabKey, { data?: PartyFollow[]; empty: string }> = {
-    following: { data: followingQuery.data, empty: 'No sigues a nadie todavía.' },
-    followers: { data: followersQuery.data, empty: 'Aún no tienes seguidores.' },
+    following: { data: followingQuery.data, empty: english ? 'You don’t follow anyone yet.' : 'No sigues a nadie todavía.' },
+    followers: { data: followersQuery.data, empty: english ? 'You don’t have followers yet.' : 'Aún no tienes seguidores.' },
   };
 
   const activeData = tabData[activeTab].data ?? [];
@@ -222,19 +222,19 @@ export default function SocialScreen() {
   const renderItem = ({ item }: { item: PartyFollow }) => {
     const targetId = activeTab === 'followers' ? item.pfFollowerId : item.pfFollowingId;
     const label = (activeTab === 'followers' ? item.pfFollowerName : item.pfFollowingName)
-      ?? 'Perfil no disponible';
+      ?? (english ? 'Profile unavailable' : 'Perfil no disponible');
     const isFollowing = followingQuery.data?.some((f) => f.pfFollowingId === targetId) ?? false;
     return (
       <View style={[styles.item, { borderColor: colors.borderSubtle }]} accessibilityRole="summary" accessibilityLabel={label}>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={1.5} style={[styles.itemTitle, { color: colors.textPrimary }]}>{label}</Text>
           <Text maxFontSizeMultiplier={1.5} style={[styles.itemMeta, { color: colors.textSecondary }]}>{english ? 'Since' : 'Desde'} {formatSince(item.pfStartedAt, locale)}</Text>
-          {item.pfViaNfc && <Text maxFontSizeMultiplier={1.5} style={[styles.tag, { color: colors.actionPrimary }]}>Intercambio NFC</Text>}
+          {item.pfViaNfc && <Text maxFontSizeMultiplier={1.5} style={[styles.tag, { color: colors.actionPrimary }]}>{english ? 'NFC exchange' : 'Intercambio NFC'}</Text>}
         </View>
         {!legacyWritesOpen ? null : activeTab === 'followers' ? (
           isFollowing ? (
-            <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel="Ya lo sigues">
-              <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>{'Ya lo sigues'}</Text>
+            <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel={english ? 'Already following' : 'Ya lo sigues'}>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>{english ? 'Already following' : 'Ya lo sigues'}</Text>
             </View>
           ) : (
             <TouchableOpacity
@@ -246,13 +246,13 @@ export default function SocialScreen() {
               onPress={() => effectivePartyId && followMutation.mutate({ targetId, ownerPartyId: effectivePartyId })}
               disabled={!canUseSocial || followMutation.isPending}
               accessibilityRole="button"
-              accessibilityLabel={`Seguir a ${label}`}
+              accessibilityLabel={english ? `Follow ${label}` : `Seguir a ${label}`}
               accessibilityState={{ busy: followMutation.isPending, disabled: !canUseSocial || followMutation.isPending }}
             >
               {followMutation.isPending ? (
                 <ActivityIndicator color={colors.actionPrimaryContrast} />
               ) : (
-                <Text maxFontSizeMultiplier={1.5} style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>Seguir</Text>
+                <Text maxFontSizeMultiplier={1.5} style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'Follow' : 'Seguir'}</Text>
               )}
             </TouchableOpacity>
           )
@@ -265,23 +265,23 @@ export default function SocialScreen() {
             ]}
             onPress={() => {
               Alert.alert(
-                'Dejar de seguir',
-                `¿Dejar de seguir a ${label}?`,
+                english ? 'Unfollow' : 'Dejar de seguir',
+                english ? `Unfollow ${label}?` : `¿Dejar de seguir a ${label}?`,
                 [
-                  { text: 'Cancelar', style: 'cancel' },
-                  { text: 'Dejar de seguir', style: 'destructive', onPress: () => unfollowMutation.mutate(targetId) },
+                  { text: english ? 'Cancel' : 'Cancelar', style: 'cancel' },
+                  { text: english ? 'Unfollow' : 'Dejar de seguir', style: 'destructive', onPress: () => unfollowMutation.mutate(targetId) },
                 ],
               );
             }}
             disabled={!canUseSocial || unfollowMutation.isPending}
             accessibilityRole="button"
-            accessibilityLabel={`Dejar de seguir a ${label}`}
+            accessibilityLabel={english ? `Unfollow ${label}` : `Dejar de seguir a ${label}`}
             accessibilityState={{ busy: unfollowMutation.isPending, disabled: !canUseSocial || unfollowMutation.isPending }}
           >
             {unfollowMutation.isPending ? (
               <ActivityIndicator color={colors.textPrimary} />
             ) : (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>Dejar de seguir</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>{english ? 'Unfollow' : 'Dejar de seguir'}</Text>
             )}
           </TouchableOpacity>
         )}
@@ -305,21 +305,23 @@ export default function SocialScreen() {
       }
       ListHeaderComponent={
         <>
-          {canUseSocial && v2Profile && <Button title="Explorar mi red musical en 3D" onPress={() => router.push('/musicNeighborhood')}/>}
+          {canUseSocial && v2Profile && <Button title={english ? 'Explore my music network in 3D' : 'Explorar mi red musical en 3D'} onPress={() => router.push('/musicNeighborhood')}/>}
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Seguir</Text>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{english ? 'Follow' : 'Seguir'}</Text>
             <Text maxFontSizeMultiplier={1.5} style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Consulta a quién sigues y quién te sigue. Para seguir artistas, entra a un evento o perfil de artista y toca Seguir.
+              {english
+                ? 'See who you follow and who follows you. To follow artists, open an event or artist profile and tap Follow.'
+                : 'Consulta a quién sigues y quién te sigue. Para seguir artistas, entra a un evento o perfil de artista y toca Seguir.'}
             </Text>
             {effectivePartyId ? null : (
               <View style={styles.badges}>
-                <Text maxFontSizeMultiplier={1.5} style={[styles.badge, { backgroundColor: colors.surfaceMuted, color: colors.actionPrimary }]}>Inicia sesión</Text>
+                <Text maxFontSizeMultiplier={1.5} style={[styles.badge, { backgroundColor: colors.surfaceMuted, color: colors.actionPrimary }]}>{english ? 'Sign in' : 'Inicia sesión'}</Text>
               </View>
             )}
             {loading ? (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Cargando acceso…</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{english ? 'Loading access…' : 'Cargando acceso…'}</Text>
             ) : !hasToken ? (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Acceso restringido. Solicita permisos para cargar tu red.</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{english ? 'Restricted access. Request permissions to load your network.' : 'Acceso restringido. Solicita permisos para cargar tu red.'}</Text>
             ) : null}
           </View>
 
@@ -379,9 +381,9 @@ export default function SocialScreen() {
             {v2Profile ? (
               <SocialV2Network me={v2Profile} ownerPartyId={effectivePartyId ?? null} />
             ) : socialMode === 'error' ? (
-              <Text accessibilityRole="alert">No se pudo comprobar el estado de la red social. Actualiza para volver a intentarlo.</Text>
+              <Text accessibilityRole="alert">{english ? 'We couldn’t check the social network status. Refresh to try again.' : 'No se pudo comprobar el estado de la red social. Actualiza para volver a intentarlo.'}</Text>
             ) : socialMode === 'pending' ? (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Cargando conexiones…</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{english ? 'Loading connections…' : 'Cargando conexiones…'}</Text>
             ) : (
             <>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">
@@ -389,7 +391,9 @@ export default function SocialScreen() {
             </Text>
             {socialMode === 'paused' ? (
               <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityRole="alert">
-                Estamos actualizando la red social. Por ahora solo puedes consultar tus conexiones; vuelve a intentarlo en unos minutos.
+                {english
+                  ? 'We’re updating the social network. For now you can only view your connections; try again in a few minutes.'
+                  : 'Estamos actualizando la red social. Por ahora solo puedes consultar tus conexiones; vuelve a intentarlo en unos minutos.'}
               </Text>
             ) : null}
             {legacyWritesOpen && canUseSocial && effectivePartyId ? (
@@ -401,8 +405,8 @@ export default function SocialScreen() {
                   label={english ? 'Find people' : 'Buscar personas'}
                 />
                 {!foundPerson ? null : foundPersonFollowed ? (
-                  <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel={`Ya sigues a ${foundPerson.displayName}`}>
-                    <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>Ya lo sigues</Text>
+                  <View style={[styles.followingBadge, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="text" accessibilityLabel={english ? `You already follow ${foundPerson.displayName}` : `Ya sigues a ${foundPerson.displayName}`}>
+                    <Text maxFontSizeMultiplier={1.5} style={[styles.followingBadgeText, { color: colors.success }]}>{english ? 'Already following' : 'Ya lo sigues'}</Text>
                   </View>
                 ) : (
                   <TouchableOpacity
@@ -413,14 +417,14 @@ export default function SocialScreen() {
                     )}
                     disabled={followMutation.isPending}
                     accessibilityRole="button"
-                    accessibilityLabel={`Seguir a ${foundPerson.displayName}`}
+                    accessibilityLabel={english ? `Follow ${foundPerson.displayName}` : `Seguir a ${foundPerson.displayName}`}
                     accessibilityState={{ busy: followMutation.isPending, disabled: followMutation.isPending }}
                   >
                     {followMutation.isPending ? (
                       <ActivityIndicator color={colors.actionPrimaryContrast} />
                     ) : (
                       <Text maxFontSizeMultiplier={1.5} style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>
-                        {`Seguir a ${foundPerson.displayName}`}
+                        {english ? `Follow ${foundPerson.displayName}` : `Seguir a ${foundPerson.displayName}`}
                       </Text>
                     )}
                   </TouchableOpacity>
@@ -432,22 +436,22 @@ export default function SocialScreen() {
                 style={[styles.tab, { backgroundColor: colors.canvas }, activeTab === 'following' && [styles.tabActive, { backgroundColor: colors.selected }]]}
                 onPress={() => setActiveTab('following')}
                 accessibilityRole="tab"
-                accessibilityLabel={`Siguiendo, ${followingQuery.data?.length ?? 0} conexiones`}
+                accessibilityLabel={english ? `Following, ${followingQuery.data?.length ?? 0} ${(followingQuery.data?.length ?? 0) === 1 ? 'connection' : 'connections'}` : `Siguiendo, ${followingQuery.data?.length ?? 0} conexiones`}
                 accessibilityState={{ selected: activeTab === 'following' }}
               >
                 <Text maxFontSizeMultiplier={1.5} style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'following' && [styles.tabTextActive, { color: colors.actionPrimary }]]}>
-                  Siguiendo ({followingQuery.data?.length ?? 0})
+                  {english ? 'Following' : 'Siguiendo'} ({followingQuery.data?.length ?? 0})
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.tab, { backgroundColor: colors.canvas }, activeTab === 'followers' && [styles.tabActive, { backgroundColor: colors.selected }]]}
                 onPress={() => setActiveTab('followers')}
                 accessibilityRole="tab"
-                accessibilityLabel={`Seguidores, ${followersQuery.data?.length ?? 0} conexiones`}
+                accessibilityLabel={english ? `Followers, ${followersQuery.data?.length ?? 0} ${(followersQuery.data?.length ?? 0) === 1 ? 'connection' : 'connections'}` : `Seguidores, ${followersQuery.data?.length ?? 0} conexiones`}
                 accessibilityState={{ selected: activeTab === 'followers' }}
               >
                 <Text maxFontSizeMultiplier={1.5} style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'followers' && [styles.tabTextActive, { color: colors.actionPrimary }]]}>
-                  Seguidores ({followersQuery.data?.length ?? 0})
+                  {english ? 'Followers' : 'Seguidores'} ({followersQuery.data?.length ?? 0})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -455,10 +459,12 @@ export default function SocialScreen() {
             {!showList ? (
               !canUseSocial ? (
                 <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
-                  {loading ? 'Cargando acceso…' : 'Acceso restringido para ver tus conexiones.'}
+                  {loading
+                    ? (english ? 'Loading access…' : 'Cargando acceso…')
+                    : (english ? 'Restricted access to view your connections.' : 'Acceso restringido para ver tus conexiones.')}
                 </Text>
               ) : (followersQuery.isLoading || followingQuery.isLoading) ? (
-                <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Cargando conexiones…</Text>
+                <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{english ? 'Loading connections…' : 'Cargando conexiones…'}</Text>
               ) : activeData.length === 0 ? (
                 <Text maxFontSizeMultiplier={1.5} style={[styles.helper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{tabData[activeTab].empty}</Text>
               ) : null

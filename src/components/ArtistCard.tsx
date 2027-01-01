@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 
 import type { ArtistProfile } from '../types';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { useOptionalUserSettings } from '../providers/UserSettingsProvider';
 
 type Props = {
   artist: ArtistProfile;
@@ -13,6 +14,7 @@ type Props = {
 function ArtistCardComponent({ artist, onPress }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const english = useOptionalUserSettings()?.locale?.startsWith('en') ?? false;
   const [imageError, setImageError] = useState(false);
 
   const handlePress = () => {
@@ -28,8 +30,8 @@ function ArtistCardComponent({ artist, onPress }: Props) {
       style={[styles.card, { backgroundColor: colors.surface }]}
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`Ver perfil de ${artist.name}`}
-      accessibilityHint="Abre el perfil del artista"
+      accessibilityLabel={english ? `View ${artist.name}’s profile` : `Ver perfil de ${artist.name}`}
+      accessibilityHint={english ? 'Opens the artist profile' : 'Abre el perfil del artista'}
     >
       {artist.imageUrl && !imageError ? (
         <Image

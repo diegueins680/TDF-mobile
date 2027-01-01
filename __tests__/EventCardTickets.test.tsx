@@ -57,7 +57,7 @@ describe('EventCard ticket discovery', () => {
   it('takes buyers directly to the dedicated checkout', () => {
     render(<EventCard event={event} />);
 
-    fireEvent.press(screen.getByRole('button', { name: 'Ver entradas para TDF Showcase' }));
+    fireEvent.press(screen.getByRole('button', { name: 'View tickets for TDF Showcase' }));
 
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/ticketCheckout', params: { eventId: '42' } });
     expect(mockCapture).toHaveBeenCalledWith('ticket_cta_tapped', {
@@ -73,7 +73,7 @@ describe('EventCard ticket discovery', () => {
 
   it('keeps the ticket CTA visible for announced events before a summary price exists', () => {
     render(<EventCard event={{ ...event, ticketPrice: undefined }} />);
-    expect(screen.getByRole('button', { name: 'Ver entradas para TDF Showcase' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View tickets for TDF Showcase' })).toBeTruthy();
   });
 
   it('renders an event whose official end is not confirmed', () => {

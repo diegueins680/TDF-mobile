@@ -17,6 +17,7 @@ import { Events } from '../src/api/events';
 import { TicketCredential, TicketOrderCard } from '../src/components/tickets/TicketOrderCard';
 import { useAnalytics } from '../src/analytics/AnalyticsProvider';
 import { useAuth } from '../src/providers/AuthProvider';
+import { useOptionalUserSettings } from '../src/providers/UserSettingsProvider';
 import { useAppTheme } from '../src/theme/ThemeProvider';
 import {
   buildTicketWalletSnapshot,
@@ -37,6 +38,7 @@ const eventSummary = (event: SocialEvent | undefined): TicketWalletEvent | null 
 const NO_HELD_TICKETS: EventTicket[] = [];
 
 export default function MyTicketsScreen() {
+  const english = useOptionalUserSettings()?.locale?.startsWith('en') ?? false;
   const router = useRouter();
   const analytics = useAnalytics();
   const { colors } = useAppTheme();
@@ -159,7 +161,7 @@ export default function MyTicketsScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.canvas }]}>
         <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
-          <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Abriendo inicio de sesión" />
+          <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel={english ? 'Opening sign-in' : 'Abriendo inicio de sesión'} />
         </View>
       </SafeAreaView>
     );
@@ -172,12 +174,12 @@ export default function MyTicketsScreen() {
           style={styles.headerButton}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Volver"
+          accessibilityLabel={english ? 'Back' : 'Volver'}
           hitSlop={8}
         >
           <MaterialCommunityIcons name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header">Mis entradas</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header">{english ? 'My tickets' : 'Mis entradas'}</Text>
         <View style={styles.headerButton} />
       </View>
 
@@ -198,8 +200,8 @@ export default function MyTicketsScreen() {
               <MaterialCommunityIcons name="ticket-confirmation" size={30} color={colors.actionPrimary} />
             </View>
             <View style={styles.introCopy}>
-              <Text style={[styles.introTitle, { color: colors.textPrimary }]}>Tus entradas, siempre a mano</Text>
-              <Text style={[styles.introText, { color: colors.textSecondary }]}>Presenta el código QR al llegar al evento.</Text>
+              <Text style={[styles.introTitle, { color: colors.textPrimary }]}>{english ? 'Your tickets, always at hand' : 'Tus entradas, siempre a mano'}</Text>
+              <Text style={[styles.introText, { color: colors.textSecondary }]}>{english ? 'Show the QR code when you arrive at the event.' : 'Presenta el código QR al llegar al evento.'}</Text>
             </View>
           </View>
 
@@ -211,20 +213,20 @@ export default function MyTicketsScreen() {
             >
               <MaterialCommunityIcons name="wifi-off" size={20} color={colors.warningBorder} />
               <View style={styles.introCopy}>
-                <Text style={[styles.offlineText, { color: colors.textPrimary }]}>Sin conexión: mostrando tus entradas guardadas</Text>
+                <Text style={[styles.offlineText, { color: colors.textPrimary }]}>{english ? 'Offline: showing your saved tickets' : 'Sin conexión: mostrando tus entradas guardadas'}</Text>
                 <TouchableOpacity
                   style={styles.inlineAction}
                   onPress={() => void handleRefresh()}
                   accessibilityRole="button"
                   hitSlop={8}
                 >
-                  <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar</Text>
+                  <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>{english ? 'Retry' : 'Reintentar'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ) : showingSaved ? (
             <Text style={[styles.stateText, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
-              Actualizando tus entradas…
+              {english ? 'Updating your tickets…' : 'Actualizando tus entradas…'}
             </Text>
           ) : null}
 
@@ -234,7 +236,7 @@ export default function MyTicketsScreen() {
               <TicketCredential
                 key={ticket.id}
                 ticket={ticket}
-                title={event?.title ?? 'Entrada a tu nombre'}
+                title={event?.title ?? (english ? 'Ticket in your name' : 'Entrada a tu nombre')}
                 event={event}
               />
             );
@@ -245,41 +247,43 @@ export default function MyTicketsScreen() {
               accessibilityRole="button"
               onPress={() => void heldQuery.refetch()}
             >
-              <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar cargar entradas a tu nombre</Text>
+              <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>{english ? 'Retry loading tickets in your name' : 'Reintentar cargar entradas a tu nombre'}</Text>
             </TouchableOpacity>
           ) : null}
 
           {!showingSaved && (ordersQuery.isLoading || (heldQuery.isLoading && orders.length === 0)) ? (
             <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
-              <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel="Cargando mis entradas" />
-              <Text style={[styles.stateText, { color: colors.textSecondary }]}>Cargando tus entradas…</Text>
+              <ActivityIndicator size="large" color={colors.actionPrimary} accessibilityLabel={english ? 'Loading my tickets' : 'Cargando mis entradas'} />
+              <Text style={[styles.stateText, { color: colors.textSecondary }]}>{english ? 'Loading your tickets…' : 'Cargando tus entradas…'}</Text>
             </View>
           ) : ordersQuery.isError && !hasAnyOrders ? (
             <View style={[styles.stateBox, { backgroundColor: colors.surface }]} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-circle-outline" size={34} color={colors.danger} />
-              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>No pudimos cargar tus entradas</Text>
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{english ? 'We couldn’t load your tickets' : 'No pudimos cargar tus entradas'}</Text>
               <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-                Comprueba tu conexión y vuelve a intentarlo. Cuando carguen, las guardaremos en este teléfono para mostrarlas sin conexión.
+                {english
+                  ? 'Check your connection and try again. Once they load, we’ll save them on this phone so you can see them offline.'
+                  : 'Comprueba tu conexión y vuelve a intentarlo. Cuando carguen, las guardaremos en este teléfono para mostrarlas sin conexión.'}
               </Text>
               <TouchableOpacity
                 style={[styles.retryButton, { borderColor: colors.actionPrimary }]}
                 onPress={() => void ordersQuery.refetch()}
                 accessibilityRole="button"
               >
-                <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>Reintentar</Text>
+                <Text style={[styles.retryButtonText, { color: colors.actionPrimary }]}>{english ? 'Retry' : 'Reintentar'}</Text>
               </TouchableOpacity>
             </View>
           ) : orders.length === 0 && additionalTickets.length === 0 && !heldUnavailable ? (
             <View style={[styles.stateBox, { backgroundColor: colors.surface }]}>
               <MaterialCommunityIcons name="ticket-outline" size={42} color={colors.textSecondary} />
-              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>Aún no tienes entradas</Text>
-              <Text style={[styles.stateText, { color: colors.textSecondary }]}>Explora los próximos eventos y encuentra tu siguiente plan.</Text>
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{english ? 'You don’t have tickets yet' : 'Aún no tienes entradas'}</Text>
+              <Text style={[styles.stateText, { color: colors.textSecondary }]}>{english ? 'Browse upcoming events and find your next plan.' : 'Explora los próximos eventos y encuentra tu siguiente plan.'}</Text>
               <TouchableOpacity
                 style={[styles.primaryButton, { backgroundColor: colors.actionPrimary }]}
                 onPress={() => router.replace('/(tabs)/events')}
                 accessibilityRole="button"
               >
-                <Text style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>Explorar eventos</Text>
+                <Text style={[styles.primaryButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'Browse events' : 'Explorar eventos'}</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -289,15 +293,15 @@ export default function MyTicketsScreen() {
                 const liveEvent = liveEventById.get(String(order.eventId));
                 return (
                   <View key={order.id} style={[styles.orderGroup, { backgroundColor: colors.surface }]}>
-                    <TicketOrderCard order={order} eventTitle={event?.title ?? 'Evento TDF'} event={event} />
+                    <TicketOrderCard order={order} eventTitle={event?.title ?? (english ? 'TDF event' : 'Evento TDF')} event={event} />
                     {liveEvent ? (
                       <TouchableOpacity
                         style={[styles.eventButton, { borderTopColor: colors.borderSubtle }]}
                         onPress={() => router.push({ pathname: '/eventDetail', params: { eventId: String(liveEvent.id) } })}
                         accessibilityRole="button"
-                        accessibilityLabel={`Ver detalles de ${liveEvent.title}`}
+                        accessibilityLabel={english ? `View details for ${liveEvent.title}` : `Ver detalles de ${liveEvent.title}`}
                       >
-                        <Text style={[styles.eventButtonText, { color: colors.actionPrimary }]}>Ver evento</Text>
+                        <Text style={[styles.eventButtonText, { color: colors.actionPrimary }]}>{english ? 'View event' : 'Ver evento'}</Text>
                         <MaterialCommunityIcons name="arrow-right" size={18} color={colors.actionPrimary} />
                       </TouchableOpacity>
                     ) : null}

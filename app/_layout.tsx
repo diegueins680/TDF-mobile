@@ -21,6 +21,7 @@ import { useAppTheme } from '../src/theme/ThemeProvider';
 import { useAuth } from '../src/providers/AuthProvider';
 import { useUserSettings } from '../src/providers/UserSettingsProvider';
 import { FeatureAccessNotice } from '../src/components/FeatureAccessNotice';
+import { LeaveUnavailableDestination } from '../src/components/LeaveUnavailableDestination';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { NetworkBanner } from '../src/providers/NetworkProvider';
 import { evaluateFeatureAccess, getFeaturesByMobilePath } from '../src/features/featureRegistry';
@@ -181,6 +182,7 @@ function MobileRouteGuard({ children }: { children: ReactNode }) {
           ? 'This route is not registered as a user-facing destination.'
           : 'Esta ruta no está registrada como destino para usuarios.'}
       </Text>
+      <LeaveUnavailableDestination locale={locale} />
     </View>
   );
 }

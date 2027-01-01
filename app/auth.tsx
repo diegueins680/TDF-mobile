@@ -58,6 +58,7 @@ import {
 import { evaluateFeatureAccess, getFeaturesByMobilePath } from '../src/features/featureRegistry';
 import { authCopy, onboardingLanguage } from '../src/localization/onboardingCopy';
 import { isValidSignupPassword } from '../src/lib/passwordPolicy';
+import { openInAppPage } from '../src/lib/openInAppPage';
 import { readEventRsvpIntent } from '../src/lib/eventRsvpIntent';
 import { safeInternalRoute } from '../src/navigation/deepLinks';
 
@@ -904,13 +905,13 @@ export default function AuthScreen() {
                   <View style={styles.legalLinks}>
                     <TouchableOpacity accessibilityRole="link" onPress={() => {
                       setPolicyError(false);
-                      void Linking.openURL(`https://www.tdfrecords.net/account/terms${language === 'en' ? '' : '-es'}.html`).catch(() => setPolicyError(true));
+                      void openInAppPage(`https://www.tdfrecords.net/account/terms${language === 'en' ? '' : '-es'}.html`).catch(() => setPolicyError(true));
                     }}>
                       <Text style={styles.legalLink}>{copy.terms}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="link" onPress={() => {
                       setPolicyError(false);
-                      void Linking.openURL(`https://www.tdfrecords.net/account/privacy${language === 'en' ? '' : '-es'}.html`).catch(() => setPolicyError(true));
+                      void openInAppPage(`https://www.tdfrecords.net/account/privacy${language === 'en' ? '' : '-es'}.html`).catch(() => setPolicyError(true));
                     }}>
                       <Text style={styles.legalLink}>{copy.privacy}</Text>
                     </TouchableOpacity>
@@ -1148,7 +1149,7 @@ export default function AuthScreen() {
                     {copy.sessionStorageUnconfirmed}
                   </Text>
                 ) : null}
-                <TouchableOpacity
+                {(hasToken || signingOut || signOutFailed) ? <TouchableOpacity
                   style={[styles.ghostButton, (signingOut || (!hasToken && !signOutFailed)) && styles.buttonDisabled]}
                   onPress={() => {
                     void handleClearSession();
@@ -1160,7 +1161,7 @@ export default function AuthScreen() {
                   <Text style={styles.ghostButtonText}>
                     {signingOut ? copy.signingOut : signOutFailed ? copy.retrySignOut : copy.signOut}
                   </Text>
-                </TouchableOpacity>
+                </TouchableOpacity> : null}
               </>
             )}
           </View> : null}

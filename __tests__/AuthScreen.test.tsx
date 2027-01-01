@@ -25,6 +25,10 @@ const mockUpdateOnboardingIntent = jest.fn();
 const mockIsCurrentAuthToken = jest.fn();
 let mockApiAuthToken: string | undefined;
 const mockOpenURL = jest.spyOn(Linking, 'openURL');
+// Policy pages open in the in-app browser; the helper is exercised in its own test.
+jest.mock('../src/lib/openInAppPage', () => ({
+  openInAppPage: (url: string) => jest.requireActual('react-native').Linking.openURL(url),
+}));
 let mockAuthConfig = {
   GOOGLE_WEB_CLIENT_ID: 'web-client-id.apps.googleusercontent.com',
   GOOGLE_IOS_CLIENT_ID: 'ios-client-id.apps.googleusercontent.com',

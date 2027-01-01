@@ -14,6 +14,10 @@ const mockSetQueryData = jest.fn();
 const mockMutate = jest.fn();
 const mockInvalidateQueries = jest.fn();
 const mockCapture = jest.fn();
+const mockPush = jest.fn();
+const mockRoute = { eventId: '42', utm_campaign: 'event_rsvp', utm_source: 'tdf_web' };
+let mockPrevious: { status: string; showOnProfile: boolean } | null | undefined;
+let mockPublic: boolean;
 type FirstValueCompletionArgs = [
   string | null | undefined,
   string,
@@ -27,7 +31,9 @@ const mockRecordMomentReactionFirstValue = jest.fn<
 >(async () => false);
 const mockMutationOptions: Array<{
   mutationFn?: (variables: unknown) => Promise<unknown>;
-  onSuccess?: (result: unknown, variables: unknown) => void;
+  onMutate?: (variables: unknown) => Promise<string | undefined>;
+  onSuccess?: (result: unknown, variables: unknown, nonce?: string) => void;
+  onSettled?: () => void;
 }> = [];
 
 function publicationScope() {
@@ -54,12 +60,12 @@ jest.mock('@tanstack/react-query', () => ({
     mockMutationOptions.push(options);
     return { mutate: mockMutate, isPending: false };
   }),
-  useQueryClient: jest.fn(() => ({ invalidateQueries: mockInvalidateQueries, setQueryData: mockSetQueryData })),
+  useQueryClient: jest.fn(() => ({ invalidateQueries: mockInvalidateQueries, cancelQueries: jest.fn(), setQueryData: mockSetQueryData })),
 }));
 
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ eventId: '42' }),
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useLocalSearchParams: () => mockRoute,
+  useRouter: () => ({ back: jest.fn(), push: mockPush }),
 }));
 
 jest.mock('expo-image-picker', () => ({
@@ -169,8 +175,10 @@ describe('EventDetail moments tab', () => {
     jest.clearAllMocks();
     mockMutationOptions.length = 0;
     mockSetQueryData.mockImplementation((_key, update) => {
-      if (mockMomentFeed !== null) mockMomentFeed = typeof update === 'function' ? update(mockMomentFeed) : update;
+      if (_key[0] === 'event-moments' && mockMomentFeed !== null) mockMomentFeed = typeof update === 'function' ? update(mockMomentFeed) : update;
     });
+    mockPrevious = { status: 'INTERESTED', showOnProfile: false };
+    mockPublic = true;
 
     useQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) => {
       if (queryKey[0] === 'event') {
@@ -195,6 +203,7 @@ describe('EventDetail moments tab', () => {
             artists: [
               {
                 id: '99',
+                lineupProfileId: '99',
                 partyId: '55',
                 name: 'Demo Artist',
                 genres: ['rock'],
@@ -204,7 +213,7 @@ describe('EventDetail moments tab', () => {
             ],
             createdBy: '7',
             isPublic: true,
-            publicListable: true,
+            publicListable: mockPublic,
             rsvpEligible: true,
             rsvpCount: 2,
             createdAt: '2026-04-01T00:00:00.000Z',
@@ -217,8 +226,11 @@ describe('EventDetail moments tab', () => {
 
       if (queryKey[0] === 'event-moment-capability') return { data: mockExtendedMoments };
 
+      if (queryKey[0] === 'verified-lineup') {
+        return { data: ['55'], isSuccess: true };
+      }
       if (queryKey[0] === 'event-rsvps') {
-        return { data: { status: 'INTERESTED', showOnProfile: false }, isLoading: false };
+        return { data: mockPrevious, isSuccess: mockPrevious !== undefined, isLoading: false };
       }
 
       if (queryKey[0] === 'event-rsvp-summary') {
@@ -599,7 +611,95 @@ describe('EventDetail moments tab', () => {
     expect(screen.getByLabelText('Mostrar mi asistencia en mi perfil').props.value).toBe(false);
 
     fireEvent.press(screen.getByText('✓ Voy'));
-    expect(mockMutate).toHaveBeenCalledWith({ status: 'GOING', profile: false });
+    expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'GOING', profile: false, intent: 'response', previous: 'INTERESTED',
+    }));
+  });
+
+  it.each([false, true])('retires a failed guest RSVP after a manual decline unless replaced (%s)', async (replaced) => {
+    const storage = jest.mocked(require('@react-native-async-storage/async-storage'));
+    const createdAt = Date.now();
+    const pending = {
+      version: 1, eventId: '42', nonce: 'guest-test-123', status: 'GOING', showOnProfile: false,
+      returnTo: '/eventos/42', origin: 'public_event_detail', sharedAttribution: true,
+      createdAt, expiresAt: createdAt + 30 * 60 * 1000,
+    };
+    storage.getItem.mockResolvedValue(JSON.stringify(pending));
+    try {
+      mockPrevious = null;
+      render(<EventDetailScreen />);
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ nonce: pending.nonce })));
+      const mutation = mockMutationOptions[0];
+      mutation.onSettled?.(); // Automatic write failed.
+      fireEvent.press(screen.getAllByRole('radio')[2]);
+      const manual = mockMutate.mock.calls[1][0];
+      expect(manual.status).toBe('NOT_GOING');
+      const nonce = await mutation.onMutate?.(manual);
+      expect(nonce).toBe(pending.nonce);
+      if (replaced) storage.getItem.mockResolvedValue(JSON.stringify({ ...pending, nonce: 'new-guest-choice' }));
+      await act(async () => {
+        await mutation.onSuccess?.({ eventId: '42', status: 'NOT_GOING', showOnProfile: false }, manual, nonce);
+      });
+      const removals = storage.removeItem.mock.calls.filter(([key]: [string]) => key === '@tdf/event-rsvp-intent/v1');
+      expect(removals).toHaveLength(replaced ? 0 : 1);
+    } finally {
+      storage.getItem.mockReset();
+    }
+  });
+
+  it('keeps the credit as text when no public artist can be verified', () => {
+    const standard = useQuery.getMockImplementation()!;
+    useQuery.mockImplementation((options) => options.queryKey[0] === 'verified-lineup'
+      ? { data: [], isSuccess: true } : standard(options));
+    render(<EventDetailScreen />);
+    expect(screen.queryByLabelText('Ver artista: Demo Artist')).toBeNull();
+    expect(screen.getByText('Demo Artist')).toBeTruthy();
+  });
+
+  it('opens the native lineup profile by social artist ID without following automatically', () => {
+    render(<EventDetailScreen />);
+    fireEvent.press(screen.getByLabelText('Ver artista: Demo Artist'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/artistDetail', params: { artistId: '99' } });
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'NOT_GOING', true, false],
+    [null, 'GOING', true, true],
+    ['NOT_GOING', 'INTERESTED', true, true],
+    ['INTERESTED', 'GOING', true, false],
+    [undefined, 'GOING', true, false],
+    [null, 'GOING', false, false],
+  ] as const)('observes a shared response from %s to %s, public %s', async (previous, status, visible, converts) => {
+    mockPrevious = previous ? { status: previous, showOnProfile: false } : previous;
+    mockPublic = visible;
+    render(<EventDetailScreen />);
+    fireEvent.press(screen.getByText('✓ Voy'));
+    const input = mockMutate.mock.calls[0][0];
+    const receipt = { eventId: '42', status, showOnProfile: false };
+    await act(async () => {
+      await mockMutationOptions[0].onSuccess?.(receipt, input);
+      await mockMutationOptions[0].onSuccess?.(receipt, input);
+    });
+    expect(mockSetQueryData).toHaveBeenCalledWith(['event-rsvps', '7', '42'], receipt);
+    const conversions = mockCapture.mock.calls.filter(([name]) => name === 'event_shared_visit_to_rsvp');
+    expect(conversions).toHaveLength(converts ? 1 : 0);
+    expect(mockCapture.mock.calls.some(([name]) => name === 'event_share_prompt_shown')).toBe(converts);
+    if (converts) expect(conversions[0][1].rsvp_status).toBe(status === 'GOING' ? 'accepted' : 'maybe');
+  });
+
+  it('does not count privacy edits or a late response from a retired session', async () => {
+    render(<EventDetailScreen />);
+    fireEvent(screen.getByLabelText('Mostrar mi asistencia en mi perfil'), 'valueChange', true);
+    const input = mockMutate.mock.calls[0][0];
+    expect(input.intent).toBe('privacy');
+    const receipt = { eventId: '42', status: 'INTERESTED', showOnProfile: true };
+    await act(async () => {
+      await mockMutationOptions[0].onSuccess?.(receipt, { ...input, previous: null });
+      await mockMutationOptions[0].onSuccess?.(receipt, { ...input, intent: 'response', previous: null, stillOwns: () => false });
+    });
+    expect(mockSetQueryData).toHaveBeenCalledTimes(1);
+    expect(mockCapture.mock.calls.some(([name]) => ['event_shared_visit_to_rsvp', 'event_share_prompt_shown'].includes(name))).toBe(false);
   });
 
   it('renders the social feed when switching to Momentos', () => {

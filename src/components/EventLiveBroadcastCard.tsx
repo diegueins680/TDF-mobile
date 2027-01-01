@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../theme/ThemeProvider';
+import { useOptionalUserSettings } from '../providers/UserSettingsProvider';
 import type { EventLiveBroadcast } from '../types';
 
 type EventLiveBroadcastCardProps = {
@@ -24,6 +25,7 @@ export function EventLiveBroadcastCard({
   onEnd,
 }: EventLiveBroadcastCardProps) {
   const { colors } = useAppTheme();
+  const english = useOptionalUserSettings()?.locale?.startsWith('en') ?? false;
   const isLive = broadcast.status === 'live';
   const canEnd = isLive && !!currentPartyId && broadcast.broadcasterPartyId === currentPartyId;
   const hasPlayback = isExternalPlaybackUrl(broadcast.playbackUrl);
@@ -39,7 +41,9 @@ export function EventLiveBroadcastCard({
       <View style={styles.header}>
         <View
           style={styles.statusRow}
-          accessibilityLabel={`Estado: ${isLive ? 'En vivo' : 'Finalizado'}, ${broadcast.viewerCount} espectadores`}
+          accessibilityLabel={english
+            ? `Status: ${isLive ? 'Live' : 'Ended'}, ${broadcast.viewerCount} viewers`
+            : `Estado: ${isLive ? 'En vivo' : 'Finalizado'}, ${broadcast.viewerCount} espectadores`}
         >
           <View
             style={[
@@ -51,12 +55,12 @@ export function EventLiveBroadcastCard({
             maxFontSizeMultiplier={1.5}
             style={[styles.statusText, { color: isLive ? colors.danger : colors.textSecondary }]}
           >
-            {isLive ? 'En vivo' : 'Finalizado'}
+            {isLive ? (english ? 'Live' : 'En vivo') : (english ? 'Ended' : 'Finalizado')}
           </Text>
         </View>
         <View
           style={[styles.viewerBadge, { backgroundColor: colors.borderSubtle }]}
-          accessibilityLabel={`${broadcast.viewerCount} espectadores`}
+          accessibilityLabel={`${broadcast.viewerCount} ${english ? 'viewers' : 'espectadores'}`}
         >
           <MaterialCommunityIcons name="eye-outline" size={14} color={colors.textSecondary} />
           <Text maxFontSizeMultiplier={1.5} style={[styles.viewerText, { color: colors.textSecondary }]}>
@@ -67,7 +71,7 @@ export function EventLiveBroadcastCard({
 
       <Text maxFontSizeMultiplier={1.5} style={[styles.title, { color: colors.textPrimary }]}>{broadcast.title}</Text>
       <Text maxFontSizeMultiplier={1.5} style={[styles.meta, { color: colors.textSecondary }]}>
-        Fanclub de {broadcast.artistName} · {broadcast.broadcasterName}
+        {english ? `${broadcast.artistName} fan club` : `Fanclub de ${broadcast.artistName}`} · {broadcast.broadcasterName}
       </Text>
       {broadcast.description ? (
         <Text maxFontSizeMultiplier={1.5} style={[styles.description, { color: colors.textSecondary }]}>
@@ -77,7 +81,7 @@ export function EventLiveBroadcastCard({
 
       <View style={styles.detailRow}>
         <View style={styles.detail}>
-          <Text maxFontSizeMultiplier={1.5} style={[styles.detailLabel, { color: colors.textSecondary }]}>Inicio</Text>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.detailLabel, { color: colors.textSecondary }]}>{english ? 'Started' : 'Inicio'}</Text>
           <Text maxFontSizeMultiplier={1.5} style={[styles.detailValue, { color: colors.textPrimary }]}>
             {new Date(broadcast.startedAt).toLocaleTimeString([], {
               hour: '2-digit',
@@ -86,7 +90,7 @@ export function EventLiveBroadcastCard({
           </Text>
         </View>
         <View style={styles.detail}>
-          <Text maxFontSizeMultiplier={1.5} style={[styles.detailLabel, { color: colors.textSecondary }]}>Artista</Text>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.detailLabel, { color: colors.textSecondary }]}>{english ? 'Artist' : 'Artista'}</Text>
           <Text maxFontSizeMultiplier={1.5} style={[styles.detailValue, { color: colors.textPrimary }]} numberOfLines={1}>
             {broadcast.artistName}
           </Text>
@@ -103,11 +107,11 @@ export function EventLiveBroadcastCard({
           onPress={() => onWatch(broadcast)}
           disabled={!hasPlayback}
           accessibilityRole="button"
-          accessibilityLabel={`Ver transmisión de ${broadcast.title}`}
+          accessibilityLabel={english ? `Watch ${broadcast.title}` : `Ver transmisión de ${broadcast.title}`}
           accessibilityState={{ disabled: !hasPlayback }}
         >
           <MaterialCommunityIcons name="play-circle-outline" size={18} color={colors.dangerActionContrast} />
-          <Text maxFontSizeMultiplier={1.5} style={[styles.watchButtonText, { color: colors.dangerActionContrast }]}>Ver</Text>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.watchButtonText, { color: colors.dangerActionContrast }]}>{english ? 'Watch' : 'Ver'}</Text>
         </TouchableOpacity>
         {canEnd ? (
           <TouchableOpacity
@@ -119,10 +123,10 @@ export function EventLiveBroadcastCard({
             onPress={() => onEnd(broadcast)}
             disabled={ending}
             accessibilityRole="button"
-            accessibilityLabel="Terminar transmisión"
+            accessibilityLabel={english ? 'End stream' : 'Terminar transmisión'}
           >
             <Text maxFontSizeMultiplier={1.5} style={[styles.endButtonText, { color: colors.danger }]}>
-              {ending ? 'Cerrando...' : 'Terminar'}
+              {ending ? (english ? 'Ending...' : 'Cerrando...') : (english ? 'End' : 'Terminar')}
             </Text>
           </TouchableOpacity>
         ) : null}

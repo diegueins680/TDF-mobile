@@ -40,7 +40,8 @@ jest.mock('../src/api/taxonomy', () => ({ Taxonomy: { filterOptions: jest.fn() }
 
 jest.mock('../src/analytics/AnalyticsProvider', () => ({ useAnalytics: () => ({ capture: jest.fn() }) }));
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ token: null }) }));
-jest.mock('../src/providers/UserSettingsProvider', () => ({ useUserSettings: () => ({ locale: 'es' }) }));
+let mockLocale = 'es';
+jest.mock('../src/providers/UserSettingsProvider', () => ({ useUserSettings: () => ({ locale: mockLocale }) }));
 jest.mock('../src/theme/ThemeProvider', () => ({
   useAppTheme: () => ({ colors: {
     canvas: '#fff', surfaceRaised: '#fff', surface: '#fff', selected: '#eee', infoSurface: '#eef',
@@ -66,6 +67,7 @@ const lastSearch = () => searchMock.mock.calls[searchMock.mock.calls.length - 1]
 describe('Directory taxonomy filters', () => {
   beforeEach(async () => {
     mockRouteParams = {};
+    mockLocale = 'es';
     await AsyncStorage.clear();
     resetSharedTaxonomyStateForTests();
     searchMock.mockReset();
@@ -154,5 +156,34 @@ describe('Directory taxonomy filters', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Usar los filtros generales' }));
     await waitFor(() => expect(lastSearch()).toEqual(expect.objectContaining({ genreIds: [], cityIds: [] })));
     expect(screen.queryByText('Esta sección usa sus propios filtros.')).toBeNull();
+  });
+
+  it('shows the directory in English when English is selected', async () => {
+    mockLocale = 'en';
+    renderScreen();
+    expect(await screen.findByText('Find your next music connection')).toBeTruthy();
+    expect(screen.getByLabelText('Search the music directory')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Bassist, producer, studio, concert…')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More filters' })).toBeTruthy();
+    expect(screen.getByText('My profiles and listings')).toBeTruthy();
+    expect(screen.getByText('0 results')).toBeTruthy();
+    expect(screen.getByText('Save search')).toBeTruthy();
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    expect(screen.queryByText('Más filtros')).toBeNull();
+    expect(screen.queryByText('Guardar búsqueda')).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: 'More filters' }));
+    expect(await screen.findByText('Use my location')).toBeTruthy();
+    expect(screen.getByText('Remote')).toBeTruthy();
+    expect(screen.getByText('Available')).toBeTruthy();
+  });
+
+  it('shows the search failure and retry in English', async () => {
+    mockLocale = 'en';
+    searchMock.mockRejectedValue(new Error('offline'));
+    renderScreen();
+    expect(await screen.findByText('We couldn’t load the results')).toBeTruthy();
+    expect(screen.getByText('Check your connection and try again.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });

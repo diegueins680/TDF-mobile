@@ -24,6 +24,7 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
   const analytics = useAnalytics();
   const { locale, timezone } = useUserSettings();
   const savedCopy = savedEventCopy[eventExperienceLanguage(locale)];
+  const english = eventExperienceLanguage(locale) === 'en';
   const { colors } = useAppTheme();
   const [imageError, setImageError] = useState(false);
 
@@ -46,7 +47,7 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
     || formatDay(startDate) === formatDay(endDate)
     || endDate.getTime() - startDate.getTime() < 24 * 60 * 60 * 1000;
 
-  const a11yLabel = `${event.title}, ${startLabel}${event.venue ? ` en ${event.venue.name}` : ''}`;
+  const a11yLabel = `${event.title}, ${startLabel}${event.venue ? ` ${english ? 'at' : 'en'} ${event.venue.name}` : ''}`;
   const hasTicketAction =
     Boolean(event.ticketUrl) ||
     isEventTicketPurchaseEligible(event);
@@ -81,7 +82,7 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
 
           {event.artists && event.artists.length > 0 && (
             <View style={styles.artists}>
-              <Text style={[styles.artistsLabel, { color: colors.textSecondary }]}>Artistas:</Text>
+              <Text style={[styles.artistsLabel, { color: colors.textSecondary }]}>{english ? 'Artists:' : 'Artistas:'}</Text>
               <Text style={[styles.artistsList, { color: colors.textPrimary }]}>
                 {event.artists.map(a => a.name).join(', ')}
               </Text>
@@ -118,10 +119,10 @@ function EventCardComponent({ event, onPress, saved = false, onToggleSaved, save
             style={[styles.ticketButton, { backgroundColor: colors.actionPrimary }]}
             onPress={handleTicketPress}
             accessibilityRole="button"
-            accessibilityLabel={`Ver entradas para ${event.title}`}
-            accessibilityHint="Abre el checkout del evento"
+            accessibilityLabel={english ? `View tickets for ${event.title}` : `Ver entradas para ${event.title}`}
+            accessibilityHint={english ? 'Opens the event checkout' : 'Abre el checkout del evento'}
           >
-            <Text style={[styles.ticketButtonText, { color: colors.actionPrimaryContrast }]}>Ver entradas</Text>
+            <Text style={[styles.ticketButtonText, { color: colors.actionPrimaryContrast }]}>{english ? 'View tickets' : 'Ver entradas'}</Text>
             <Text style={[styles.ticketButtonArrow, { color: colors.actionPrimaryContrast }]}>→</Text>
           </TouchableOpacity>
         </View>

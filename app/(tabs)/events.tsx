@@ -43,6 +43,106 @@ import { useSurfaceTaxonomyFilters, useTaxonomyFilterOptions } from '../../src/f
 import { resolveEventTimeZone } from '../../src/lib/time';
 import { describeApiError } from '../../src/api/client';
 
+
+const EVENTS_SCREEN_COPY = {
+  es: {
+    pendingSyncTitle: 'Cambio pendiente de sincronización',
+    pendingSyncBody: 'Lo guardamos en este dispositivo y lo sincronizaremos con tu cuenta cuando vuelva la conexión.',
+    saveQueueFailed: 'El cambio no se pudo guardar ni poner en cola. Comprueba la sesión y el almacenamiento e inténtalo nuevamente.',
+    citiesSaveFailed: 'No pudimos guardar tus ciudades',
+    tryAgain: 'Inténtalo de nuevo.',
+    citiesLoadFailed: 'No pudimos cargar tus ciudades',
+    checkConnection: 'Comprueba tu conexión e inténtalo nuevamente.',
+    missingCityTitle: 'Falta la ciudad',
+    missingCityBody: 'Escribe el nombre de la ciudad.',
+    invalidCountryTitle: 'País inválido',
+    invalidCountryBody: 'Usa el código ISO de dos letras, por ejemplo EC, CO o MX.',
+    savedLoadFailedBody: 'Comprueba tu conexión, sesión y almacenamiento e inténtalo nuevamente.',
+    loadFailed: 'No se pudieron cargar los eventos',
+    retryLabel: 'Reintentar cargar eventos',
+    title: 'Eventos',
+    viewList: 'Ver en lista',
+    viewCalendar: 'Ver en calendario',
+    manageCitiesLabel: 'Administrar ciudades suscritas',
+    cities: 'Ciudades',
+    searchPlaceholder: 'Buscar eventos, artistas o ciudades',
+    myCitiesLabel: 'Ver eventos de mis ciudades',
+    myCities: 'Mis ciudades',
+    allCitiesLabel: 'Ver eventos de todas las ciudades',
+    allCities: 'Todas',
+    allEventsLabel: 'Mostrar todos los eventos',
+    allEvents: 'Todos',
+    savedTab: (count: number) => `Guardados (${count})`,
+    noEventsOnDate: 'No hay eventos en esta fecha',
+    noSearchMatches: 'No encontramos eventos que coincidan con tu búsqueda',
+    addCitiesEmpty: 'Añade ciudades para ver los eventos que ocurren cerca de ti',
+    noUpcoming: 'No hay próximos eventos publicados',
+    chooseCitiesLabel: 'Elegir ciudades para seguir eventos',
+    chooseCities: 'Elegir ciudades',
+    yourCities: 'Tus ciudades',
+    cityImportNote: 'Importaremos eventos de estas ciudades cada seis horas.',
+    closeCitiesLabel: 'Cerrar selector de ciudades',
+    close: 'Cerrar',
+    removeCityLabel: (city: string) => `Quitar ${city}`,
+    noCities: 'Todavía no sigues ninguna ciudad.',
+    cityPlaceholder: 'Ciudad',
+    cityNameLabel: 'Nombre de ciudad',
+    countryCodeLabel: 'Código de país',
+    addCityLabel: 'Añadir ciudad a la lista',
+    add: 'Añadir',
+    saveCitiesLabel: 'Guardar ciudades suscritas',
+    saveCities: 'Guardar ciudades',
+  },
+  en: {
+    pendingSyncTitle: 'Change waiting to sync',
+    pendingSyncBody: 'We saved it on this device and will sync it with your account when the connection is back.',
+    saveQueueFailed: 'The change could not be saved or queued. Check your session and storage and try again.',
+    citiesSaveFailed: 'We couldn’t save your cities',
+    tryAgain: 'Please try again.',
+    citiesLoadFailed: 'We couldn’t load your cities',
+    checkConnection: 'Check your connection and try again.',
+    missingCityTitle: 'City missing',
+    missingCityBody: 'Type the name of the city.',
+    invalidCountryTitle: 'Invalid country',
+    invalidCountryBody: 'Use the two-letter ISO code, for example EC, CO or MX.',
+    savedLoadFailedBody: 'Check your connection, session and storage and try again.',
+    loadFailed: 'Events could not be loaded',
+    retryLabel: 'Retry loading events',
+    title: 'Events',
+    viewList: 'View as list',
+    viewCalendar: 'View as calendar',
+    manageCitiesLabel: 'Manage followed cities',
+    cities: 'Cities',
+    searchPlaceholder: 'Search events, artists or cities',
+    myCitiesLabel: 'Show events in my cities',
+    myCities: 'My cities',
+    allCitiesLabel: 'Show events in all cities',
+    allCities: 'All',
+    allEventsLabel: 'Show all events',
+    allEvents: 'All',
+    savedTab: (count: number) => `Saved (${count})`,
+    noEventsOnDate: 'No events on this date',
+    noSearchMatches: 'No events match your search',
+    addCitiesEmpty: 'Add cities to see the events happening near you',
+    noUpcoming: 'No upcoming events published',
+    chooseCitiesLabel: 'Choose cities to follow events',
+    chooseCities: 'Choose cities',
+    yourCities: 'Your cities',
+    cityImportNote: 'We’ll import events from these cities every six hours.',
+    closeCitiesLabel: 'Close city selector',
+    close: 'Close',
+    removeCityLabel: (city: string) => `Remove ${city}`,
+    noCities: 'You’re not following any city yet.',
+    cityPlaceholder: 'City',
+    cityNameLabel: 'City name',
+    countryCodeLabel: 'Country code',
+    addCityLabel: 'Add city to the list',
+    add: 'Add',
+    saveCitiesLabel: 'Save followed cities',
+    saveCities: 'Save cities',
+  },
+};
+
 type ViewMode = 'calendar' | 'list';
 type EventScope = 'all' | 'saved';
 type DiscoveryScope = 'subscribed' | 'all';
@@ -70,6 +170,7 @@ export default function EventsScreen() {
   const ownsParty = usePartyOwnership(partyId);
   const { locale, timezone, countryCode } = useUserSettings();
   const savedCopy = savedEventCopy[eventExperienceLanguage(locale)];
+  const copy = EVENTS_SCREEN_COPY[eventExperienceLanguage(locale)];
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [eventScope, setEventScope] = useState<EventScope>('all');
   const [discoveryScope, setDiscoveryScope] = useState<DiscoveryScope>('subscribed');
@@ -166,8 +267,8 @@ export default function EventsScreen() {
       void impactLight();
       if (!serverAcknowledged) {
         Alert.alert(
-          'Cambio pendiente de sincronización',
-          'Lo guardamos en este dispositivo y lo sincronizaremos con tu cuenta cuando vuelva la conexión.',
+          copy.pendingSyncTitle,
+          copy.pendingSyncBody,
         );
         return;
       }
@@ -187,7 +288,7 @@ export default function EventsScreen() {
       if (!ownsParty(ownerPartyId)) return;
       Alert.alert(
         savedCopy.updateFailureTitle,
-        'El cambio no se pudo guardar ni poner en cola. Comprueba la sesión y el almacenamiento e inténtalo nuevamente.',
+        copy.saveQueueFailed,
       );
     },
   });
@@ -206,8 +307,8 @@ export default function EventsScreen() {
     },
     onError: (error) => {
       Alert.alert(
-        'No pudimos guardar tus ciudades',
-        describeApiError(error, 'Inténtalo de nuevo.'),
+        copy.citiesSaveFailed,
+        describeApiError(error, copy.tryAgain),
       );
     },
   });
@@ -215,8 +316,8 @@ export default function EventsScreen() {
   const openCityModal = useCallback(() => {
     if (citySubscriptionsQuery.isError) {
       Alert.alert(
-        'No pudimos cargar tus ciudades',
-        'Comprueba tu conexión e inténtalo nuevamente.',
+        copy.citiesLoadFailed,
+        copy.checkConnection,
       );
       return;
     }
@@ -228,6 +329,7 @@ export default function EventsScreen() {
     })));
     setShowCityModal(true);
   }, [
+    copy,
     citySubscriptionsQuery.data,
     citySubscriptionsQuery.isError,
     citySubscriptionsQuery.isLoading,
@@ -237,11 +339,11 @@ export default function EventsScreen() {
     const name = newCityName.trim();
     const countryCode = newCountryCode.trim().toUpperCase();
     if (!name) {
-      Alert.alert('Falta la ciudad', 'Escribe el nombre de la ciudad.');
+      Alert.alert(copy.missingCityTitle, copy.missingCityBody);
       return;
     }
     if (!/^[A-Z]{2}$/.test(countryCode)) {
-      Alert.alert('País inválido', 'Usa el código ISO de dos letras, por ejemplo EC, CO o MX.');
+      Alert.alert(copy.invalidCountryTitle, copy.invalidCountryBody);
       return;
     }
     const alreadyAdded = draftCities.some(
@@ -253,7 +355,7 @@ export default function EventsScreen() {
       setDraftCities((current) => [...current, { name, countryCode }]);
     }
     setNewCityName('');
-  }, [draftCities, newCityName, newCountryCode]);
+  }, [copy, draftCities, newCityName, newCountryCode]);
 
   const effectiveEvents = useMemo(() => {
     const source = eventScope === 'saved' ? savedEventsQuery.data?.events ?? [] : events ?? [];
@@ -331,7 +433,7 @@ export default function EventsScreen() {
       if (result.isError) {
         Alert.alert(
           savedCopy.loadFailureTitle,
-          'Comprueba tu conexión, sesión y almacenamiento e inténtalo nuevamente.',
+          copy.savedLoadFailedBody,
         );
       }
       return;
@@ -350,7 +452,7 @@ export default function EventsScreen() {
     } else {
       saveToggleMutation.mutate({ eventId, ownerPartyId: partyId });
     }
-  }, [partyId, saveToggleMutation, savedEventIds, savedEventIdsQuery, savedCopy, router]);
+  }, [copy, partyId, saveToggleMutation, savedEventIds, savedEventIdsQuery, savedCopy, router]);
 
   const isCardUpdating = useCallback((eventId: string) => (
     saveToggleMutation.isPending && saveToggleMutation.variables?.eventId === eventId
@@ -389,8 +491,8 @@ export default function EventsScreen() {
   if (listError) {
     return (
       <SafeAreaView style={styles.center} edges={['top']}>
-        <Text style={[styles.error, { color: colors.danger }]} accessibilityLiveRegion="polite">No se pudieron cargar los eventos</Text>
-        <Text style={[styles.errorHelper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">Comprueba tu conexión e inténtalo nuevamente.</Text>
+        <Text style={[styles.error, { color: colors.danger }]} accessibilityLiveRegion="polite">{copy.loadFailed}</Text>
+        <Text style={[styles.errorHelper, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">{copy.checkConnection}</Text>
         <TouchableOpacity
           style={[styles.retryButton, { backgroundColor: colors.actionPrimary }]}
           onPress={() => {
@@ -405,7 +507,7 @@ export default function EventsScreen() {
             }
           }}
           accessibilityRole="button"
-          accessibilityLabel="Reintentar cargar eventos"
+          accessibilityLabel={copy.retryLabel}
         >
           <Text style={[styles.retryButtonText, { color: colors.actionPrimaryContrast }]}>{savedCopy.retry}</Text>
         </TouchableOpacity>
@@ -423,10 +525,10 @@ export default function EventsScreen() {
       ) : null}
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.canvas }]}>
-        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">Eventos</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">{copy.title}</Text>
         <View style={styles.headerActions}>
           <View style={[styles.segmentGroup, styles.viewModeGroup, { borderColor: colors.borderSubtle }]} accessibilityRole="tablist">
-            {([['list', 'format-list-bulleted', 'Ver en lista'], ['calendar', 'calendar-month-outline', 'Ver en calendario']] as const).map(([mode, icon, label]) => (
+            {([['list', 'format-list-bulleted', copy.viewList], ['calendar', 'calendar-month-outline', copy.viewCalendar]] as const).map(([mode, icon, label]) => (
               <TouchableOpacity
                 key={mode}
                 style={[styles.viewModeButton, viewMode === mode && { backgroundColor: colors.actionPrimary }]}
@@ -448,9 +550,9 @@ export default function EventsScreen() {
             onPress={openCityModal}
             disabled={citySubscriptionsQuery.isLoading}
             accessibilityRole="button"
-            accessibilityLabel="Administrar ciudades suscritas"
+            accessibilityLabel={copy.manageCitiesLabel}
           >
-            <Text style={[styles.manageCitiesButtonText, { color: colors.actionPrimary }]}>Ciudades</Text>
+            <Text style={[styles.manageCitiesButtonText, { color: colors.actionPrimary }]}>{copy.cities}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -458,14 +560,14 @@ export default function EventsScreen() {
       {/* Search */}
       <View style={[styles.searchContainer, { backgroundColor: colors.surface }]}>
         <TextInput
-          placeholder="Buscar eventos, artistas o ciudades"
+          placeholder={copy.searchPlaceholder}
           placeholderTextColor={colors.textSecondary}
           value={searchFilter}
           onChangeText={setSearchFilter}
           style={[styles.searchInput, { borderColor: colors.borderSubtle, color: colors.textPrimary }]}
           autoCapitalize="none"
           autoCorrect={false}
-          accessibilityLabel="Buscar eventos, artistas o ciudades"
+          accessibilityLabel={copy.searchPlaceholder}
         />
         {isFetching && !isLoading ? <ActivityIndicator size="small" color={colors.actionPrimary} /> : null}
       </View>
@@ -488,22 +590,22 @@ export default function EventsScreen() {
             style={[styles.segment, discoveryScope === 'subscribed' && { backgroundColor: colors.actionPrimary }]}
             onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('subscribed'); }}
             accessibilityRole="tab"
-            accessibilityLabel="Ver eventos de mis ciudades"
+            accessibilityLabel={copy.myCitiesLabel}
             accessibilityState={{ selected: discoveryScope === 'subscribed' }}
           >
             <Text numberOfLines={1} style={[styles.segmentText, { color: discoveryScope === 'subscribed' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
-              Mis ciudades
+              {copy.myCities}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.segment, discoveryScope === 'all' && { backgroundColor: colors.actionPrimary }]}
             onPress={() => { setScopeChosenByUser(true); setDiscoveryScope('all'); }}
             accessibilityRole="tab"
-            accessibilityLabel="Ver eventos de todas las ciudades"
+            accessibilityLabel={copy.allCitiesLabel}
             accessibilityState={{ selected: discoveryScope === 'all' }}
           >
             <Text numberOfLines={1} style={[styles.segmentText, { color: discoveryScope === 'all' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
-              Todas
+              {copy.allCities}
             </Text>
           </TouchableOpacity>
         </View>
@@ -512,11 +614,11 @@ export default function EventsScreen() {
             style={[styles.segment, eventScope === 'all' && { backgroundColor: colors.actionPrimary }]}
             onPress={() => setEventScope('all')}
             accessibilityRole="tab"
-            accessibilityLabel="Mostrar todos los eventos"
+            accessibilityLabel={copy.allEventsLabel}
             accessibilityState={{ selected: eventScope === 'all' }}
           >
             <Text numberOfLines={1} style={[styles.segmentText, { color: eventScope === 'all' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
-              Todos
+              {copy.allEvents}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -527,7 +629,7 @@ export default function EventsScreen() {
             accessibilityState={{ selected: eventScope === 'saved' }}
           >
             <Text numberOfLines={1} style={[styles.segmentText, { color: eventScope === 'saved' ? colors.actionPrimaryContrast : colors.textSecondary }]}>
-              Guardados ({savedEventIds.length})
+              {copy.savedTab(savedEventIds.length)}
             </Text>
           </TouchableOpacity>
         </View>
@@ -570,7 +672,7 @@ export default function EventsScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                {eventScope === 'saved' ? savedCopy.savedDateEmpty : 'No hay eventos en esta fecha'}
+                {eventScope === 'saved' ? savedCopy.savedDateEmpty : copy.noEventsOnDate}
               </Text>
             </View>
           )}
@@ -588,12 +690,12 @@ export default function EventsScreen() {
             <View style={styles.empty}>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {debouncedSearch
-                  ? 'No encontramos eventos que coincidan con tu búsqueda'
+                  ? copy.noSearchMatches
                   : eventScope === 'saved'
                     ? savedCopy.savedListEmpty
                     : discoveryScope === 'subscribed'
-                      ? 'Añade ciudades para ver los eventos que ocurren cerca de ti'
-                    : 'No hay próximos eventos publicados'}
+                      ? copy.addCitiesEmpty
+                    : copy.noUpcoming}
               </Text>
               {!debouncedSearch && eventScope === 'all' && discoveryScope === 'subscribed' ? (
                 <TouchableOpacity
@@ -601,10 +703,10 @@ export default function EventsScreen() {
                   onPress={openCityModal}
                   disabled={citySubscriptionsQuery.isLoading}
                   accessibilityRole="button"
-                  accessibilityLabel="Elegir ciudades para seguir eventos"
+                  accessibilityLabel={copy.chooseCitiesLabel}
                   accessibilityState={{ disabled: citySubscriptionsQuery.isLoading }}
                 >
-                  <Text style={[styles.emptyCitiesButtonText, { color: colors.actionPrimary }]}>Elegir ciudades</Text>
+                  <Text style={[styles.emptyCitiesButtonText, { color: colors.actionPrimary }]}>{copy.chooseCities}</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -623,18 +725,18 @@ export default function EventsScreen() {
           <View style={[styles.cityModal, { backgroundColor: colors.surface }]}>
             <View style={styles.cityModalHeader}>
               <View style={styles.cityModalTitleGroup}>
-                <Text style={[styles.cityModalTitle, { color: colors.textPrimary }]}>Tus ciudades</Text>
+                <Text style={[styles.cityModalTitle, { color: colors.textPrimary }]}>{copy.yourCities}</Text>
                 <Text style={[styles.cityModalSubtitle, { color: colors.textSecondary }]}>
-                  Importaremos eventos de estas ciudades cada seis horas.
+                  {copy.cityImportNote}
                 </Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowCityModal(false)}
                 accessibilityRole="button"
-                accessibilityLabel="Cerrar selector de ciudades"
+                accessibilityLabel={copy.closeCitiesLabel}
                 hitSlop={8}
               >
-                <Text style={[styles.cityModalClose, { color: colors.actionPrimary }]}>Cerrar</Text>
+                <Text style={[styles.cityModalClose, { color: colors.actionPrimary }]}>{copy.close}</Text>
               </TouchableOpacity>
             </View>
 
@@ -651,25 +753,25 @@ export default function EventsScreen() {
                         candidate.name !== city.name || candidate.countryCode !== city.countryCode,
                     ))}
                     accessibilityRole="button"
-                    accessibilityLabel={`Quitar ${city.name}`}
+                    accessibilityLabel={copy.removeCityLabel(city.name)}
                   >
                     <Text style={[styles.cityRemove, { color: colors.danger }]}>{savedCopy.remove}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
               {draftCities.length === 0 ? (
-                <Text style={[styles.cityEmpty, { color: colors.textSecondary }]}>Todavía no sigues ninguna ciudad.</Text>
+                <Text style={[styles.cityEmpty, { color: colors.textSecondary }]}>{copy.noCities}</Text>
               ) : null}
             </ScrollView>
 
             <View style={styles.cityAddRow}>
               <TextInput
                 style={[styles.cityInput, styles.cityNameInput, { borderColor: colors.borderSubtle, color: colors.textPrimary }]}
-                placeholder="Ciudad"
+                placeholder={copy.cityPlaceholder}
                 value={newCityName}
                 onChangeText={setNewCityName}
                 maxLength={120}
-                accessibilityLabel="Nombre de ciudad"
+                accessibilityLabel={copy.cityNameLabel}
               />
               <TextInput
                 style={[styles.cityInput, styles.countryInput, { borderColor: colors.borderSubtle, color: colors.textPrimary }]}
@@ -678,10 +780,10 @@ export default function EventsScreen() {
                 onChangeText={(value) => setNewCountryCode(value.toUpperCase().slice(0, 2))}
                 autoCapitalize="characters"
                 maxLength={2}
-                accessibilityLabel="Código de país"
+                accessibilityLabel={copy.countryCodeLabel}
               />
-              <TouchableOpacity style={[styles.cityAddButton, { backgroundColor: colors.selected }]} onPress={addDraftCity} accessibilityRole="button" accessibilityLabel="Añadir ciudad a la lista">
-                <Text style={[styles.cityAddButtonText, { color: colors.actionPrimary }]}>Añadir</Text>
+              <TouchableOpacity style={[styles.cityAddButton, { backgroundColor: colors.selected }]} onPress={addDraftCity} accessibilityRole="button" accessibilityLabel={copy.addCityLabel}>
+                <Text style={[styles.cityAddButtonText, { color: colors.actionPrimary }]}>{copy.add}</Text>
               </TouchableOpacity>
             </View>
 
@@ -694,13 +796,13 @@ export default function EventsScreen() {
               disabled={citySubscriptionsMutation.isPending}
               onPress={() => citySubscriptionsMutation.mutate(draftCities)}
               accessibilityRole="button"
-              accessibilityLabel="Guardar ciudades suscritas"
+              accessibilityLabel={copy.saveCitiesLabel}
               accessibilityState={{ busy: citySubscriptionsMutation.isPending, disabled: citySubscriptionsMutation.isPending }}
             >
               {citySubscriptionsMutation.isPending ? (
                 <ActivityIndicator color={colors.actionPrimaryContrast} />
               ) : (
-                <Text style={[styles.citySaveButtonText, { color: colors.actionPrimaryContrast }]}>Guardar ciudades</Text>
+                <Text style={[styles.citySaveButtonText, { color: colors.actionPrimaryContrast }]}>{copy.saveCities}</Text>
               )}
             </TouchableOpacity>
           </View>

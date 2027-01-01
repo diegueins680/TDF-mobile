@@ -34,6 +34,7 @@ import { describeApiError } from '../../src/api/client';
 import { useToast } from '../../src/hooks/useToast';
 import { Toast } from '../../src/components/Toast';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
+import { onboardingLanguage } from '../../src/localization/onboardingCopy';
 import { DirectoryPreviewImage } from '../../src/components/DirectoryPreviewImage';
 import { TaxonomyFilterBar } from '../../src/features/taxonomyFilters/TaxonomyFilterBar';
 import {
@@ -48,18 +49,133 @@ import { useSurfaceTaxonomyFilters, useTaxonomyFilterOptions } from '../../src/f
 type ViewMode = 'list' | 'grid' | 'map';
 type EntityFilter = 'all' | DirectoryEntityType;
 
-const ENTITY_OPTIONS: ReadonlyArray<{ id: EntityFilter; label: string }> = [
-  { id: 'all', label: 'Todo' },
-  { id: 'profile', label: 'Perfiles' },
-  { id: 'classified', label: 'Anuncios' },
-  { id: 'event', label: 'Eventos' },
-  { id: 'venue', label: 'Venues' },
+
+const DIRECTORY_COPY = {
+  es: {
+    entityAll: 'Todo', entityProfiles: 'Perfiles', entityClassifieds: 'Anuncios', entityEvents: 'Eventos', entityVenues: 'Venues',
+    modeList: 'Lista', modeGrid: 'Cuadrícula', modeMap: 'Mapa',
+    locationDeniedTitle: 'Ubicación no compartida',
+    locationDeniedBody: 'Puedes seguir buscando por la ciudad elegida.',
+    locationFailedTitle: 'No pudimos obtener tu ubicación',
+    locationFailedBody: 'Revisa que la ubicación del teléfono esté activada e inténtalo de nuevo. Puedes seguir buscando por ciudad.',
+    savedSearchName: (city?: string) => `Oportunidades en ${city ?? 'mi ciudad'}`,
+    savedSearchToast: 'Búsqueda guardada. Te avisaremos una sola vez por cada coincidencia nueva.',
+    saveSearchFailed: 'No pudimos guardar la búsqueda',
+    tryAgain: 'Inténtalo de nuevo.',
+    title: 'Encuentra tu próxima conexión musical',
+    subtitle: 'Músicos, equipos, venues, eventos y oportunidades cerca de ti.',
+    searchLabel: 'Buscar en el directorio musical',
+    searchPlaceholder: 'Bajista, productor, estudio, concierto…',
+    moreFilters: 'Más filtros',
+    moreFiltersActiveLabel: (count: number) => `Más filtros, ${count} activos`,
+    moreFiltersActive: (count: number) => `Más filtros (${count})`,
+    manage: 'Mis perfiles y anuncios',
+    locationActive: 'Ubicación activa',
+    useLocation: 'Usar mi ubicación',
+    removeLocation: 'Quitar',
+    profession: 'Profesión', service: 'Servicio', instrument: 'Instrumento',
+    remote: 'Remoto', available: 'Disponible',
+    resultsView: 'Vista de resultados',
+    sponsored: 'Patrocinado — separado del ranking orgánico',
+    results: 'Resultados',
+    saveSearchHint: 'Te avisamos cuando haya coincidencias nuevas',
+    saveSearch: 'Guardar búsqueda',
+    searching: 'Buscando',
+    all: 'Todos',
+    locationNotGiven: 'ubicación no indicada',
+    eventDate: (date: string) => `Fecha del evento: ${date}`,
+    locationNotGivenTitle: 'Ubicación no indicada',
+    remoteAvailable: 'Disponible en remoto',
+    viewProfile: 'Ver perfil',
+    travels: 'Viaja',
+    share: 'Compartir',
+    mapLabel: 'Vista de mapa con ubicaciones aproximadas',
+    mapTitle: 'Mapa abierto de OpenStreetMap',
+    mapPrivacy: 'Solo se usan centroides de ciudad o ubicaciones comerciales autorizadas; nunca coordenadas residenciales exactas.',
+    mapOpen: 'Abrir ubicación aproximada en OSM',
+    mapEmpty: 'No hay resultados con ubicación pública aproximada. Prueba otra ciudad o resultados remotos.',
+    errorTitle: 'No pudimos cargar los resultados',
+    errorBody: 'Comprueba tu conexión e inténtalo de nuevo.',
+    retrying: 'Reintentando…',
+    retry: 'Reintentar',
+    emptyTitle: 'No encontramos coincidencias',
+    emptyWithQuery: 'Prueba un sinónimo, otra ciudad o activa resultados remotos.',
+    emptyWithoutQuery: 'Amplía el radio o explora otra categoría.',
+    dateLocale: 'es-EC',
+  },
+  en: {
+    entityAll: 'All', entityProfiles: 'Profiles', entityClassifieds: 'Listings', entityEvents: 'Events', entityVenues: 'Venues',
+    modeList: 'List', modeGrid: 'Grid', modeMap: 'Map',
+    locationDeniedTitle: 'Location not shared',
+    locationDeniedBody: 'You can keep searching by the city you chose.',
+    locationFailedTitle: 'We couldn’t get your location',
+    locationFailedBody: 'Check that location is turned on for your phone and try again. You can keep searching by city.',
+    savedSearchName: (city?: string) => `Opportunities in ${city ?? 'my city'}`,
+    savedSearchToast: 'Search saved. We’ll let you know once for each new match.',
+    saveSearchFailed: 'We couldn’t save the search',
+    tryAgain: 'Please try again.',
+    title: 'Find your next music connection',
+    subtitle: 'Musicians, gear, venues, events and opportunities near you.',
+    searchLabel: 'Search the music directory',
+    searchPlaceholder: 'Bassist, producer, studio, concert…',
+    moreFilters: 'More filters',
+    moreFiltersActiveLabel: (count: number) => `More filters, ${count} active`,
+    moreFiltersActive: (count: number) => `More filters (${count})`,
+    manage: 'My profiles and listings',
+    locationActive: 'Location on',
+    useLocation: 'Use my location',
+    removeLocation: 'Remove',
+    profession: 'Profession', service: 'Service', instrument: 'Instrument',
+    remote: 'Remote', available: 'Available',
+    resultsView: 'Results view',
+    sponsored: 'Sponsored — separate from the organic ranking',
+    results: 'Results',
+    saveSearchHint: 'We’ll let you know when there are new matches',
+    saveSearch: 'Save search',
+    searching: 'Searching',
+    all: 'All',
+    locationNotGiven: 'location not given',
+    eventDate: (date: string) => `Event date: ${date}`,
+    locationNotGivenTitle: 'Location not given',
+    remoteAvailable: 'Available remotely',
+    viewProfile: 'View profile',
+    travels: 'Travels',
+    share: 'Share',
+    mapLabel: 'Map view with approximate locations',
+    mapTitle: 'OpenStreetMap open map',
+    mapPrivacy: 'Only city centers or approved business locations are used; never exact home coordinates.',
+    mapOpen: 'Open approximate location in OSM',
+    mapEmpty: 'No results have an approximate public location. Try another city or remote results.',
+    errorTitle: 'We couldn’t load the results',
+    errorBody: 'Check your connection and try again.',
+    retrying: 'Retrying…',
+    retry: 'Retry',
+    emptyTitle: 'No matches found',
+    emptyWithQuery: 'Try a synonym, another city or turn on remote results.',
+    emptyWithoutQuery: 'Widen the radius or explore another category.',
+    dateLocale: 'en-US',
+  },
+};
+
+type DirectoryCopy = (typeof DIRECTORY_COPY)['es'];
+
+function useDirectoryCopy(): DirectoryCopy {
+  const { locale } = useUserSettings();
+  return DIRECTORY_COPY[onboardingLanguage(locale ?? 'es')];
+}
+
+const entityOptions = (copy: DirectoryCopy): ReadonlyArray<{ id: EntityFilter; label: string }> => [
+  { id: 'all', label: copy.entityAll },
+  { id: 'profile', label: copy.entityProfiles },
+  { id: 'classified', label: copy.entityClassifieds },
+  { id: 'event', label: copy.entityEvents },
+  { id: 'venue', label: copy.entityVenues },
 ];
 
-const MODE_OPTIONS: ReadonlyArray<{ id: ViewMode; label: string }> = [
-  { id: 'list', label: 'Lista' },
-  { id: 'grid', label: 'Cuadrícula' },
-  { id: 'map', label: 'Mapa' },
+const modeOptions = (copy: DirectoryCopy): ReadonlyArray<{ id: ViewMode; label: string }> => [
+  { id: 'list', label: copy.modeList },
+  { id: 'grid', label: copy.modeGrid },
+  { id: 'map', label: copy.modeMap },
 ];
 
 const directoryTarget = (item: DirectorySearchItem) => {
@@ -77,6 +193,7 @@ export default function DirectoryScreen() {
   const toast = useToast();
   const showToast = toast.show;
   const language = resolveTaxonomyLanguage(locale);
+  const copy = useDirectoryCopy();
   const { colors } = useAppTheme();
   const routeParams = useLocalSearchParams() as TaxonomyRouteParams;
   const [query, setQuery] = useState('');
@@ -157,7 +274,7 @@ export default function DirectoryScreen() {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== Location.PermissionStatus.GRANTED) {
-        Alert.alert('Ubicación no compartida', 'Puedes seguir buscando por la ciudad elegida.');
+        Alert.alert(copy.locationDeniedTitle, copy.locationDeniedBody);
         return;
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -165,12 +282,9 @@ export default function DirectoryScreen() {
       analytics.capture('directory_location_consent_granted', { platform: 'mobile' });
     } catch {
       // Location services off, no GPS fix or a timeout: searching by city still works.
-      Alert.alert(
-        'No pudimos obtener tu ubicación',
-        'Revisa que la ubicación del teléfono esté activada e inténtalo de nuevo. Puedes seguir buscando por ciudad.',
-      );
+      Alert.alert(copy.locationFailedTitle, copy.locationFailedBody);
     }
-  }, [analytics]);
+  }, [analytics, copy]);
 
   const saveSearch = useCallback(async () => {
     if (!token?.trim()) {
@@ -179,7 +293,7 @@ export default function DirectoryScreen() {
     }
     try {
       await Directory.saveSearch({
-        name: debouncedQuery.trim() || `Oportunidades en ${selectedCityName ?? 'mi ciudad'}`,
+        name: debouncedQuery.trim() || copy.savedSearchName(selectedCityName),
         canonicalQuery: {
           q: debouncedQuery.trim(), entityType, radiusKm: location ? radiusKm : undefined,
           professionId, serviceId, instrumentId,
@@ -190,11 +304,11 @@ export default function DirectoryScreen() {
         alertsEnabled: true,
         alertFrequency: 'daily',
       });
-      showToast('Búsqueda guardada. Te avisaremos una sola vez por cada coincidencia nueva.', 5000);
+      showToast(copy.savedSearchToast, 5000);
     } catch (error) {
-      Alert.alert('No pudimos guardar la búsqueda', describeApiError(error, 'Inténtalo de nuevo.'));
+      Alert.alert(copy.saveSearchFailed, describeApiError(error, copy.tryAgain));
     }
-  }, [showToast, availableOnly, debouncedQuery, entityType, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCityName, serviceId, taxonomySelection, token]);
+  }, [copy, showToast, availableOnly, debouncedQuery, entityType, instrumentId, location, professionId, radiusKm, remoteOnly, router, selectedCityName, serviceId, taxonomySelection, token]);
 
   const openItem = useCallback((item: DirectorySearchItem) => {
     analytics.capture('directory_result_opened', {
@@ -212,11 +326,11 @@ export default function DirectoryScreen() {
 
   const header = (
     <View style={styles.headerContent}>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Encuentra tu próxima conexión musical</Text>
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Músicos, equipos, venues, eventos y oportunidades cerca de ti.</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{copy.title}</Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{copy.subtitle}</Text>
       <TextInput
-        accessibilityLabel="Buscar en el directorio musical"
-        placeholder="Bajista, productor, estudio, concierto…"
+        accessibilityLabel={copy.searchLabel}
+        placeholder={copy.searchPlaceholder}
         placeholderTextColor={colors.textSecondary}
         value={query}
         onChangeText={setQuery}
@@ -232,7 +346,7 @@ export default function DirectoryScreen() {
         language={language}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {ENTITY_OPTIONS.map((option) => (
+        {entityOptions(copy).map((option) => (
           <FilterChip key={option.id} label={option.label} selected={entityType === option.id} onPress={() => setEntityType(option.id)} />
         ))}
       </ScrollView>
@@ -240,28 +354,28 @@ export default function DirectoryScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: moreFiltersOpen }}
-          accessibilityLabel={advancedFilterCount ? `Más filtros, ${advancedFilterCount} activos` : 'Más filtros'}
+          accessibilityLabel={advancedFilterCount ? copy.moreFiltersActiveLabel(advancedFilterCount) : copy.moreFilters}
           style={[styles.secondaryButton, styles.moreFiltersButton, { borderColor: advancedFilterCount ? colors.actionPrimary : colors.border }]}
           onPress={() => setMoreFiltersOpen((open) => !open)}
         >
           <Text style={{ color: colors.textPrimary, fontWeight: advancedFilterCount ? '700' : '500' }}>
-            {advancedFilterCount ? `Más filtros (${advancedFilterCount})` : 'Más filtros'}
+            {advancedFilterCount ? copy.moreFiltersActive(advancedFilterCount) : copy.moreFilters}
           </Text>
           <MaterialCommunityIcons name={moreFiltersOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
         </Pressable>
         <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => router.push(token?.trim() ? '/directory/manage' : { pathname: '/auth', params: { returnTo: '/directory/manage' } })}>
-          <Text style={{ color: colors.textPrimary }}>Mis perfiles y anuncios</Text>
+          <Text style={{ color: colors.textPrimary }}>{copy.manage}</Text>
         </Pressable>
       </View>
       {moreFiltersOpen ? (
         <View style={[styles.moreFilters, { borderColor: colors.borderSubtle, backgroundColor: colors.surface }]}>
           <View style={styles.actionsRow}>
             <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => void requestLocation()}>
-              <Text style={{ color: colors.textPrimary }}>{location ? 'Ubicación activa' : 'Usar mi ubicación'}</Text>
+              <Text style={{ color: colors.textPrimary }}>{location ? copy.locationActive : copy.useLocation}</Text>
             </Pressable>
             {location ? (
               <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: colors.border }]} onPress={() => setLocation(undefined)}>
-                <Text style={{ color: colors.textPrimary }}>Quitar</Text>
+                <Text style={{ color: colors.textPrimary }}>{copy.removeLocation}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -272,31 +386,31 @@ export default function DirectoryScreen() {
               ))}
             </View>
           ) : null}
-          <TaxonomyFilterRow label="Profesión" items={taxonomies.data?.professions ?? []} selectedId={professionId} onSelect={setProfessionId} />
-          <TaxonomyFilterRow label="Servicio" items={taxonomies.data?.serviceOfferings ?? []} selectedId={serviceId} onSelect={setServiceId} />
-          <TaxonomyFilterRow label="Instrumento" items={taxonomies.data?.instruments ?? []} selectedId={instrumentId} onSelect={setInstrumentId} />
+          <TaxonomyFilterRow label={copy.profession} allLabel={copy.all} items={taxonomies.data?.professions ?? []} selectedId={professionId} onSelect={setProfessionId} />
+          <TaxonomyFilterRow label={copy.service} allLabel={copy.all} items={taxonomies.data?.serviceOfferings ?? []} selectedId={serviceId} onSelect={setServiceId} />
+          <TaxonomyFilterRow label={copy.instrument} allLabel={copy.all} items={taxonomies.data?.instruments ?? []} selectedId={instrumentId} onSelect={setInstrumentId} />
           <View style={styles.chipRow}>
-            <FilterChip label="Remoto" selected={remoteOnly} onPress={() => setRemoteOnly((value) => !value)} />
-            <FilterChip label="Disponible" selected={availableOnly} onPress={() => setAvailableOnly((value) => !value)} />
+            <FilterChip label={copy.remote} selected={remoteOnly} onPress={() => setRemoteOnly((value) => !value)} />
+            <FilterChip label={copy.available} selected={availableOnly} onPress={() => setAvailableOnly((value) => !value)} />
           </View>
         </View>
       ) : null}
-      <View accessibilityLabel="Vista de resultados" style={styles.segmented}>
-        {MODE_OPTIONS.map((option) => (
+      <View accessibilityLabel={copy.resultsView} style={styles.segmented}>
+        {modeOptions(copy).map((option) => (
           <FilterChip key={option.id} label={option.label} selected={viewMode === option.id} onPress={() => setViewMode(option.id)} />
         ))}
       </View>
       {sponsored.length ? (
         <View style={[styles.sponsoredBox, { borderColor: colors.warningBorder, backgroundColor: colors.warningSurface }]}>
-          <Text style={[styles.label, { color: colors.textPrimary }]}>Patrocinado — separado del ranking orgánico</Text>
+          <Text style={[styles.label, { color: colors.textPrimary }]}>{copy.sponsored}</Text>
           {sponsored.map((item) => <ResultCard key={`${item.type}:${item.id}`} item={item} onOpen={() => openItem(item)} />)}
         </View>
       ) : null}
       <View style={styles.resultsRow}>
-        <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? 'Resultados' : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0)}</Text>
-        <Pressable accessibilityRole="button" accessibilityHint="Te avisamos cuando haya coincidencias nuevas" style={styles.saveSearchButton} onPress={() => void saveSearch()}>
+        <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{search.isError && !search.data ? copy.results : directoryResultCountLabel(search.data?.pages[0]?.facets.total ?? 0, locale)}</Text>
+        <Pressable accessibilityRole="button" accessibilityHint={copy.saveSearchHint} style={styles.saveSearchButton} onPress={() => void saveSearch()}>
           <MaterialCommunityIcons name="bell-plus-outline" size={18} color={colors.actionPrimary} />
-          <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>Guardar búsqueda</Text>
+          <Text style={{ color: colors.actionPrimary, fontWeight: '700' }}>{copy.saveSearch}</Text>
         </Pressable>
       </View>
     </View>
@@ -306,7 +420,7 @@ export default function DirectoryScreen() {
   const searchFailed = search.isError && items.length === 0;
 
   if (!taxonomyFilters.ready || search.isLoading || taxonomies.isLoading) {
-    return <SafeAreaView edges={TAB_SAFE_AREA_EDGES} style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel="Buscando" color={colors.actionPrimary} /></SafeAreaView>;
+    return <SafeAreaView edges={TAB_SAFE_AREA_EDGES} style={[styles.centered, { backgroundColor: colors.canvas }]}><ActivityIndicator accessibilityLabel={copy.searching} color={colors.actionPrimary} /></SafeAreaView>;
   }
 
   if (viewMode === 'map') {
@@ -347,11 +461,13 @@ export default function DirectoryScreen() {
 
 function TaxonomyFilterRow({
   label,
+  allLabel,
   items,
   selectedId,
   onSelect,
 }: {
   label: string;
+  allLabel: string;
   items: Array<{ id: string; name: string }>;
   selectedId?: string;
   onSelect: (id: string | undefined) => void;
@@ -362,7 +478,7 @@ function TaxonomyFilterRow({
     <View style={styles.taxonomyFilter}>
       <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        <FilterChip label="Todos" selected={!selectedId} onPress={() => onSelect(undefined)} />
+        <FilterChip label={allLabel} selected={!selectedId} onPress={() => onSelect(undefined)} />
         {items.map((item) => (
           <FilterChip key={item.id} label={item.name} selected={item.id === selectedId} onPress={() => onSelect(item.id)} />
         ))}
@@ -387,40 +503,41 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
 
 // Event cards show when the event starts (the search item's effectiveAt).
 // Search items carry no zone of their own, so they use the user's zone, then the phone's.
-const formatEventDate = (value: string | null | undefined, userTimeZone?: string | null) => {
+const formatEventDate = (value: string | null | undefined, userTimeZone?: string | null, locale = 'es-EC') => {
   if (!value) return null;
-  return formatEventMoment(value, { locale: 'es-EC', userTimeZone, fallback: '' }) || null;
+  return formatEventMoment(value, { locale, userTimeZone, fallback: '' }) || null;
 };
 
 function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchItem; compact?: boolean; onOpen: () => void }) {
   const { colors } = useAppTheme();
   const target = directoryTarget(item);
-  const { timezone } = useUserSettings();
-  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt, timezone) : null;
+  const { timezone, locale } = useUserSettings();
+  const copy = useDirectoryCopy();
+  const eventDate = item.type === 'event' ? formatEventDate(item.effectiveAt, timezone, copy.dateLocale) : null;
   return (
     <View style={[styles.card, compact && styles.cardCompact, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderSubtle }]}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${item.title}, ${item.location.city ?? 'ubicación no indicada'}`}
+        accessibilityLabel={`${item.title}, ${item.location.city ?? copy.locationNotGiven}`}
         onPress={onOpen}
         style={styles.cardLink}
       >
         <DirectoryPreviewImage kind={item.type} imageUrl={item.imageUrl} label={item.title} aspectRatio={compact ? 4 / 3 : 16 / 9} />
-        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(item.type).toUpperCase()}</Text>
+        <Text style={[styles.kind, { color: colors.actionPrimary }]}>{directoryKindLabel(item.type, locale).toUpperCase()}</Text>
         <Text numberOfLines={2} style={[styles.cardTitle, { color: colors.textPrimary }]}>{item.title}</Text>
         {item.subtitle ? <Text numberOfLines={2} style={{ color: colors.textSecondary }}>{item.subtitle}</Text> : null}
-        {eventDate ? <Text accessibilityLabel={`Fecha del evento: ${eventDate}`} style={[styles.badge, { color: colors.actionPrimary }]}>{eventDate}</Text> : null}
+        {eventDate ? <Text accessibilityLabel={copy.eventDate(eventDate)} style={[styles.badge, { color: colors.actionPrimary }]}>{eventDate}</Text> : null}
         {item.summary ? <Text numberOfLines={compact ? 3 : 4} style={[styles.cardSummary, { color: colors.textSecondary }]}>{item.summary}</Text> : null}
         <Text style={{ color: colors.textSecondary }}>
-          {item.location.city ?? (item.type === 'event' || item.type === 'venue' ? 'Ubicación no indicada' : 'Disponible en remoto')}{item.location.distanceKm != null ? ` · ~${item.location.distanceKm} km` : ''}
+          {item.location.city ?? (item.type === 'event' || item.type === 'venue' ? copy.locationNotGivenTitle : copy.remoteAvailable)}{item.location.distanceKm != null ? ` · ~${item.location.distanceKm} km` : ''}
         </Text>
-        {item.sourceProfile ? <Text style={[styles.badge, { color: colors.actionPrimary }]}>Ver perfil</Text> : null}
+        {item.sourceProfile ? <Text style={[styles.badge, { color: colors.actionPrimary }]}>{copy.viewProfile}</Text> : null}
       </Pressable>
       <View style={styles.actionsRow}>
-        {item.modality?.remote ? <Text style={[styles.badge, { color: colors.success }]}>Remoto</Text> : null}
-        {item.modality?.travel ? <Text style={[styles.badge, { color: colors.success }]}>Viaja</Text> : null}
+        {item.modality?.remote ? <Text style={[styles.badge, { color: colors.success }]}>{copy.remote}</Text> : null}
+        {item.modality?.travel ? <Text style={[styles.badge, { color: colors.success }]}>{copy.travels}</Text> : null}
         <Pressable accessibilityRole="button" style={styles.cardAction} onPress={() => void shareDirectoryEntry(item.title, target.kind, target.identifier, target.canonicalPath)}>
-          <Text style={{ color: colors.actionPrimary }}>Compartir</Text>
+          <Text style={{ color: colors.actionPrimary }}>{copy.share}</Text>
         </Pressable>
       </View>
     </View>
@@ -429,11 +546,12 @@ function ResultCard({ item, compact = false, onOpen }: { item: DirectorySearchIt
 
 function MapResults({ items }: { items: DirectorySearchItem[] }) {
   const { colors } = useAppTheme();
+  const copy = useDirectoryCopy();
   const located = items.filter((item) => item.location.latitude != null && item.location.longitude != null);
   return (
-    <View accessibilityLabel="Vista de mapa con ubicaciones aproximadas" style={[styles.mapBox, { backgroundColor: colors.infoSurface, borderColor: colors.infoBorder }]}>
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>Mapa abierto de OpenStreetMap</Text>
-      <Text style={{ color: colors.textSecondary }}>Solo se usan centroides de ciudad o ubicaciones comerciales autorizadas; nunca coordenadas residenciales exactas.</Text>
+    <View accessibilityLabel={copy.mapLabel} style={[styles.mapBox, { backgroundColor: colors.infoSurface, borderColor: colors.infoBorder }]}>
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{copy.mapTitle}</Text>
+      <Text style={{ color: colors.textSecondary }}>{copy.mapPrivacy}</Text>
       {located.length ? located.map((item) => (
         <Pressable
           key={`${item.type}:${item.id}`}
@@ -442,19 +560,20 @@ function MapResults({ items }: { items: DirectorySearchItem[] }) {
           onPress={() => void Linking.openURL(`https://www.openstreetmap.org/?mlat=${item.location.latitude}&mlon=${item.location.longitude}#map=12/${item.location.latitude}/${item.location.longitude}`)}
         >
           <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{item.title}</Text>
-          <Text style={{ color: colors.actionPrimary }}>Abrir ubicación aproximada en OSM</Text>
+          <Text style={{ color: colors.actionPrimary }}>{copy.mapOpen}</Text>
         </Pressable>
-      )) : <Text style={{ color: colors.textSecondary }}>No hay resultados con ubicación pública aproximada. Prueba otra ciudad o resultados remotos.</Text>}
+      )) : <Text style={{ color: colors.textSecondary }}>{copy.mapEmpty}</Text>}
     </View>
   );
 }
 
 function SearchErrorState({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   const { colors } = useAppTheme();
+  const copy = useDirectoryCopy();
   return (
     <View style={styles.empty} accessibilityRole="alert">
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>No pudimos cargar los resultados</Text>
-      <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>Comprueba tu conexión e inténtalo de nuevo.</Text>
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{copy.errorTitle}</Text>
+      <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>{copy.errorBody}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: retrying, busy: retrying }}
@@ -462,7 +581,7 @@ function SearchErrorState({ onRetry, retrying }: { onRetry: () => void; retrying
         style={[styles.secondaryButton, { borderColor: colors.actionPrimary }]}
         onPress={onRetry}
       >
-        <Text style={{ color: colors.actionPrimary, fontWeight: '800' }}>{retrying ? 'Reintentando…' : 'Reintentar'}</Text>
+        <Text style={{ color: colors.actionPrimary, fontWeight: '800' }}>{retrying ? copy.retrying : copy.retry}</Text>
       </Pressable>
     </View>
   );
@@ -470,10 +589,11 @@ function SearchErrorState({ onRetry, retrying }: { onRetry: () => void; retrying
 
 function EmptyState({ hasQuery }: { hasQuery: boolean }) {
   const { colors } = useAppTheme();
+  const copy = useDirectoryCopy();
   return (
     <View style={styles.empty}>
-      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>No encontramos coincidencias</Text>
-      <Text style={{ color: colors.textSecondary }}>{hasQuery ? 'Prueba un sinónimo, otra ciudad o activa resultados remotos.' : 'Amplía el radio o explora otra categoría.'}</Text>
+      <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.textPrimary }]}>{copy.emptyTitle}</Text>
+      <Text style={{ color: colors.textSecondary }}>{hasQuery ? copy.emptyWithQuery : copy.emptyWithoutQuery}</Text>
     </View>
   );
 }

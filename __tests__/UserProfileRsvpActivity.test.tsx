@@ -80,6 +80,8 @@ jest.mock('../src/providers/AuthProvider', () => ({
 }));
 
 jest.mock('../src/providers/UserSettingsProvider', () => ({
+  // Shared pickers read the language without requiring the provider; Spanish by default.
+  useOptionalUserSettings: () => undefined,
   useUserSettings: () => ({
     loading: false,
     localeId: 'es-EC',

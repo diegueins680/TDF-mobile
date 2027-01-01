@@ -23,9 +23,10 @@ jest.mock('expo-camera', () => ({
 jest.mock('../src/providers/AuthProvider', () => ({
   useAuth: jest.fn(() => ({ token: 'Bearer demo', partyId: '42', session: { displayName: 'Demo Fan' }, loading: false })),
 }));
-jest.mock('../src/providers/UserSettingsProvider', () => ({
-  useUserSettings: jest.fn(() => ({ locale: 'es' })),
-}));
+jest.mock('../src/providers/UserSettingsProvider', () => {
+  const useUserSettings = jest.fn(() => ({ locale: 'es' }));
+  return { useUserSettings, useOptionalUserSettings: () => useUserSettings() };
+});
 jest.mock('../src/analytics/AnalyticsProvider', () => ({ useAnalytics: () => ({ capture: jest.fn() }) }));
 jest.mock('../src/lib/firstValueCompletion', () => ({ recordFirstValueCompletion: jest.fn(async () => false) }));
 jest.mock('../src/api/fanArtists', () => ({

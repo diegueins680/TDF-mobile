@@ -117,9 +117,10 @@ jest.mock('../src/providers/AuthProvider', () => ({
   })),
 }));
 
-jest.mock('../src/providers/UserSettingsProvider', () => ({
-  useUserSettings: jest.fn(() => ({ partyId: '42', displayName: 'Demo Fan', locale: 'es' })),
-}));
+jest.mock('../src/providers/UserSettingsProvider', () => {
+  const useUserSettings = jest.fn(() => ({ partyId: '42', displayName: 'Demo Fan', locale: 'es' }));
+  return { useUserSettings, useOptionalUserSettings: () => useUserSettings() };
+});
 
 jest.mock('../src/analytics/AnalyticsProvider', () => ({
   useAnalytics: () => ({ capture: mockCapture }),

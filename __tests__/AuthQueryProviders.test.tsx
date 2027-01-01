@@ -20,7 +20,10 @@ jest.mock('../src/api/client', () => ({
   normalizeAuthToken: (value?: string | null) => value?.trim() ? `Bearer ${value.replace(/^Bearer /, '').trim()}` : undefined,
 }));
 jest.mock('../src/analytics/AnalyticsProvider', () => ({ useAnalytics: () => ({ capture: jest.fn() }) }));
-jest.mock('../src/providers/UserSettingsProvider', () => ({ useUserSettings: () => ({ locale: 'en' }) }));
+jest.mock('../src/providers/UserSettingsProvider', () => ({
+  useUserSettings: () => ({ locale: 'en' }),
+  useOptionalUserSettings: () => ({ locale: 'en' }),
+}));
 jest.mock('../src/theme/ThemeProvider', () => ({ useAppTheme: () => ({ colors: {} }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
@@ -118,8 +121,8 @@ it.each(['favorite', 'visit'] as const)('isolates a late %s response after actua
   act(() => h.auth.setToken('synthetic-A', 101, { roles: ['admin'], modules: ['admin'] }));
   await waitFor(() => expect(h.reads).toEqual(['101']));
   const oldClient = h.client;
-  const button = h.view.getAllByLabelText(/^Favorito /)[0];
-  const label = String(button.props.accessibilityLabel).replace(/^Favorito /, '');
+  const button = h.view.getAllByLabelText(/^Favorite /)[0];
+  const label = String(button.props.accessibilityLabel).replace(/^Favorite /, '');
   if (kind === 'favorite') {
     fireEvent.press(button);
     await waitFor(() => expect(put).toHaveBeenCalled());
@@ -139,7 +142,7 @@ it.each(['favorite', 'visit'] as const)('isolates a late %s response after actua
   // reach B's distinct client, even though both use an actorless query key.
   await waitFor(() => expect(oldClient.getQueryData(['navigation-preferences'])).toEqual([saved]));
   expect(h.client.getQueryData(['navigation-preferences'])).toEqual([]);
-  expect(h.view.queryByLabelText(`Quitar favorito ${label}`)).toBeNull();
+  expect(h.view.queryByLabelText(`Remove favorite ${label}`)).toBeNull();
   expect(h.auth.partyId).toBe('202');
   h.close();
 });

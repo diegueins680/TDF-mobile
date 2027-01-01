@@ -13,6 +13,9 @@ import {
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useAuth } from '../providers/AuthProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { useOptionalUserSettings } from '../providers/UserSettingsProvider';
+
+const useEnglish = () => useOptionalUserSettings()?.locale?.startsWith('en') ?? false;
 
 export type { PartySelectorOption } from '../api/partySelector';
 
@@ -126,42 +129,46 @@ function PartySearchResults({ label, search, onSelect }: ResultsProps) {
   const { activeQuery, normalizedText, options, query, searchFailed, setText, text, waitingForDebounce } = search;
   const loading = waitingForDebounce || (query.isFetching && !query.isFetchingNextPage);
   const { colors } = useAppTheme();
+  const english = useEnglish();
 
   return <View>
     <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>
     <TextInput
       value={text}
       onChangeText={setText}
-      placeholder={searchesSignInNames(search.context) ? 'Nombre o @username' : 'Nombre'}
+      placeholder={searchesSignInNames(search.context) ? (english ? 'Name or @username' : 'Nombre o @username') : (english ? 'Name' : 'Nombre')}
       placeholderTextColor={colors.textSecondary}
       accessibilityLabel={label}
       autoCapitalize="none"
       style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surfaceRaised, color: colors.textPrimary }]}
     />
-    {normalizedText.length > 0 && normalizedText.length < 2 ? <Text style={[styles.help, { color: colors.textSecondary }]}>Escribe al menos dos caracteres.</Text> : null}
-    {loading ? <ActivityIndicator style={styles.loading} color={colors.actionPrimary} accessibilityLabel="Buscando personas" /> : null}
+    {normalizedText.length > 0 && normalizedText.length < 2 ? <Text style={[styles.help, { color: colors.textSecondary }]}>{english ? 'Type at least two characters.' : 'Escribe al menos dos caracteres.'}</Text> : null}
+    {loading ? <ActivityIndicator style={styles.loading} color={colors.actionPrimary} accessibilityLabel={english ? 'Searching people' : 'Buscando personas'} /> : null}
     <Text style={styles.screenReaderStatus} accessibilityLiveRegion="polite">
-      {loading ? 'Buscando personas.' : `${options.length} resultados disponibles.`}
+      {loading
+        ? (english ? 'Searching people.' : 'Buscando personas.')
+        : english ? `${options.length} results available.` : `${options.length} resultados disponibles.`}
     </Text>
-    {searchFailed ? <Pressable onPress={() => { void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()); }} accessibilityRole="button" accessibilityLabel="Reintentar búsqueda"><Text style={[styles.error, { color: colors.danger }]}>No pudimos buscar. Toca para reintentar.</Text></Pressable> : null}
-    {activeQuery.length >= 2 && !query.isFetching && !searchFailed && options.length === 0 ? <Text style={[styles.help, { color: colors.textSecondary }]}>No encontramos coincidencias.</Text> : null}
-    {options.map((option) => <Pressable key={option.partyId} style={[styles.option, { borderColor: colors.borderSubtle }]} onPress={() => { onSelect(option); setText(''); }} accessibilityRole="button" accessibilityLabel={`Seleccionar ${option.displayName}`}>
+    {searchFailed ? <Pressable onPress={() => { void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()); }} accessibilityRole="button" accessibilityLabel={english ? 'Retry search' : 'Reintentar búsqueda'}><Text style={[styles.error, { color: colors.danger }]}>{english ? 'We couldn’t search. Tap to retry.' : 'No pudimos buscar. Toca para reintentar.'}</Text></Pressable> : null}
+    {activeQuery.length >= 2 && !query.isFetching && !searchFailed && options.length === 0 ? <Text style={[styles.help, { color: colors.textSecondary }]}>{english ? 'No matches found.' : 'No encontramos coincidencias.'}</Text> : null}
+    {options.map((option) => <Pressable key={option.partyId} style={[styles.option, { borderColor: colors.borderSubtle }]} onPress={() => { onSelect(option); setText(''); }} accessibilityRole="button" accessibilityLabel={english ? `Select ${option.displayName}` : `Seleccionar ${option.displayName}`}>
       <Avatar option={option} context={search.context} />
       <View style={styles.optionText}><Text style={[styles.name, { color: colors.textPrimary }]}>{option.displayName}</Text><Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>{[option.username ? `@${option.username}` : null, option.secondaryLabel].filter(Boolean).join(' · ')}</Text></View>
     </Pressable>)}
-    {query.hasNextPage ? <Pressable style={styles.more} onPress={() => { void query.fetchNextPage(); }} disabled={query.isFetchingNextPage} accessibilityRole="button" accessibilityLabel="Ver más resultados">
-      {query.isFetchingNextPage ? <ActivityIndicator color={colors.actionPrimary} /> : <Text style={[styles.moreText, { color: colors.actionPrimary }]}>Ver más resultados</Text>}
+    {query.hasNextPage ? <Pressable style={styles.more} onPress={() => { void query.fetchNextPage(); }} disabled={query.isFetchingNextPage} accessibilityRole="button" accessibilityLabel={english ? 'See more results' : 'Ver más resultados'}>
+      {query.isFetchingNextPage ? <ActivityIndicator color={colors.actionPrimary} /> : <Text style={[styles.moreText, { color: colors.actionPrimary }]}>{english ? 'See more results' : 'Ver más resultados'}</Text>}
     </Pressable> : null}
   </View>;
 }
 
 /** A mobile relationship picker. Free text is never treated as a Party ID. */
-export function PartySelector({ value, onChange, excludedPartyIds = [], label = 'Buscar persona', context = 'event_invitation', scopeId, initialQuery }: Props) {
+export function PartySelector({ value, onChange, excludedPartyIds = [], label, context = 'event_invitation', scopeId, initialQuery }: Props) {
   const search = usePartySearch(excludedPartyIds, context, scopeId, initialQuery);
   const { colors } = useAppTheme();
+  const english = useEnglish();
 
   if (value) {
-    return <View style={[styles.selected, { borderColor: colors.actionPrimary, backgroundColor: colors.selected }]} accessibilityLabel={`Seleccionado: ${value.displayName}`}>
+    return <View style={[styles.selected, { borderColor: colors.actionPrimary, backgroundColor: colors.selected }]} accessibilityLabel={english ? `Selected: ${value.displayName}` : `Seleccionado: ${value.displayName}`}>
       <Avatar option={value} context={context} />
       <View style={styles.selectedIdentity}>
         <Text style={[styles.selectedName, { color: colors.textPrimary }]} numberOfLines={1}>{value.displayName}</Text>
@@ -169,17 +176,17 @@ export function PartySelector({ value, onChange, excludedPartyIds = [], label = 
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Quitar a ${value.displayName}`}
+        accessibilityLabel={english ? `Remove ${value.displayName}` : `Quitar a ${value.displayName}`}
         onPress={() => commitSelection({ context, mode: 'single', action: 'removed', onChange, value: null })}
       >
-        <Text style={[styles.remove, { color: colors.actionPrimary }]}>Quitar</Text>
+        <Text style={[styles.remove, { color: colors.actionPrimary }]}>{english ? 'Remove' : 'Quitar'}</Text>
       </Pressable>
     </View>;
   }
 
   return (
     <PartySearchResults
-      label={label}
+      label={label ?? (english ? 'Find a person' : 'Buscar persona')}
       search={search}
       onSelect={(party) => commitSelection({
         context, mode: 'single', action: 'selected', onChange, value: party,
@@ -189,7 +196,8 @@ export function PartySelector({ value, onChange, excludedPartyIds = [], label = 
 }
 
 /** Multiple picker that keeps existing selections and prevents duplicate IDs. */
-export function PartyMultiSelector({ value, onChange, excludedPartyIds = [], label = 'Buscar personas', context = 'event_invitation', scopeId }: MultiProps) {
+export function PartyMultiSelector({ value, onChange, excludedPartyIds = [], label, context = 'event_invitation', scopeId }: MultiProps) {
+  const english = useEnglish();
   const selectedIds = useMemo(() => value.map((party) => party.partyId), [value]);
   const effectiveExclusions = useMemo(
     () => [...new Set([...excludedPartyIds, ...selectedIds])],
@@ -199,7 +207,7 @@ export function PartyMultiSelector({ value, onChange, excludedPartyIds = [], lab
   const { colors } = useAppTheme();
 
   return <View>
-    {value.map((party) => <View key={party.partyId} style={[styles.selected, { borderColor: colors.actionPrimary, backgroundColor: colors.selected }]} accessibilityLabel={`Seleccionado: ${party.displayName}`}>
+    {value.map((party) => <View key={party.partyId} style={[styles.selected, { borderColor: colors.actionPrimary, backgroundColor: colors.selected }]} accessibilityLabel={english ? `Selected: ${party.displayName}` : `Seleccionado: ${party.displayName}`}>
       <Avatar option={party} context={context} />
       <View style={styles.selectedIdentity}>
         <Text style={[styles.selectedName, { color: colors.textPrimary }]} numberOfLines={1}>{party.displayName}</Text>
@@ -207,7 +215,7 @@ export function PartyMultiSelector({ value, onChange, excludedPartyIds = [], lab
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Quitar a ${party.displayName}`}
+        accessibilityLabel={english ? `Remove ${party.displayName}` : `Quitar a ${party.displayName}`}
         onPress={() => commitSelection({
           context,
           mode: 'multiple',
@@ -216,11 +224,11 @@ export function PartyMultiSelector({ value, onChange, excludedPartyIds = [], lab
           value: value.filter((selected) => selected.partyId !== party.partyId),
         })}
       >
-        <Text style={[styles.remove, { color: colors.actionPrimary }]}>Quitar</Text>
+        <Text style={[styles.remove, { color: colors.actionPrimary }]}>{english ? 'Remove' : 'Quitar'}</Text>
       </Pressable>
     </View>)}
     <PartySearchResults
-      label={label}
+      label={label ?? (english ? 'Find people' : 'Buscar personas')}
       search={search}
       onSelect={(party) => {
         if (value.some((selected) => selected.partyId === party.partyId)) {

@@ -164,6 +164,37 @@ describe('Social screen runtime cutover', () => {
     expect(http.put).toHaveBeenCalledWith('/social/v2/preferences', { discoverable: true, personalized: true, expectedRevision: 4 });
   });
 
+  it('lets the owner make the profile private and answer a request to follow', async () => {
+    routeGets({
+      '/social/v2/me': () => ({
+        discoverable: true, personalized: true, revision: 4, private: false, privateAllowed: true,
+        relationships: [{ ...state({ partyId: 7, private: true }), displayName: 'Eva' },
+          { ...state({ partyId: 8, followedBy: true }), displayName: 'Leo' }],
+        followRequests: [{ ...state({ partyId: 11, revision: 6, followRequestIncoming: true }), displayName: 'Mar' }],
+      }),
+    });
+    http.put.mockResolvedValueOnce({ data: { discoverable: true, personalized: true, revision: 5, private: true } });
+    http.post.mockResolvedValue({ data: state({ partyId: 11, revision: 7, followedBy: true }) });
+    renderWithClient(<SocialScreen />);
+    const toggle = await screen.findByLabelText('Perfil privado');
+    await act(async () => { fireEvent(toggle, 'valueChange', true); });
+    expect(http.put).toHaveBeenCalledWith('/social/v2/preferences', { discoverable: true, personalized: true, private: true, expectedRevision: 4 });
+    expect(screen.getByText('Solicitudes para seguirte')).toBeTruthy();
+    expect(screen.getByLabelText('Solicitar seguir: Eva')).toBeTruthy();
+    expect(screen.getByLabelText('Quitar seguidor: Leo')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Aprobar: Mar'));
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/social/v2/relationships/11', {
+      operation: 'approve', expectedRevision: 6, requestKey: 'uuid-test',
+    }, expect.any(Object)));
+  });
+
+  it('hides the privacy switch from an artist account and from a server without private profiles', async () => {
+    routeGets({ '/social/v2/me': () => ({ discoverable: true, personalized: true, revision: 1, private: false, privateAllowed: false, relationships: [] }) });
+    renderWithClient(<SocialScreen />);
+    expect(await screen.findByText('Tu comunidad musical')).toBeTruthy();
+    expect(screen.queryByLabelText('Perfil privado')).toBeNull();
+  });
+
   it('shows a maintenance notice and no legacy write controls when v2 is paused after activation', async () => {
     await AsyncStorage.setItem(`tdf.social.v2-activated:${jest.requireActual('../src/lib/api').API_BASE}`, 'true');
     routeGets({ '/social/followers': () => [legacyFollow], '/social/following': () => [] });

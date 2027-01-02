@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http, captureAuthSession, authSessionRequestConfig } from '../src/api/client';
 import { useAuth } from '../src/providers/AuthProvider';
 import { useAppTheme } from '../src/theme/ThemeProvider';
-import { emptyPreferences, project, reason, route, neighborhoodSchema, type Mode, type MusicNode, type MusicPreferences } from '../src/features/musicNeighborhood';
+import { emptyPreferences, followLabel, project, reason, route, neighborhoodSchema, type Mode, type MusicNode, type MusicPreferences } from '../src/features/musicNeighborhood';
 
 export default function MusicNeighborhoodScreen() {
   const { token, partyId } = useAuth();
@@ -79,14 +79,14 @@ function NeighborhoodView({ token, actor }: { token: string; actor: number }) {
         <Button title="Girar derecha" onPress={() => rotate(yaw+.4)}/></View>
       {node && <View><Text accessibilityLiveRegion="polite" style={ink}>{node.displayName} · {reason(node)}</Text>
         <Button title="Centrar el mapa aquí" onPress={() => {move(node.partyId);select(undefined);}}/>
-        <Button title="Seguir perfil seleccionado" disabled={node.following || follow.isPending} onPress={() => follow.mutate(node)}/>
+        <Button title={node.following ? 'Seguir perfil seleccionado' : followLabel(node,'perfil seleccionado')} disabled={node.following || Boolean(node.followRequested) || follow.isPending} onPress={() => follow.mutate(node)}/>
       </View>}
       {!data.items.length && <Text style={ink}>No hay perfiles visibles en este vecindario.</Text>}
       {data.items.map(n => <View key={n.partyId} style={{paddingVertical:8}}>
         <Text style={[ink,{fontWeight:'bold'}]}>{n.displayName}</Text>
         <Text style={ink}>{n.edge ? data.center+' sigue este perfil' : 'Sugerencia para ti'} · {reason(n)}</Text>
         <Button title={'Explorar '+n.displayName} onPress={() => {move(n.partyId);select(undefined);}}/>
-        <Button title={(n.following?'Siguiendo ':'Seguir ')+n.displayName} disabled={n.following || follow.isPending} onPress={() => follow.mutate(n)}/>
+        <Button title={followLabel(n,n.displayName)} disabled={n.following || Boolean(n.followRequested) || follow.isPending} onPress={() => follow.mutate(n)}/>
       </View>)}
     </>}
     {(save.isError || follow.isError || visibility.isError) && <Text style={ink}>No se pudo guardar el cambio.</Text>}
